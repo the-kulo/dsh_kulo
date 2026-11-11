@@ -4,6 +4,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
+import { GitPanelModel } from './model.ts'
 import { GitPanel } from './service.ts'
 import type { IGitPanel } from './service.ts'
 
@@ -21,11 +22,16 @@ export const inject = ['remote', 'remote.git']
 
 /**
  * Install the client git panel service.
+ *
+ * Captures `ctx.remote.git` once at apply time so every service method uses
+ * the same stable namespace reference; avoids the Cordis traced-proxy
+ * fiber-walk (`ctx['remote.git']`) that would throw when the namespace fiber
+ * is disposed and remounted between calls.
+ *
  * @param ctx - Client root Context.
  */
 export function apply(ctx: Context): void {
-  // Construct the service on this fiber so its context inherits the plugin's
-  // `remote.git` inject; `ctx.plugin(GitPanel)` would create a sub-fiber whose
-  // empty inject cannot resolve the namespace.
-  new GitPanel(ctx)
+  const gitRemote = ctx.remote.git
+  const model = new GitPanelModel(gitRemote)
+  new GitPanel(ctx, model, ctx.remote)
 }

@@ -7,9 +7,13 @@ import { isRemoteFailure } from '@deepseek-ai/dsh-api-gateway/client'
 // Type-only: pulls the generated `ctx.remote.git` namespace into this program.
 import type {} from '@deepseek-ai/dsh-api-git-controller/remote'
 import { notifySubscribers } from '@deepseek-ai/dsh-client-store'
-import type { RemoteFailure, TypertClientRemote } from '@deepseek-ai/dsh-typert-protocol'
+import type {
+  RemoteFailure,
+  RemoteStreamHandle,
+  TypertClientRemote,
+} from '@deepseek-ai/dsh-typert-protocol'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
-import type { GitStatusView } from '../types.ts'
+import type { GitBindInput, GitSetBranchesInput, GitStatusView } from '../types.ts'
 
 /** Complete generated `ctx.remote.git` namespace. */
 export type GitRemote = TypertClientRemote['git']
@@ -41,7 +45,8 @@ export class GitPanelModel {
   private notificationScheduled = false
   private notificationGeneration = 0
 
-  constructor() {
+  /** @param remote - captured `ctx.remote.git` namespace, stable across fiber remounts. */
+  constructor(private readonly remote: GitRemote) {
     this.snapshotCache = this.buildSnapshot()
   }
 
@@ -118,6 +123,135 @@ export class GitPanelModel {
       return
     }
     this.setError(`${error.code}: ${error.message}`)
+  }
+
+  // -- remote delegation ---------------------------------------------------
+
+  /**
+   * Fetch the current git status for a workspace.
+   * @param workspaceId - target workspace.
+   * @returns the resolved status view.
+   */
+  async status(workspaceId: WorkspaceId): Promise<GitStatusView> {
+    const result = await this.remote.status(workspaceId)
+    if (result.ok) {
+      this.installView(result.value)
+      return result.value
+    }
+    throw this.handleRemoteFailure(result.error, 'status')
+  }
+
+  /**
+   * Bind a workspace to a remote git repository.
+   * @param workspaceId - target workspace.
+   * @param input - remote URL, branch, and auto-commit policy.
+   * @returns the fresh status view after binding.
+   */
+  async bind(workspaceId: WorkspaceId, input: GitBindInput): Promise<GitStatusView> {
+    const result = await this.remote.bind(workspaceId, input)
+    if (result.ok) {
+      this.installView(result.value)
+      return result.value
+    }
+    throw this.handleRemoteFailure(result.error, 'bind')
+  }
+
+  /**
+   * Remove the git binding from a workspace.
+   * @param workspaceId - target workspace.
+   * @returns the status view after unbinding.
+   */
+  async unbind(workspaceId: WorkspaceId): Promise<GitStatusView> {
+    const result = await this.remote.unbind(workspaceId)
+    if (result.ok) {
+      this.installView(result.value)
+      return result.value
+    }
+    throw this.handleRemoteFailure(result.error, 'unbind')
+  }
+
+  /**
+   * Update only the auto-commit policy of an existing binding.
+   * @param workspaceId - target workspace.
+   * @param autoCommit - new auto-commit policy.
+   * @returns the status view after the update.
+   */
+  async setAutoCommit(workspaceId: WorkspaceId, autoCommit: boolean): Promise<GitStatusView> {
+    const result = await this.remote.setAutoCommit(workspaceId, autoCommit)
+    if (result.ok) {
+      this.installView(result.value)
+      return result.value
+    }
+    throw this.handleRemoteFailure(result.error, 'setAutoCommit')
+  }
+
+  /**
+   * Stage all changes and commit with the given message.
+   * @param workspaceId - target workspace.
+   * @param message - commit message.
+   * @returns the status view after committing.
+   */
+  async commit(workspaceId: WorkspaceId, message: string): Promise<GitStatusView> {
+    const result = await this.remote.commit(workspaceId, message)
+    if (result.ok) {
+      this.installView(result.value)
+      return result.value
+    }
+    throw this.handleRemoteFailure(result.error, 'commit')
+  }
+
+  /**
+   * Promote the active branch into the next branch of the chain.
+   * @param workspaceId - target workspace.
+   * @returns the status view after the promotion.
+   */
+  async promote(workspaceId: WorkspaceId): Promise<GitStatusView> {
+    const result = await this.remote.promote(workspaceId)
+    if (result.ok) {
+      this.installView(result.value)
+      return result.value
+    }
+    throw this.handleRemoteFailure(result.error, 'promote')
+  }
+
+  /**
+   * Check out another branch of the promotion chain.
+   * @param workspaceId - target workspace.
+   * @param branch - a branch on the chain.
+   * @returns the status view after the checkout.
+   */
+  async checkoutBranch(workspaceId: WorkspaceId, branch: string): Promise<GitStatusView> {
+    const result = await this.remote.checkoutBranch(workspaceId, branch)
+    if (result.ok) {
+      this.installView(result.value)
+      return result.value
+    }
+    throw this.handleRemoteFailure(result.error, 'checkoutBranch')
+  }
+
+  /**
+   * Replace the promotion chain, keeping the active branch when it stays.
+   * @param workspaceId - target workspace.
+   * @param input - the new chain and the active branch to keep.
+   * @returns the status view after the update.
+   */
+  async setBranches(workspaceId: WorkspaceId, input: GitSetBranchesInput): Promise<GitStatusView> {
+    const result = await this.remote.setBranches(workspaceId, input)
+    if (result.ok) {
+      this.installView(result.value)
+      return result.value
+    }
+    throw this.handleRemoteFailure(result.error, 'setBranches')
+  }
+
+  /**
+   * Open a reconnecting status watch stream for one workspace.
+   * @param workspaceId - target workspace.
+   * @param signal - generation cancellation.
+   * @returns the generated stream handle.
+   */
+  watch(workspaceId: WorkspaceId, signal?: AbortSignal): RemoteStreamHandle<GitStatusView, never> {
+    return this.remote.watch(workspaceId, signal)
   }
 
   private buildSnapshot(): GitPanelSnapshot {

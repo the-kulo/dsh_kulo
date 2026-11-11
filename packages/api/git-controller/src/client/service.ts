@@ -5,10 +5,14 @@
  */
 
 import { Service, type Context } from '@deepseek-ai/cordis'
-import { RemoteStream, RemoteStreamCarrierError } from '@deepseek-ai/dsh-api-gateway/client'
+import {
+  RemoteStream,
+  RemoteStreamCarrierError,
+  type ClientRemote,
+} from '@deepseek-ai/dsh-api-gateway/client'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import type { GitBindInput, GitSetBranchesInput, GitStatusView } from '../types.ts'
-import { GitPanelModel } from './model.ts'
+import type { GitPanelModel } from './model.ts'
 import type { GitPanelSnapshot } from './model.ts'
 
 export type { GitPanelSnapshot as GitPanelView }
@@ -42,14 +46,26 @@ export interface IGitPanel {
 /**
  * Owns the git panel state and the active watch stream. A workspace switch
  * aborts the previous stream and opens a new one.
+ *
+ * Every method uses the captured {@link GitPanelModel} (which holds the
+ * stable `ctx.remote.git` namespace) and the captured `ClientRemote` for
+ * `$stream`; none access `this.ctx.remote` at runtime, avoiding the Cordis
+ * traced-proxy fiber-walk on disposed namespace fibers.
  */
 export class GitPanel extends Service implements IGitPanel {
-  private readonly model = new GitPanelModel()
   /** Active reconnecting stream; disposed on workspace switch or fiber teardown. */
   private stream: RemoteStream<GitStatusView> | undefined
 
-  /** @param ctx - Client root Context. */
-  constructor(ctx: Context) {
+  /**
+   * @param ctx - Client root Context.
+   * @param model - State model built from the captured `ctx.remote.git` namespace.
+   * @param clientRemote - Captured `ctx.remote` for the `$stream` factory.
+   */
+  constructor(
+    ctx: Context,
+    private readonly model: GitPanelModel,
+    private readonly clientRemote: ClientRemote,
+  ) {
     super(ctx, 'gitPanel')
     ctx.effect(() => () => {
       this.disposeStream()
@@ -69,9 +85,9 @@ export class GitPanel extends Service implements IGitPanel {
     this.disposeStream()
     this.model.setWorkspace(workspaceId)
 
-    const stream = this.ctx.remote.$stream<GitStatusView>({
+    const stream = this.clientRemote.$stream<GitStatusView>({
       name: 'git status stream',
-      open: signal => this.ctx.remote.git.watch(workspaceId, signal),
+      open: signal => this.model.watch(workspaceId, signal),
       ended: accepted => accepted
         ? new RemoteStreamCarrierError('git status stream ended without a terminal result')
         : new Error('git status stream ended before its opening snapshot'),
@@ -89,89 +105,49 @@ export class GitPanel extends Service implements IGitPanel {
     const workspaceId = this.model.getSnapshot().workspaceId
     if (workspaceId === undefined) return
     this.model.setLoading()
-    const result = await this.ctx.remote.git.status(workspaceId)
-    if (result.ok) {
-      this.model.installView(result.value)
-    } else {
-      throw this.model.handleRemoteFailure(result.error, 'refresh')
-    }
+    await this.model.status(workspaceId)
   }
 
   async bind(input: GitBindInput): Promise<void> {
     const workspaceId = this.requireWorkspace('bind')
     this.model.setLoading()
-    const result = await this.ctx.remote.git.bind(workspaceId, input)
-    if (result.ok) {
-      this.model.installView(result.value)
-    } else {
-      throw this.model.handleRemoteFailure(result.error, 'bind')
-    }
+    await this.model.bind(workspaceId, input)
   }
 
   async unbind(): Promise<void> {
     const workspaceId = this.requireWorkspace('unbind')
     this.model.setLoading()
-    const result = await this.ctx.remote.git.unbind(workspaceId)
-    if (result.ok) {
-      this.model.installView(result.value)
-    } else {
-      throw this.model.handleRemoteFailure(result.error, 'unbind')
-    }
+    await this.model.unbind(workspaceId)
   }
 
   async setAutoCommit(autoCommit: boolean): Promise<void> {
     const workspaceId = this.requireWorkspace('setAutoCommit')
     this.model.setLoading()
-    const result = await this.ctx.remote.git.setAutoCommit(workspaceId, autoCommit)
-    if (result.ok) {
-      this.model.installView(result.value)
-    } else {
-      throw this.model.handleRemoteFailure(result.error, 'setAutoCommit')
-    }
+    await this.model.setAutoCommit(workspaceId, autoCommit)
   }
 
   async commit(message: string): Promise<void> {
     const workspaceId = this.requireWorkspace('commit')
     this.model.setLoading()
-    const result = await this.ctx.remote.git.commit(workspaceId, message)
-    if (result.ok) {
-      this.model.installView(result.value)
-    } else {
-      throw this.model.handleRemoteFailure(result.error, 'commit')
-    }
+    await this.model.commit(workspaceId, message)
   }
 
   async promote(): Promise<void> {
     const workspaceId = this.requireWorkspace('promote')
     this.model.setLoading()
-    const result = await this.ctx.remote.git.promote(workspaceId)
-    if (result.ok) {
-      this.model.installView(result.value)
-    } else {
-      throw this.model.handleRemoteFailure(result.error, 'promote')
-    }
+    await this.model.promote(workspaceId)
   }
 
   async checkoutBranch(branch: string): Promise<void> {
     const workspaceId = this.requireWorkspace('checkoutBranch')
     this.model.setLoading()
-    const result = await this.ctx.remote.git.checkoutBranch(workspaceId, branch)
-    if (result.ok) {
-      this.model.installView(result.value)
-    } else {
-      throw this.model.handleRemoteFailure(result.error, 'checkoutBranch')
-    }
+    await this.model.checkoutBranch(workspaceId, branch)
   }
 
   async setBranches(input: GitSetBranchesInput): Promise<void> {
     const workspaceId = this.requireWorkspace('setBranches')
     this.model.setLoading()
-    const result = await this.ctx.remote.git.setBranches(workspaceId, input)
-    if (result.ok) {
-      this.model.installView(result.value)
-    } else {
-      throw this.model.handleRemoteFailure(result.error, 'setBranches')
-    }
+    await this.model.setBranches(workspaceId, input)
   }
 
   private requireWorkspace(operation: string): WorkspaceId {

@@ -1,4 +1,5 @@
 /** Locale bundles for the git binding settings section. */
+import type {} from '@deepseek-ai/dsh-client-ui-slots'
 
 /** Locale keys the git section renders. */
 export type GitSettingsKey =
@@ -34,6 +35,13 @@ export type GitSettingsKey =
   | 'promoteFailed'
   | 'switchBranch'
   | 'activeBranch'
+
+declare module '@deepseek-ai/dsh-client-ui-slots' {
+  interface LocaleNamespaceMap {
+    /** Git binding settings-section copy. */
+    'settings.git': GitSettingsKey
+  }
+}
 
 /** English copy. */
 export const en: Record<GitSettingsKey, string> = {

@@ -23,7 +23,7 @@ vi.mock('node:fs/promises', () => ({
 const cwd = process.cwd()
 
 /** A status view with the given working-tree changes. */
-function makeStatus(changes: readonly GitStatus['changes']): GitStatus {
+function makeStatus(changes: GitStatus['changes']): GitStatus {
   return {
     repository: { root: cwd, gitDir: `${cwd}/.git`, branch: 'main', remote: 'git@github.com:org/repo.git' },
     clean: changes.length === 0,
@@ -128,7 +128,7 @@ function makeContext(status: GitStatus | undefined, workspace: Workspace | undef
   return { ctx, git, registry }
 }
 
-const twoChanges: readonly GitStatus['changes'] = [
+const twoChanges: GitStatus['changes'] = [
   { path: 'a.txt', state: 'modified', staged: false },
   { path: 'b.txt', state: 'added', staged: false },
 ]

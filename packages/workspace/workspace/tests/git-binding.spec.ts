@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'vitest'
-import { brandString } from '@deepseek-ai/dsh-brand'
-import type { SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
+import type { SessionHeader } from '@deepseek-ai/dsh-session'
 import type { KvTable } from '@deepseek-ai/dsh-storage-domain'
 import {
   WorkspaceEntity,
@@ -18,31 +17,31 @@ import { WorkspaceId } from '../src/index.ts'
 import { randomUUID } from 'node:crypto'
 
 /** Build a minimal mock KvTable backed by an in-memory Map. */
-function mockTable(): KvTable<string, WorkspaceRecord> {
+function mockTable(): KvTable<WorkspaceId, WorkspaceRecord> {
   const records = new Map<string, WorkspaceRecord>()
   return {
-    get(key: string) { return records.get(key) },
-    entries(): IterableIterator<[string, WorkspaceRecord]> {
-      return records.entries()
+    get(key: WorkspaceId) { return records.get(key) },
+    entries(): IterableIterator<[WorkspaceId, WorkspaceRecord]> {
+      return records.entries() as IterableIterator<[WorkspaceId, WorkspaceRecord]>
     },
-    keys(): IterableIterator<string> {
-      return records.keys()
+    keys(): IterableIterator<WorkspaceId> {
+      return records.keys() as IterableIterator<WorkspaceId>
     },
     get size() { return records.size },
-    async put(key: string, value: WorkspaceRecord) { records.set(key, value) },
-    async delete(key: string) {
+    async put(key: WorkspaceId, value: WorkspaceRecord) { records.set(key, value) },
+    async delete(key: WorkspaceId) {
       const had = records.has(key)
       records.delete(key)
       return had
     },
-    async deleteMany(keys: readonly string[]) {
+    async deleteMany(keys: readonly WorkspaceId[]) {
       let count = 0
       for (const key of keys) {
         if (records.delete(key)) count++
       }
       return count
     },
-    async update(key: string, fn: (current: WorkspaceRecord) => WorkspaceRecord) {
+    async update(key: WorkspaceId, fn: (current: WorkspaceRecord) => WorkspaceRecord) {
       const current = records.get(key)
       if (current === undefined) throw new Error(`no record for key '${key}'`)
       const next = fn(current)

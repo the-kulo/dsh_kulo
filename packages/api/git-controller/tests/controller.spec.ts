@@ -32,7 +32,7 @@ function binding(autoCommit = true): WorkspaceGitBinding {
   }
 }
 
-function status(changes: readonly GitStatus['changes']): GitStatus {
+function status(changes: GitStatus['changes']): GitStatus {
   return {
     repository: { root: cwd, gitDir: `${cwd}/.git`, branch: 'main', remote: 'git@github.com:org/repo.git' },
     clean: changes.length === 0,
@@ -43,42 +43,43 @@ function status(changes: readonly GitStatus['changes']): GitStatus {
 }
 
 /** Workspace double that records entity mutations. */
-function makeWorkspace(git: WorkspaceGitBinding | undefined, calls: string[]): Workspace {
+function makeWorkspace(initialGit: WorkspaceGitBinding | undefined, calls: string[]): Workspace {
+  let mutableGit: WorkspaceGitBinding | undefined = initialGit
   const workspace = {
     path: cwd,
-    git,
+    get git() { return mutableGit },
     async bindGit(input: Omit<WorkspaceGitBinding, 'boundAt'>): Promise<WorkspaceGitBinding> {
       calls.push('bindGit')
-      workspace.git = { ...input, boundAt: '2026-01-01T00:00:00.000Z' }
-      return workspace.git
+      mutableGit = { ...input, boundAt: '2026-01-01T00:00:00.000Z' }
+      return mutableGit
     },
     async unbindGit(): Promise<void> {
       calls.push('unbindGit')
-      workspace.git = undefined
+      mutableGit = undefined
     },
     async setGitAutoCommit(autoCommit: boolean): Promise<void> {
       calls.push('setGitAutoCommit')
-      if (workspace.git !== undefined) workspace.git = { ...workspace.git, autoCommit }
+      if (mutableGit !== undefined) mutableGit = { ...mutableGit, autoCommit }
     },
     async setGitBranches(branches: readonly string[], activeBranch?: string): Promise<void> {
       calls.push('setGitBranches')
-      if (workspace.git !== undefined) {
-        const current = workspace.git.activeBranch
+      if (mutableGit !== undefined) {
+        const current = mutableGit.activeBranch
         const fallback = branches[0]
-        workspace.git = { ...workspace.git, branches: [...branches], activeBranch: activeBranch ?? (fallback ?? current) }
+        mutableGit = { ...mutableGit, branches: [...branches], activeBranch: activeBranch ?? (fallback ?? current) }
       }
     },
     async setActiveBranch(branch: string): Promise<void> {
       calls.push('setActiveBranch')
-      if (workspace.git !== undefined) workspace.git = { ...workspace.git, activeBranch: branch }
+      if (mutableGit !== undefined) mutableGit = { ...mutableGit, activeBranch: branch }
     },
   } as Workspace
   return workspace
 }
 
 /** Registry double returning one workspace. */
-function makeRegistry(workspace: Workspace | undefined): WorkspaceRegistry {
-  return { get: () => workspace } as WorkspaceRegistry
+function makeRegistry(workspace: Workspace | undefined): Pick<WorkspaceRegistry, 'get'> {
+  return { get: (_id: WorkspaceId) => workspace }
 }
 
 /** Git capability double with scripted results and recorded calls. */
@@ -171,7 +172,7 @@ function makeController(workspace: Workspace | undefined) {
   return { ctx, git, controller }
 }
 
-const oneChange: readonly GitStatus['changes'] = [
+const oneChange: GitStatus['changes'] = [
   { path: 'a.txt', state: 'modified', staged: false },
 ]
 
@@ -336,7 +337,7 @@ describe('GitController', () => {
     const { ctx, git, controller } = makeController(makeWorkspace(binding(), []))
     git.statusResult = status(oneChange)
 
-    const iterator = controller.watch(workspaceId, signal)
+    const iterator = controller.watch(workspaceId, signal)[Symbol.asyncIterator]()
     const first = await iterator.next()
     expect(first.done).toBe(false)
     expect(first.value.changes).toEqual([{ path: 'a.txt', state: 'modified', staged: false }])
@@ -352,14 +353,13 @@ describe('GitController', () => {
 
   it('rejects watch for an unknown workspace', async () => {
     const { controller } = makeController(undefined)
-    const iterator = controller.watch(workspaceId, signal)
-
-    await expect(iterator.next())
+    const iterator2 = controller.watch(workspaceId, signal)[Symbol.asyncIterator]()
+    await expect(iterator2.next())
       .rejects.toMatchObject({ isDSHRemoteError: true, code: 'git/workspace-unknown' })
-    await iterator.return?.(undefined)
+    await iterator2.return?.(undefined)
   })
 
-  it('promote merges the active branch into the next chain entry', async () => {
+  it('promote moves the active branch into the next chain entry', async () => {
     const { git, controller } = makeController(makeWorkspace({
       ...binding(),
       branches: ['feature', 'verify', 'stable'],

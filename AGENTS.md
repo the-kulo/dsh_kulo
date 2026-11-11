@@ -85,6 +85,19 @@ sandbox blocks credentials, network, IPC, watching, or nested `sandbox-exec`,
 retry unchanged with the narrowest host escalation. Require sandbox evidence;
 never bypass test failures or the product sandbox.
 
+## 测试约定
+
+本 fork 已移除上游测试与 `test-support`，也没有 `pnpm run test`（见 [PERSONAL_MODULES.md](PERSONAL_MODULES.md)）；需要给模块补测试时，从 `feat/personal-cordis-workspace` 分支回取对应测试。在本机运行测试时遵守以下约定。
+
+- **`127.0.0.1:3080` 是正在用的服务，只读不碰。** 该端口运行着当前对话所用的 dsh web 实例。禁止重启、停止或杀死该进程，禁止改动它的端口、profile、配置或 `DSH_HOME`，禁止向它写入测试数据，也不要让测试 patch、环境变量或工作区指向它。
+- **测试另起服务、另起端口。** 需要 dsh 服务的测试必须启动独立实例，且不得使用 3080——web 的默认端口就是 3080（`packages/bundle/web-app/cordis.patch.yml`），测试必须显式改端口，不得依赖默认值。用 `--port 0` 让操作系统分配空闲端口，或显式指定一个非 3080 端口，并加 `--no-open` 避免打开浏览器。
+  ```sh
+  pnpm dsh web --port 0 --no-open
+  ```
+  从启动打印的 `dsh web: <url>` 行读取实际端口，等该 URL 可访问后再开始断言。需要与正在用的实例完全隔离时，再给测试进程单独设置 `DSH_HOME`（优先级高于 `~/.dsh`）。
+- **测试独占资源并回收。** 测试启动的进程、端口、临时目录由测试自己拥有：在 `afterEach`（含失败与超时路径）停止服务，等待进程退出、端口释放，不得把测试进程或监听端口留给正在用的服务或后续测试。
+- **断言外部世界，而非自述输出。** 集成测试对另起的服务发真实请求、读真实文件，不断言被测进程自己报告的成功。
+
 ## Pre-stable APIs and released Session data
 
 Public APIs are pre-stable; update every consumer. Never move, overwrite, or

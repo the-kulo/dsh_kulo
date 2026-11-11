@@ -3,7 +3,9 @@
  * panel with the section nav rail. In browsers below 768px the panel fills
  * the viewport and the rail turns into a horizontal strip; Windows and macOS
  * desktop windows retain the rail
- * (SettingsRoot.module.css). The shell is a pure composition face —
+ * (SettingsRoot.module.css). The options column scales the active section
+ * proportionally to its available width (ContentScaler). The shell is a pure
+ * composition face —
  * slot-owned text (trigger label, panel title, close label, sections) arrives
  * from registrants through slots; accessible names resolve from localized
  * content (trigger: shell locale; dialog: aria-labelledby the title node;
@@ -14,6 +16,7 @@
  * mounted-but-deciding step paints nothing here.
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import {
@@ -30,6 +33,41 @@ const RECOVERY_CONFIRMATION_MS = 2_000
 
 /** Minimum visible time for the connecting pill; shorter attempts read as flicker. */
 const CONNECTING_MIN_VISIBLE_MS = 800
+
+/** Design width of the settings content; the scaler zooms it to the available width. */
+const SETTINGS_CONTENT_DESIGN_WIDTH = 800
+
+/**
+ * Scale the settings content proportionally to the available width.
+ * @param children - the active settings section.
+ * @returns the scaled content wrapper.
+ */
+function ContentScaler({ children }: { readonly children: ReactNode }): React.ReactElement {
+  const ref = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(1)
+
+  useLayoutEffect(() => {
+    const element = ref.current
+    const parent = element?.parentElement ?? null
+    if (element === null || parent === null) return
+    const update = (available: number): void => {
+      if (available > 0) setScale(available / SETTINGS_CONTENT_DESIGN_WIDTH)
+    }
+    const padding = getComputedStyle(parent)
+    update(parent.clientWidth - Number.parseFloat(padding.paddingLeft) - Number.parseFloat(padding.paddingRight))
+    const observer = new ResizeObserver(entries => {
+      update(entries[0]?.contentRect.width ?? 0)
+    })
+    observer.observe(parent)
+    return () => { observer.disconnect() }
+  }, [])
+
+  return (
+    <div ref={ref} style={{ width: SETTINGS_CONTENT_DESIGN_WIDTH, zoom: scale }}>
+      {children}
+    </div>
+  )
+}
 
 /** Nav glyph by section id; unknown ids fall back to the settings gear. */
 function navIcon(id: string) {
@@ -102,7 +140,9 @@ function SettingsPanel({ rows, renderSlot, activeId, onSelect, onClose }: PanelP
           </button>
         </div>
         <div className={css.options}>
-          {active !== undefined && renderSlot('settings.section', { close: onClose }, { only: active })}
+          <ContentScaler>
+            {active !== undefined && renderSlot('settings.section', { close: onClose }, { only: active })}
+          </ContentScaler>
         </div>
       </div>
     </div>

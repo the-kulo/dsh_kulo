@@ -77,10 +77,12 @@
   backdrop-filter: var(--dsw-mask-blur);
 }
 
-/* Settings uses a shared 800×800 panel; longer sections scroll
-   inside the options column; the navigation scrolls independently. One height for
-   every section, taken from the viewport rather than the content, because a
-   content-sized panel would resize under the pointer on every nav click.
+/* Settings uses a shared 1200×880 panel; the content column scales its section
+   proportionally to the available width (SettingsRoot ContentScaler), while
+   longer sections scroll inside the options column; the navigation scrolls
+   independently. One height for every section, taken from the viewport rather
+   than the content, because a content-sized panel would resize under the
+   pointer on every nav click.
    The viewport height leaves 24px of air above and below, widened to the
    frame's published overlay inset on both sides, so the panel sits centered
    and clear of the strip.
@@ -97,8 +99,8 @@
   grid-template-areas:
     'title header'
     'nav options';
-  width: 800px;
-  height: min(800px, calc(100vh - 2 * max(24px, var(--dsh-frame-overlay-top, 24px))));
+  width: min(1200px, calc(100vw - 48px));
+  height: min(880px, calc(100vh - 2 * max(24px, var(--dsh-frame-overlay-top, 24px))));
   max-width: calc(100vw - 48px);
   border-radius: var(--dsw-radius-panel);
   overflow: hidden;

@@ -103,7 +103,7 @@ const NS = 'workspace'
  * declaration through `slots.inject()` instead of assuming order.
  */
 export const inject = [
-  'slots', 'sessions', 'workspaces', 'locale', 'remote', 'remote.directoryPicker', 'layout', 'shortcuts', 'remoteAccess',
+  'slots', 'sessions', 'workspaces', 'locale', 'remote', 'remote.directoryPicker', 'remote.session', 'layout', 'shortcuts', 'remoteAccess',
 ]
 
 /**
@@ -281,7 +281,12 @@ export function apply(ctx: Context): void {
     // the current Session Workspace before the recent-Workspace fallback.
     startSession: (workspaceId, options) => { uiWorkspace.startSession(workspaceId, options) },
     startZoneSession: (zone) => { uiWorkspace.startZoneSession(zone) },
-    registerSecureDir: (path) => ctx.remote.session.registerSecureDir({ path }),
+    registerSecureDir: (path) => ctx.remote.session.registerSecureDir({ path }).then((result) => {
+      // The secure zone lists Sessions, not directories, so the notice is the
+      // only feedback the registration produced a result.
+      notify({ kind: result.ok ? 'secureDirAdded' : 'secureDirFailed' })
+      return result.ok
+    }),
     open: openSession,
     searchSessions,
     searchResultLimit: sessions.searchResultLimit,

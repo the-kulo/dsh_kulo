@@ -4,9 +4,11 @@
  * wrapped by WorkspacePicker for the conversation empty-state slot
  * registration. Directory picking itself lives in the composed flow package's
  * slot occupant (see the contract module doc): this core only opens the flow,
- * adopts the picked path, and owns the error surface. Adding a workspace has
- * exactly one route — pick a host directory, new or existing — because the
- * occupant's own create-folder affordance already covers creating one.
+ * hands the picked path to the owner (adopting it as a Workspace unless the
+ * owner registers the path another way), and owns the error surface. Adding a
+ * workspace has exactly one route — pick a host directory, new or existing —
+ * because the occupant's own create-folder affordance already covers creating
+ * one.
  */
 import type { ReactNode, RefObject } from 'react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -40,14 +42,22 @@ export interface WorkspacePickFlowProps {
   useDirectoryFlow: SnapshotSelectorHook<boolean>
   /** Render this surface's directory-flow hole with the owner conversation (the entry's narrowed renderSlot). */
   renderDirectoryFlow: (owner: DirectoryFlowOwnerProps) => ReactNode
-  /** A real Workspace was picked or created. */
-  onPick: (workspaceId: WorkspaceId, path: string) => void
+  /**
+   * A real Workspace was picked or created. `workspaceId` is undefined for a
+   * `registerOnly` pick, whose path is the whole outcome.
+   */
+  onPick: (workspaceId: WorkspaceId | undefined, path: string) => void
   /** Close the popover (outside click / Escape / post-pick). */
   onClose: () => void
   /** Report the picking interaction and adoption occupancy. */
   onBusyChange?: (busy: boolean) => void
   /** Only offer the add action, hide existing workspaces. */
   addOnly?: boolean
+  /**
+   * Report the picked directory without adopting it as a Workspace — the owner
+   * registers the path through some other channel, so no Workspace row appears.
+   */
+  registerOnly?: boolean
   /** Menu opening direction relative to the anchor. */
   side?: 'bottom' | 'top' | 'right'
   /** Currently active workspace (trailing check in the picker list). */
@@ -70,6 +80,7 @@ export function WorkspacePickFlow({
   onPick,
   onClose,
   addOnly = false,
+  registerOnly = false,
   onBusyChange,
   side = 'bottom',
   selectedId,
@@ -151,9 +162,15 @@ export function WorkspacePickFlow({
     setModalError(null)
   }
 
-  /** Adopt a picked directory; failures land in the folder-error dialog (Choose again reopens the flow). */
-  const adoptDirectory = (path: string): Promise<void> =>
-    createWorkspace({ path }).then((workspace) => {
+  /** Report the picked directory; a Workspace adoption may follow. Failures land in the folder-error dialog (Choose again reopens the flow). */
+  const adoptDirectory = (path: string): Promise<void> => {
+    // A register-only surface has no Workspace to adopt: the pick itself is the outcome.
+    if (registerOnly) {
+      setFlowOpen(false)
+      onPick(undefined, path)
+      return Promise.resolve()
+    }
+    return createWorkspace({ path }).then((workspace) => {
       setFlowOpen(false)
       onPick(workspace.workspaceId, path)
     }).catch((reason: unknown) => {
@@ -161,6 +178,7 @@ export function WorkspacePickFlow({
       setFlowOpen(false)
       setErrorOpen(true)
     })
+  }
 
   const openDirectoryFlow = useCallback((): void => {
     onClose()
@@ -274,7 +292,7 @@ export function WorkspacePicker({
       useDirectoryFlow={useDirectoryFlow}
       renderDirectoryFlow={owner => renderSlot('conversation.hero.workspace.directoryFlow', owner)}
       selectedId={selectedId}
-      onPick={onPick}
+      onPick={workspaceId => { if (workspaceId !== undefined) onPick(workspaceId) }}
       onClose={onClose}
     />
   )

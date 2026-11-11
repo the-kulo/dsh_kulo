@@ -1812,12 +1812,12 @@ export function WorkspaceBrowser({
                     zone reuses the workspace header's affordance, so a
                     composition without a picker hides the dead button. */}
                 {directoryFlowAvailable && (
-                  <Tooltip label={t('workspace.add')} side="bottom" delayMs={500}>
+                  <Tooltip label={t('zone.secure.add')} side="bottom" delayMs={500}>
                     <button
                       ref={securePlusRef}
                       type="button"
                       className={css.iconButton}
-                      aria-label={t('workspace.add')}
+                      aria-label={t('zone.secure.add')}
                       onClick={() => {
                         setAddAnchor('secure')
                         requestAddWorkspace()
@@ -1915,11 +1915,14 @@ export function WorkspaceBrowser({
         useDirectoryFlow={useDirectoryFlow}
         renderDirectoryFlow={owner => renderSlot('sidebar.workspaces.directoryFlow', owner)}
         addOnly
+        registerOnly={addAnchor === 'secure'}
         onBusyChange={setDirectoryBusy}
         side="right"
         onPick={(workspaceId, path) => {
           closeAddWorkspace()
-          if (addAnchor === 'secure') {
+          // A register-only pick carries no Workspace: the picked directory joins
+          // the secure zone instead of opening a Workspace Session.
+          if (workspaceId === undefined) {
             void registerSecureDir(path).catch((reason: unknown) => {
               console.warn('secure-zone directory registration failed:', reason)
             })

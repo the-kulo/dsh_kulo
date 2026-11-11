@@ -14,6 +14,7 @@ export type UsageLocaleKey =
   | 'provider' | 'cacheHit' | 'cacheHitDash'
   | 'activity' | 'noData'
   | 'loading' | 'inputHint' | 'shareOfConsumed'
+  | 'granularityHour' | 'granularityDay' | 'granularityWeek'
   | 'tabConsumption' | 'tabTrend' | 'tabRequestDist' | 'tabRequestRank' | 'tabCacheAnalysis'
   | 'kpiInputTokens' | 'kpiOutputTokens' | 'kpiCachedTokens' | 'kpiCacheHitRate'
   | 'chartTokenTotal' | 'chartRequests' | 'chartTotal' | 'chartCacheHit' | 'chartHitRate'
@@ -74,8 +75,11 @@ export const en: Record<UsageLocaleKey, string> = {
   activity: 'Activity',
   noData: 'No data',
   loading: 'Loading\u2026',
-  inputHint: 'Excludes cached',
+  inputHint: 'Includes cached read/write',
   shareOfConsumed: '{share} of consumed tokens',
+  granularityHour: 'Hourly',
+  granularityDay: 'Daily',
+  granularityWeek: 'Weekly',
   tabConsumption: 'Consumption distribution',
   tabTrend: 'Call trend',
   tabRequestDist: 'Request count distribution',
@@ -92,7 +96,7 @@ export const en: Record<UsageLocaleKey, string> = {
   chartHitRate: 'Hit rate',
   tableModel: 'Model',
   tableTime: 'Time',
-  tableInput: 'Input',
+  tableInput: 'Total input',
   tableOutput: 'Output',
   tableCached: 'Cached',
   tableHitRate: 'Hit rate',
@@ -159,8 +163,11 @@ export const zh: Record<UsageLocaleKey, string> = {
   activity: '活跃度',
   noData: '暂无数据',
   loading: '加载中\u2026',
-  inputHint: '不含缓存',
+  inputHint: '含缓存读取/写入',
   shareOfConsumed: '占真实消耗的 {share}',
+  granularityHour: '按小时',
+  granularityDay: '按天',
+  granularityWeek: '按周',
   tabConsumption: '消耗分布',
   tabTrend: '调用趋势',
   tabRequestDist: '调用次数分布',
@@ -177,7 +184,7 @@ export const zh: Record<UsageLocaleKey, string> = {
   chartHitRate: '命中率',
   tableModel: '模型',
   tableTime: '时间',
-  tableInput: '输入',
+  tableInput: '总输入',
   tableOutput: '输出',
   tableCached: '缓存命中',
   tableHitRate: '命中率',

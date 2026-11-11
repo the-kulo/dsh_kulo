@@ -1,6 +1,8 @@
-/** Shared Shanghai-day formatting and wire aggregation for the usage dashboard. */
+/** Shared Shanghai time formatting and wire aggregation for the usage dashboard. */
 
-import type { UsageDaySummary, UsageModelSummary, UsageProviderSummary, UsageSummary, UsageTotals } from './types.ts'
+import type {
+  UsageBucketSummary, UsageDaySummary, UsageHourSummary, UsageProviderSummary, UsageSummary, UsageTotals,
+} from './types.ts'
 
 const dayFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -32,6 +34,18 @@ export function addUsage(left: UsageTotals, right: UsageTotals, direction = 1): 
 }
 
 /**
+ * Total prompt tokens: uncached input plus cached reads and writes.
+ * @param totals - Totals whose `inputTokens` excludes cached prompt tokens.
+ * @returns The full prompt token count.
+ */
+export function totalInputTokens(totals: UsageTotals): number {
+  return totals.inputTokens + totals.cachedTokens
+}
+
+/** Asia/Shanghai is a fixed UTC+8 zone, so its hour needs no time-zone database. */
+const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000
+
+/**
  * Format an epoch timestamp as its Asia/Shanghai calendar day.
  * @param time Epoch timestamp in milliseconds.
  * @returns The calendar day in `YYYY-MM-DD` format.
@@ -39,6 +53,15 @@ export function addUsage(left: UsageTotals, right: UsageTotals, direction = 1): 
 export function shanghaiDay(time: number): string {
   const parts = Object.fromEntries(dayFormat.formatToParts(new Date(time)).map(part => [part.type, part.value]))
   return `${parts.year}-${parts.month}-${parts.day}`
+}
+
+/**
+ * Format an epoch timestamp as its Asia/Shanghai clock hour.
+ * @param time Epoch timestamp in milliseconds.
+ * @returns The hour of day, 0–23.
+ */
+export function shanghaiHour(time: number): number {
+  return new Date(time + SHANGHAI_OFFSET_MS).getUTCHours()
 }
 
 /**
@@ -57,8 +80,8 @@ export function requireDay(value: string): string {
 }
 
 /**
- * Aggregate cached per-day route rows into provider cards and daily totals.
- * @param rows Usage rows keyed by day, provider, and model.
+ * Aggregate cached hourly route rows into provider cards and daily totals.
+ * @param rows Usage rows keyed by day, hour, provider, and model.
  * @param from Optional inclusive lower calendar-day bound.
  * @param to Optional inclusive upper calendar-day bound.
  * @param incomplete Whether usage with an unavailable provider or model was omitted.
@@ -66,7 +89,7 @@ export function requireDay(value: string): string {
  * @throws {TypeError} If either date bound is invalid or the range is reversed.
  */
 export function summarizeUsage(
-  rows: readonly (UsageModelSummary & { readonly date: string })[],
+  rows: readonly UsageBucketSummary[],
   from?: string,
   to?: string,
   incomplete = false,
@@ -74,8 +97,15 @@ export function summarizeUsage(
   if (from !== undefined) requireDay(from)
   if (to !== undefined) requireDay(to)
   if (from !== undefined && to !== undefined && from > to) throw new TypeError('usage date range is reversed')
-  type MutableProvider = Omit<UsageProviderSummary, 'models'> & { models: UsageModelSummary[] }
-  const days = new Map<string, Omit<UsageDaySummary, 'providers'> & { providers: MutableProvider[] }>()
+  interface MutableModel {
+    readonly provider: string
+    readonly model: string
+    totals: UsageTotals
+    readonly hours: Map<number, UsageTotals>
+  }
+  type MutableProvider = Omit<UsageProviderSummary, 'models'> & { models: MutableModel[] }
+  type MutableDay = Omit<UsageDaySummary, 'providers'> & { providers: MutableProvider[] }
+  const days = new Map<string, MutableDay>()
   for (const row of rows) {
     if ((from !== undefined && row.date < from) || (to !== undefined && row.date > to)) continue
     let day = days.get(row.date)
@@ -91,9 +121,13 @@ export function summarizeUsage(
       day.providers.push(provider)
     }
     Object.assign(provider, addUsage(provider, row))
-    const model = provider.models.find(candidate => candidate.provider === row.provider && candidate.model === row.model)
-    if (model === undefined) provider.models.push({ ...row })
-    else Object.assign(model, addUsage(model, row))
+    let model = provider.models.find(candidate => candidate.provider === row.provider && candidate.model === row.model)
+    if (model === undefined) {
+      model = { provider: row.provider, model: row.model, totals: zeroUsage(), hours: new Map() }
+      provider.models.push(model)
+    }
+    model.totals = addUsage(model.totals, row)
+    model.hours.set(row.hour, addUsage(model.hours.get(row.hour) ?? zeroUsage(), row))
   }
   for (const day of days.values()) {
     day.providers.sort((left, right) => left.id.localeCompare(right.id))
@@ -103,7 +137,36 @@ export function summarizeUsage(
   }
   return {
     timeZone: 'Asia/Shanghai',
-    days: [...days.values()].sort((left, right) => right.date.localeCompare(left.date)),
+    days: [...days.values()]
+      .sort((left, right) => right.date.localeCompare(left.date))
+      .map(day => ({
+        date: day.date,
+        inputTokens: day.inputTokens,
+        cachedTokens: day.cachedTokens,
+        outputTokens: day.outputTokens,
+        totalTokens: day.totalTokens,
+        requests: day.requests,
+        providers: day.providers.map(provider => ({
+          id: provider.id,
+          inputTokens: provider.inputTokens,
+          cachedTokens: provider.cachedTokens,
+          outputTokens: provider.outputTokens,
+          totalTokens: provider.totalTokens,
+          requests: provider.requests,
+          models: provider.models.map(model => ({
+            provider: model.provider,
+            model: model.model,
+            inputTokens: model.totals.inputTokens,
+            cachedTokens: model.totals.cachedTokens,
+            outputTokens: model.totals.outputTokens,
+            totalTokens: model.totals.totalTokens,
+            requests: model.totals.requests,
+            hours: [...model.hours.entries()]
+              .sort(([left], [right]) => left - right)
+              .map(([hour, totals]): UsageHourSummary => ({ hour, ...totals })),
+          })),
+        })),
+      })),
     incomplete,
   }
 }

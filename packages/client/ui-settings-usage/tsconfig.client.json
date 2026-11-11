@@ -17,6 +17,7 @@
     "src/client/UsageRankingChart.tsx",
     "src/client/UsageCacheTable.tsx",
     "src/client/chartShared.ts",
+    "src/client/useContainerWidth.ts",
     "src/client/usageAggregate.ts",
     "src/css-modules.d.ts",
     "src/types.ts",

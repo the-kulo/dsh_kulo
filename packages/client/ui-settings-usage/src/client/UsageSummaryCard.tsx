@@ -5,6 +5,7 @@
 
 import type { UsageSectionProps } from './UsageSection.tsx'
 import type { UsageTotals } from '../types.ts'
+import { totalInputTokens } from '../usage.ts'
 import { cacheHitRate } from './usageAggregate.ts'
 import css from './UsageSection.module.css'
 
@@ -16,7 +17,7 @@ export interface UsageSummaryCardProps {
   readonly formatPercent: (value: number) => string
 }
 
-/** Four KPI cards: input tokens, output tokens, cached tokens, and the overall cache hit rate. */
+/** Four KPI cards: total input tokens (including cached), output tokens, cached tokens, and the overall cache hit rate. */
 export function UsageSummaryCard({ totals, t, format, formatPercent }: UsageSummaryCardProps): React.ReactElement {
   const hit = cacheHitRate(totals)
   const hitText = hit === undefined ? t('cacheHitDash') : formatPercent(hit)
@@ -26,7 +27,7 @@ export function UsageSummaryCard({ totals, t, format, formatPercent }: UsageSumm
     : t('cacheHitDash')
   return (
     <div className={css.kpiGrid}>
-      <KpiCard label={t('kpiInputTokens')} value={format(totals.inputTokens)} hint={t('inputHint')} />
+      <KpiCard label={t('kpiInputTokens')} value={format(totalInputTokens(totals))} hint={t('inputHint')} />
       <KpiCard label={t('kpiOutputTokens')} value={format(totals.outputTokens)} hint={t('tokens')} />
       <KpiCard label={t('kpiCachedTokens')} value={format(totals.cachedTokens)} hint={t('tokens')} />
       <KpiCard label={t('kpiCacheHitRate')} value={hitText} hint={hitHint} accent />

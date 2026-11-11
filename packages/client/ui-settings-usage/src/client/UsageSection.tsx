@@ -11,8 +11,8 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import type { UsageSummary, UsageSummaryRequest } from '../types.ts'
 import { shanghaiDay } from '../usage.ts'
 import {
-  collectModelKeys, filterDays, filterDaysByModels, resolveRange, sumDays,
-  type UsageRangePreset,
+  collectModelKeys, filterDays, filterDaysByModels, granularityForRange, resolveRange, sumDays,
+  type UsageGranularity, type UsageRangePreset,
 } from './usageAggregate.ts'
 import type { UsageLocaleKey } from './locales.ts'
 import { UsageSummaryCard } from './UsageSummaryCard.tsx'
@@ -56,6 +56,12 @@ const TABS: readonly { readonly id: UsageTab; readonly labelKey: UsageLocaleKey 
   { id: 'rank', labelKey: 'tabRequestRank' },
   { id: 'cache', labelKey: 'tabCacheAnalysis' },
 ]
+
+const GRANULARITY_KEYS: Record<UsageGranularity, UsageLocaleKey> = {
+  hour: 'granularityHour',
+  day: 'granularityDay',
+  week: 'granularityWeek',
+}
 
 const NO_MODELS: ReadonlySet<string> = new Set<string>()
 
@@ -105,12 +111,19 @@ export function UsageSection({ summary, t }: UsageSectionProps): React.ReactElem
     new Intl.DateTimeFormat(locale, {
       timeZone: 'Asia/Shanghai', year: 'numeric', month: 'short', day: 'numeric', weekday: 'short',
     }).format(new Date(`${value}T00:00:00.000Z`)), [locale])
+  const formatHour = useCallback((value: string): string => `${value.slice(11, 13)}:00`, [])
+  const formatHourFull = useCallback(
+    (value: string): string => `${value.slice(0, 10)} ${value.slice(11, 13)}:00`,
+    [],
+  )
   const formatAxisDate = useCallback((value: string): string =>
-    value.includes('W')
-      ? t('weekLabel', { week: value.slice(value.indexOf('W') + 1) })
-      : new Intl.DateTimeFormat(locale, {
-        timeZone: 'Asia/Shanghai', month: 'short', day: 'numeric',
-      }).format(new Date(`${value}T00:00:00.000Z`)), [locale, t])
+    value.includes('T')
+      ? formatHour(value)
+      : value.includes('W')
+        ? t('weekLabel', { week: value.slice(value.indexOf('W') + 1) })
+        : new Intl.DateTimeFormat(locale, {
+          timeZone: 'Asia/Shanghai', month: 'short', day: 'numeric',
+        }).format(new Date(`${value}T00:00:00.000Z`)), [locale, t, formatHour])
 
   const snapshot = state.snapshot
   const empty = snapshot !== undefined
@@ -132,13 +145,15 @@ export function UsageSection({ summary, t }: UsageSectionProps): React.ReactElem
     [snapshot, range, applied.models],
   )
   const totals = useMemo(() => sumDays(scopedDays), [scopedDays])
-  // Bucketing follows the data volume the range actually holds: long histories
-  // grow unreadable as daily bars, while short ones do not need weekly grouping.
-  const granularity: 'day' | 'week' = scopedDays.length > 60 ? 'week' : 'day'
+  const granularity: UsageGranularity = useMemo(
+    () => granularityForRange(applied.preset, range.from, range.to),
+    [applied.preset, range],
+  )
 
   const formatRowTime = useCallback(
-    (period: string, date?: string): string => formatAxisDate(date ?? period),
-    [formatAxisDate],
+    (period: string, date?: string): string =>
+      granularity === 'hour' ? formatHourFull(period) : formatAxisDate(date ?? period),
+    [granularity, formatAxisDate, formatHourFull],
   )
 
   function handleRangeChange(preset: UsageRangePreset, from?: string, to?: string): void {
@@ -211,20 +226,23 @@ export function UsageSection({ summary, t }: UsageSectionProps): React.ReactElem
           <>
             <UsageSummaryCard totals={totals} t={t} format={format} formatPercent={formatPercent} />
             <div className={css.panel}>
-              <div className={css.detailTabs} role="tablist" aria-label={t('title')}>
-                {TABS.map(entry => (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === entry.id}
-                    className={css.detailTab}
-                    data-active={tab === entry.id ? 'true' : undefined}
-                    onClick={() => { setTab(entry.id) }}
-                  >
-                    {t(entry.labelKey)}
-                  </button>
-                ))}
+              <div className={css.panelHeader}>
+                <div className={css.detailTabs} role="tablist" aria-label={t('title')}>
+                  {TABS.map(entry => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={tab === entry.id}
+                      className={css.detailTab}
+                      data-active={tab === entry.id ? 'true' : undefined}
+                      onClick={() => { setTab(entry.id) }}
+                    >
+                      {t(entry.labelKey)}
+                    </button>
+                  ))}
+                </div>
+                <span className={css.granularityCaption}>{t(GRANULARITY_KEYS[granularity])}</span>
               </div>
               <div className={css.panelBody}>
                 {tab === 'consumption'
@@ -235,6 +253,7 @@ export function UsageSection({ summary, t }: UsageSectionProps): React.ReactElem
                       t={t}
                       formatCompact={formatCompact}
                       formatAxisDate={formatAxisDate}
+                      formatHourFull={formatHourFull}
                     />
                   )
                   : null}
@@ -247,6 +266,7 @@ export function UsageSection({ summary, t }: UsageSectionProps): React.ReactElem
                       format={format}
                       formatDate={formatDate}
                       formatAxisDate={formatAxisDate}
+                      formatHour={formatHour}
                     />
                   )
                   : null}

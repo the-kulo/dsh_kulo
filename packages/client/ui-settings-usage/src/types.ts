@@ -18,10 +18,25 @@ export interface UsageSummaryRequest {
   readonly to?: string
 }
 
+/** One hour-of-one-day provider/model token bucket. */
+export interface UsageBucketSummary extends UsageTotals {
+  readonly date: string
+  readonly hour: number
+  readonly provider: string
+  readonly model: string
+}
+
+/** Hourly totals for one route within one day. */
+export interface UsageHourSummary extends UsageTotals {
+  readonly hour: number
+}
+
 /** One actual provider/model route in the selected period. */
 export interface UsageModelSummary extends UsageTotals {
   readonly provider: string
   readonly model: string
+  /** Hourly breakdown; absent when no hour-level detail was stored. */
+  readonly hours?: readonly UsageHourSummary[]
 }
 
 /** Kimi, Lakala, or the remaining routes in the selected period. */

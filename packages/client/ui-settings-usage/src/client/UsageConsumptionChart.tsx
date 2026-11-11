@@ -8,12 +8,13 @@ import { useMemo, useState } from 'react'
 import { Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { UsageDaySummary } from '../types.ts'
 import { aggregateByPeriod, consumedTokens } from './usageAggregate.ts'
-import type { AggregatedPeriod } from './usageAggregate.ts'
+import type { AggregatedPeriod, UsageGranularity } from './usageAggregate.ts'
 import {
-  VIEW_WIDTH, VIEW_HEIGHT, PADDING_LEFT, PADDING_RIGHT, PADDING_TOP, PADDING_BOTTOM,
+  VIEW_HEIGHT, PADDING_LEFT, PADDING_RIGHT, PADDING_TOP, PADDING_BOTTOM,
   LINE_COLORS, ZERO_USAGE, formatAxisValue, modelLabel, niceAxis, rankTopModels,
 } from './chartShared.ts'
 import type { UsageTranslate } from './chartShared.ts'
+import { useContainerWidth } from './useContainerWidth.ts'
 import css from './UsageSection.module.css'
 
 /** One model row inside the period detail modal. */
@@ -66,18 +67,20 @@ function formatTokens(value: number): string {
 /** Props for the consumption distribution chart. */
 export interface UsageConsumptionChartProps {
   readonly days: readonly UsageDaySummary[]
-  readonly granularity: 'day' | 'week'
+  readonly granularity: UsageGranularity
   readonly t: UsageTranslate
   readonly formatCompact: Intl.NumberFormat
   readonly formatAxisDate: (value: string) => string
+  readonly formatHourFull: (value: string) => string
 }
 
 /** Render per-model stacked bars of consumed tokens. */
 export function UsageConsumptionChart({
-  days, granularity, t, formatAxisDate,
+  days, granularity, t, formatAxisDate, formatHourFull,
 }: UsageConsumptionChartProps): React.ReactElement {
   const periods = useMemo(() => aggregateByPeriod(days, granularity), [days, granularity])
   const [selected, setSelected] = useState<AggregatedPeriod | null>(null)
+  const { ref: containerRef, width } = useContainerWidth()
   const breakdown = useMemo(() => selected === null ? [] : breakdownByProvider(selected), [selected])
 
   const stacks = useMemo(() => {
@@ -118,7 +121,7 @@ export function UsageConsumptionChart({
   const axis = useMemo(() => niceAxis(maxValue), [maxValue])
   const axisMax = axis.max === 0 ? 1 : axis.max
 
-  const chartWidth = VIEW_WIDTH - PADDING_LEFT - PADDING_RIGHT
+  const chartWidth = width - PADDING_LEFT - PADDING_RIGHT
   const chartHeight = VIEW_HEIGHT - PADDING_TOP - PADDING_BOTTOM
   const step = periods.length > 0 ? chartWidth / periods.length : 0
   const barWidth = Math.min(step * 0.6, 56)
@@ -141,48 +144,51 @@ export function UsageConsumptionChart({
       {isEmpty
         ? <div className={css.trendEmpty}>{t('noData')}</div>
         : (
-          <svg className={css.trendSvg} viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
-            preserveAspectRatio="none" role="img" aria-label={t('tabConsumption')}>
-            {axis.ticks.map((tick, i) => {
-              const y = PADDING_TOP + chartHeight - (tick / axisMax) * chartHeight
-              return (
-                <g key={i}>
-                  <line className={css.trendGridLine} x1={PADDING_LEFT} y1={y}
-                    x2={VIEW_WIDTH - PADDING_RIGHT} y2={y} />
-                  <text className={css.trendAxisLabel} x={PADDING_LEFT - 8} y={y + 3}
-                    textAnchor="end">{formatAxisValue(tick)}</text>
-                </g>
-              )
-            })}
-            {periods.map((p, pi) => {
-              if (!labelIndices.has(pi)) return null
-              const anchor = pi === 0 ? 'start' : pi === periods.length - 1 ? 'end' : 'middle'
-              const x = PADDING_LEFT + (pi + 0.5) * step
-              return <text key={`xl-${pi}`} className={css.trendAxisLabel} x={x}
-                y={VIEW_HEIGHT - 8} textAnchor={anchor}>{formatAxisDate(p.period)}</text>
-            })}
-            {periods.map((period, pi) => {
-              let cumulative = 0
-              const barX = PADDING_LEFT + pi * step + barOffset
-              return (
-                <g key={period.period} className={css.barHit}
-                  onClick={() => { setSelected(period) }}>
-                  <title>{formatAxisDate(period.period)}</title>
-                  {stacks.map(stack => {
-                    const height = ((stack.data[pi] ?? 0) / axisMax) * chartHeight
-                    const y = PADDING_TOP + chartHeight - cumulative - height
-                    cumulative += height
-                    return height > 0
-                      ? <rect key={`${stack.key}-${pi}`} x={barX} y={y}
-                        width={barWidth} height={height}
-                        fill={LINE_COLORS[stack.colorIndex]} rx={1}
-                        className={css.barRect} />
-                      : null
-                  })}
-                </g>
-              )
-            })}
-          </svg>
+          <div ref={containerRef}>
+            <svg className={css.trendSvg} style={{ width, height: VIEW_HEIGHT }}
+              viewBox={`0 0 ${width} ${VIEW_HEIGHT}`}
+              preserveAspectRatio="none" role="img" aria-label={t('tabConsumption')}>
+              {axis.ticks.map((tick, i) => {
+                const y = PADDING_TOP + chartHeight - (tick / axisMax) * chartHeight
+                return (
+                  <g key={i}>
+                    <line className={css.trendGridLine} x1={PADDING_LEFT} y1={y}
+                      x2={width - PADDING_RIGHT} y2={y} />
+                    <text className={css.trendAxisLabel} x={PADDING_LEFT - 8} y={y + 3}
+                      textAnchor="end">{formatAxisValue(tick)}</text>
+                  </g>
+                )
+              })}
+              {periods.map((p, pi) => {
+                if (!labelIndices.has(pi)) return null
+                const anchor = pi === 0 ? 'start' : pi === periods.length - 1 ? 'end' : 'middle'
+                const x = PADDING_LEFT + (pi + 0.5) * step
+                return <text key={`xl-${pi}`} className={css.trendAxisLabel} x={x}
+                  y={VIEW_HEIGHT - 8} textAnchor={anchor}>{formatAxisDate(p.period)}</text>
+              })}
+              {periods.map((period, pi) => {
+                let cumulative = 0
+                const barX = PADDING_LEFT + pi * step + barOffset
+                return (
+                  <g key={period.period} className={css.barHit}
+                    onClick={() => { setSelected(period) }}>
+                    <title>{formatAxisDate(period.period)}</title>
+                    {stacks.map(stack => {
+                      const height = ((stack.data[pi] ?? 0) / axisMax) * chartHeight
+                      const y = PADDING_TOP + chartHeight - cumulative - height
+                      cumulative += height
+                      return height > 0
+                        ? <rect key={`${stack.key}-${pi}`} x={barX} y={y}
+                          width={barWidth} height={height}
+                          fill={LINE_COLORS[stack.colorIndex]} rx={1}
+                          className={css.barRect} />
+                        : null
+                    })}
+                  </g>
+                )
+              })}
+            </svg>
+          </div>
         )}
       <div className={css.trendFooter}>
         {stacks.map(stack => (
@@ -196,7 +202,9 @@ export function UsageConsumptionChart({
       <Modal
         open={selected !== null}
         onClose={() => { setSelected(null) }}
-        title={selected === null ? '' : formatAxisDate(selected.period)}
+        title={selected === null
+          ? ''
+          : granularity === 'hour' ? formatHourFull(selected.period) : formatAxisDate(selected.period)}
         closeLabel={t('close')}
         className={css.consumptionDialog as string}
       >

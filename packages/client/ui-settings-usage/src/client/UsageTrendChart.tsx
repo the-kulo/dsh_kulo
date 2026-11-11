@@ -7,12 +7,13 @@
 import { useMemo, useState } from 'react'
 import type { MouseEvent } from 'react'
 import type { UsageDaySummary, UsageTotals } from '../types.ts'
-import { aggregateByPeriod, consumedTokens, type AggregatedPeriod } from './usageAggregate.ts'
+import { aggregateByPeriod, consumedTokens, type AggregatedPeriod, type UsageGranularity } from './usageAggregate.ts'
 import {
-  VIEW_WIDTH, VIEW_HEIGHT, PADDING_LEFT, PADDING_RIGHT, PADDING_TOP, PADDING_BOTTOM,
+  VIEW_HEIGHT, PADDING_LEFT, PADDING_RIGHT, PADDING_TOP, PADDING_BOTTOM,
   LINE_COLORS, MAX_SERIES, ZERO_USAGE, formatAxisValue, modelLabel, niceAxis, rankTopModels,
 } from './chartShared.ts'
 import type { UsageTranslate } from './chartShared.ts'
+import { useContainerWidth } from './useContainerWidth.ts'
 import css from './UsageSection.module.css'
 
 type TrendMetric = 'tokens' | 'requests'
@@ -20,11 +21,12 @@ type TrendMetric = 'tokens' | 'requests'
 /** Props for the multi-model trend chart. */
 export interface UsageTrendChartProps {
   readonly days: readonly UsageDaySummary[]
-  readonly granularity: 'day' | 'week'
+  readonly granularity: UsageGranularity
   readonly t: UsageTranslate
   readonly format: (value: number) => string
   readonly formatDate: (value: string) => string
   readonly formatAxisDate: (value: string) => string
+  readonly formatHour: (value: string) => string
 }
 
 function modelValue(totals: UsageTotals, metric: TrendMetric): number {
@@ -48,10 +50,11 @@ function textWidth(text: string): number {
 
 /** Render one line per highest-consumption model plus a folded remainder series. */
 export function UsageTrendChart({
-  days, granularity, t, format, formatDate, formatAxisDate,
+  days, granularity, t, format, formatDate, formatAxisDate, formatHour,
 }: UsageTrendChartProps): React.ReactElement {
   const [metric, setMetric] = useState<TrendMetric>('tokens')
   const [hoverIndex, setHoverIndex] = useState<number | null>(null)
+  const { ref: containerRef, width } = useContainerWidth()
 
   const periods = useMemo(() => aggregateByPeriod(days, granularity), [days, granularity])
 
@@ -91,7 +94,7 @@ export function UsageTrendChart({
   const axis = useMemo(() => niceAxis(maxValue), [maxValue])
   const axisMax = axis.max === 0 ? 1 : axis.max
 
-  const chartWidth = VIEW_WIDTH - PADDING_LEFT - PADDING_RIGHT
+  const chartWidth = width - PADDING_LEFT - PADDING_RIGHT
   const chartHeight = VIEW_HEIGHT - PADDING_TOP - PADDING_BOTTOM
   const xStep = periods.length > 1 ? chartWidth / (periods.length - 1) : 0
 
@@ -120,8 +123,10 @@ export function UsageTrendChart({
 
   function handleMove(event: MouseEvent<SVGSVGElement>): void {
     if (periods.length === 0 || xStep === 0) return
+    // A pan owns the pointer; the hover tooltip waits until it ends.
+    if (event.currentTarget.closest('[data-dragging="true"]') !== null) return
     const rect = event.currentTarget.getBoundingClientRect()
-    const x = ((event.clientX - rect.left) / rect.width) * VIEW_WIDTH
+    const x = ((event.clientX - rect.left) / rect.width) * width
     const index = Math.max(0, Math.min(periods.length - 1, Math.round((x - PADDING_LEFT) / xStep)))
     setHoverIndex(index)
   }
@@ -158,65 +163,69 @@ export function UsageTrendChart({
       {isEmpty
         ? <div className={css.trendEmpty}>{t('noData')}</div>
         : (
-          <svg className={css.trendSvg} viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
-            preserveAspectRatio="none" role="img" aria-label={t('tabTrend')}
-            onMouseMove={handleMove} onMouseLeave={() => { setHoverIndex(null) }}>
-            <defs>
-              {LINE_COLORS.slice(0, MAX_SERIES).map((color, ci) => (
-                <linearGradient key={ci} id={`usage-trend-area-${ci}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={color} stopOpacity={0.18} />
-                  <stop offset="100%" stopColor={color} stopOpacity={0} />
-                </linearGradient>
-              ))}
-            </defs>
-            {axis.ticks.map((tick, i) => {
-              const y = PADDING_TOP + chartHeight - (tick / axisMax) * chartHeight
-              return (
-                <g key={i}>
-                  <line className={css.trendGridLine} x1={PADDING_LEFT} y1={y}
-                    x2={VIEW_WIDTH - PADDING_RIGHT} y2={y} />
-                  <text className={css.trendAxisLabel} x={PADDING_LEFT - 8} y={y + 3}
-                    textAnchor="end">{formatAxisValue(tick)}</text>
-                </g>
-              )
-            })}
-            {periods.map((period, index) => {
-              if (!labelIndices.has(index)) return null
-              const anchor = index === 0 ? 'start' : index === periods.length - 1 ? 'end' : 'middle'
-              return <text key={`xl-${index}`} className={css.trendAxisLabel}
-                x={PADDING_LEFT + index * xStep} y={VIEW_HEIGHT - 8}
-                textAnchor={anchor}>{formatAxisDate(period.period)}</text>
-            })}
-            {linePaths.map((path, index) => {
-              const line = lines[index]!
-              return (
-                <g key={line.key}>
-                  {line.colorIndex < MAX_SERIES && path.area !== ''
-                    ? <path d={path.area} fill={`url(#usage-trend-area-${line.colorIndex})`} />
-                    : null}
-                  {path.line !== ''
-                    ? <path d={path.line} fill="none" stroke={LINE_COLORS[line.colorIndex]}
-                      strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-                    : null}
-                </g>
-              )
-            })}
-            {hoverPoints.length > 0 && hovered !== undefined
-              ? (
-                <g pointerEvents="none">
-                  <line className={css.trendGuide} x1={hoverPoints[0]!.x} y1={PADDING_TOP}
-                    x2={hoverPoints[0]!.x} y2={PADDING_TOP + chartHeight} />
-                  {hoverPoints.map(point => (
-                    <circle key={point.key} cx={point.x} cy={point.y} r={3.5}
-                      fill={LINE_COLORS[point.colorIndex]}
-                      stroke="var(--dsw-alias-bg-layer-1)" strokeWidth={2} />
-                  ))}
-                  <TrendTooltip hoverPoints={hoverPoints} format={format}
-                    formatDate={formatDate} period={hovered} t={t} />
-                </g>
-              )
-              : null}
-          </svg>
+          <div ref={containerRef}>
+            <svg className={css.trendSvg} style={{ width, height: VIEW_HEIGHT }}
+              viewBox={`0 0 ${width} ${VIEW_HEIGHT}`}
+              preserveAspectRatio="none" role="img" aria-label={t('tabTrend')}
+              onMouseMove={handleMove} onMouseLeave={() => { setHoverIndex(null) }}>
+              <defs>
+                {LINE_COLORS.slice(0, MAX_SERIES).map((color, ci) => (
+                  <linearGradient key={ci} id={`usage-trend-area-${ci}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={color} stopOpacity={0.18} />
+                    <stop offset="100%" stopColor={color} stopOpacity={0} />
+                  </linearGradient>
+                ))}
+              </defs>
+              {axis.ticks.map((tick, i) => {
+                const y = PADDING_TOP + chartHeight - (tick / axisMax) * chartHeight
+                return (
+                  <g key={i}>
+                    <line className={css.trendGridLine} x1={PADDING_LEFT} y1={y}
+                      x2={width - PADDING_RIGHT} y2={y} />
+                    <text className={css.trendAxisLabel} x={PADDING_LEFT - 8} y={y + 3}
+                      textAnchor="end">{formatAxisValue(tick)}</text>
+                  </g>
+                )
+              })}
+              {periods.map((period, index) => {
+                if (!labelIndices.has(index)) return null
+                const anchor = index === 0 ? 'start' : index === periods.length - 1 ? 'end' : 'middle'
+                return <text key={`xl-${index}`} className={css.trendAxisLabel}
+                  x={PADDING_LEFT + index * xStep} y={VIEW_HEIGHT - 8}
+                  textAnchor={anchor}>{formatAxisDate(period.period)}</text>
+              })}
+              {linePaths.map((path, index) => {
+                const line = lines[index]!
+                return (
+                  <g key={line.key}>
+                    {line.colorIndex < MAX_SERIES && path.area !== ''
+                      ? <path d={path.area} fill={`url(#usage-trend-area-${line.colorIndex})`} />
+                      : null}
+                    {path.line !== ''
+                      ? <path d={path.line} fill="none" stroke={LINE_COLORS[line.colorIndex]}
+                        strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+                      : null}
+                  </g>
+                )
+              })}
+              {hoverPoints.length > 0 && hovered !== undefined
+                ? (
+                  <g pointerEvents="none">
+                    <line className={css.trendGuide} x1={hoverPoints[0]!.x} y1={PADDING_TOP}
+                      x2={hoverPoints[0]!.x} y2={PADDING_TOP + chartHeight} />
+                    {hoverPoints.map(point => (
+                      <circle key={point.key} cx={point.x} cy={point.y} r={3.5}
+                        fill={LINE_COLORS[point.colorIndex]}
+                        stroke="var(--dsw-alias-bg-layer-1)" strokeWidth={2} />
+                    ))}
+                    <TrendTooltip hoverPoints={hoverPoints} format={format}
+                      formatDate={formatDate} formatHour={formatHour} granularity={granularity}
+                      viewWidth={width} period={hovered} t={t} />
+                  </g>
+                )
+                : null}
+            </svg>
+          </div>
         )}
       <div className={css.trendFooter}>
         {lines.map(line => (
@@ -231,14 +240,19 @@ export function UsageTrendChart({
   )
 }
 
-function TrendTooltip({ hoverPoints, format, formatDate, period, t }: {
+function TrendTooltip({ hoverPoints, format, formatDate, formatHour, granularity, viewWidth, period, t }: {
   readonly hoverPoints: readonly { key: string; colorIndex: number; x: number; y: number; value: number }[]
   readonly format: (value: number) => string
   readonly formatDate: (value: string) => string
+  readonly formatHour: (value: string) => string
+  readonly granularity: UsageGranularity
+  readonly viewWidth: number
   readonly period: AggregatedPeriod
   readonly t: UsageTranslate
 }): React.ReactElement {
-  const dateText = formatDate(period.date ?? period.period)
+  const dateText = granularity === 'hour'
+    ? `${formatDate(period.date ?? period.period.slice(0, 10))} ${formatHour(period.period)}`
+    : formatDate(period.date ?? period.period)
   const rows = hoverPoints.map(point => ({
     key: point.key,
     colorIndex: point.colorIndex,
@@ -250,7 +264,7 @@ function TrendTooltip({ hoverPoints, format, formatDate, period, t }: {
   )
   const height = 28 + rows.length * 20
   const anchorX = hoverPoints[0]?.x ?? 0
-  const x = Math.max(PADDING_LEFT, Math.min(anchorX - width / 2, VIEW_WIDTH - PADDING_RIGHT - width))
+  const x = Math.max(PADDING_LEFT, Math.min(anchorX - width / 2, viewWidth - PADDING_RIGHT - width))
   const y = Math.max(PADDING_TOP, (hoverPoints[0]?.y ?? 0) - height - 12)
 
   return (

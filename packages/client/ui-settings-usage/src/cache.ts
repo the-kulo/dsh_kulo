@@ -6,8 +6,8 @@ import type { TokenUsage } from '@deepseek-ai/dsh-llm/types'
 import type {} from '@deepseek-ai/dsh-llm-retry/types'
 import type { SessionEvent, SessionHeader, SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
 import type { DomainSpec } from '@deepseek-ai/dsh-storage-domain'
-import { addUsage, shanghaiDay } from './usage.ts'
-import type { UsageModelSummary, UsageTotals } from './types.ts'
+import { addUsage, shanghaiDay, shanghaiHour } from './usage.ts'
+import type { UsageBucketSummary, UsageTotals } from './types.ts'
 
 const totalsSchema = z.object({
   inputTokens: z.number().int().nonnegative(),
@@ -18,7 +18,9 @@ const totalsSchema = z.object({
 }).strict()
 
 const routeSchema = z.object({ provider: z.string().min(1), model: z.string().min(1) }).strict()
-const bucketSchema = totalsSchema.extend({ date: z.string(), provider: z.string(), model: z.string() }).strict()
+const bucketSchema = totalsSchema.extend({
+  date: z.string(), hour: z.number().int().min(0).max(23), provider: z.string(), model: z.string(),
+}).strict()
 const lastSchema = z.object({
   turn: z.number().int().nonnegative(), step: z.number().int().nonnegative(),
   bucket: bucketSchema,
@@ -46,7 +48,7 @@ export type UsageFold = Omit<UsageCacheRecord, 'identity' | 'revision'>
 /** Per-Session documents prevent one dashboard refresh from rewriting the whole cache. */
 export const usageCacheDomain = {
   name: 'token_usage_dashboard',
-  version: 1,
+  version: 2,
   layout: 'per-record',
   invalidRecords: 'backup-and-skip',
   tables: {
@@ -134,14 +136,17 @@ function tokensOf(usage: TokenUsage): UsageTotals {
 
 function applyBucket(fold: UsageFold, bucket: UsageCacheRecord['buckets'][number], direction: number): void {
   const index = fold.buckets.findIndex(candidate => candidate.date === bucket.date
-    && candidate.provider === bucket.provider && candidate.model === bucket.model)
+    && candidate.hour === bucket.hour && candidate.provider === bucket.provider && candidate.model === bucket.model)
   if (index < 0) {
     if (direction > 0) fold.buckets.push(structuredClone(bucket))
     return
   }
   const current = fold.buckets[index]
   if (current === undefined) throw new Error('usage bucket index missing')
-  const next = { date: bucket.date, provider: bucket.provider, model: bucket.model, ...addUsage(current, bucket, direction) }
+  const next = {
+    date: bucket.date, hour: bucket.hour, provider: bucket.provider, model: bucket.model,
+    ...addUsage(current, bucket, direction),
+  }
   if (next.requests === 0) fold.buckets.splice(index, 1)
   else fold.buckets[index] = next
 }
@@ -175,7 +180,8 @@ export function foldUsageEvent(fold: UsageFold, event: SessionEvent): void {
   const { turn, step } = event.data
   if (fold.last?.turn === turn && fold.last.step === step) applyBucket(fold, fold.last.bucket, -1)
   const bucket = {
-    date: shanghaiDay(event.time), provider: route.provider, model: route.model, ...tokensOf(usage),
+    date: shanghaiDay(event.time), hour: shanghaiHour(event.time),
+    provider: route.provider, model: route.model, ...tokensOf(usage),
   }
   applyBucket(fold, bucket, 1)
   fold.last = { turn, step, bucket }
@@ -185,8 +191,8 @@ export function foldUsageEvent(fold: UsageFold, event: SessionEvent): void {
 /**
  * Flatten checkpoint rows for the shared wire aggregator.
  * @param records Cached Session folds to flatten.
- * @returns Every cached day/provider/model row in record and bucket iteration order.
+ * @returns Every cached hour/provider/model row in record and bucket iteration order.
  */
-export function cachedUsageRows(records: Iterable<UsageCacheRecord>): (UsageModelSummary & { date: string })[] {
+export function cachedUsageRows(records: Iterable<UsageCacheRecord>): UsageBucketSummary[] {
   return [...records].flatMap(record => record.buckets)
 }

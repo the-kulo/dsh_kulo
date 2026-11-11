@@ -3,7 +3,8 @@
   flex-direction: column;
   gap: 24px;
   width: 100%;
-  max-width: 960px;
+  max-width: 1200px;
+  margin-inline: auto;
   max-height: 100%;
   overflow-y: auto;
   color: var(--dsw-alias-label-primary);
@@ -281,12 +282,30 @@
   background: var(--dsw-alias-settings-card-fill);
 }
 
+.panelHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4px 8px;
+  padding-left: 8px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+}
+
 .detailTabs {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
-  padding: 6px 8px 0;
-  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  padding: 6px 0 0;
+}
+
+.granularityCaption {
+  flex: none;
+  padding: 0 12px 10px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
 }
 
 .detailTab {
@@ -556,8 +575,8 @@
   gap: 12px;
 }
 
-.cacheScroll {
-  overflow-x: auto;
+.cacheTable .table {
+  table-layout: fixed;
 }
 
 .cacheTable .table th,
@@ -565,18 +584,32 @@
   padding: 8px;
   font-size: 12px;
   line-height: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
+.cacheTable .table th:first-child { width: 26%; }
+.cacheTable .table th:nth-child(2),
+.cacheTable .table td:nth-child(2) { width: 22%; }
+.cacheTable .table th:nth-child(3),
+.cacheTable .table td:nth-child(3) { width: 14%; }
+.cacheTable .table th:nth-child(4),
+.cacheTable .table td:nth-child(4) { width: 12%; }
+.cacheTable .table th:nth-child(5),
+.cacheTable .table td:nth-child(5) { width: 14%; }
+.cacheTable .table th:nth-child(6),
+.cacheTable .table td:nth-child(6) { width: 12%; }
+
 .hitCell {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
-  min-width: 96px;
 }
 
 .hitTrack {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 12px;
   height: 6px;
   border-radius: 999px;
   background: var(--dsw-alias-bg-module-platform);
@@ -592,7 +625,7 @@
 
 .hitValue {
   flex: none;
-  min-width: 44px;
+  min-width: 40px;
   text-align: right;
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;

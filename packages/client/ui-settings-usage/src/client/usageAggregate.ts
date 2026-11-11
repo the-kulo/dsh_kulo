@@ -20,6 +20,32 @@ export interface UsageRange {
   readonly to?: string
 }
 
+/** Time-axis bucketing for the usage charts. */
+export type UsageGranularity = 'hour' | 'day' | 'week'
+
+/**
+ * Choose the chart time-axis granularity for a selected range.
+ * @param preset Selected range preset.
+ * @param from Optional inclusive lower calendar-day bound.
+ * @param to Optional inclusive upper calendar-day bound.
+ * @returns The granularity that keeps the axis readable for the range's span.
+ */
+export function granularityForRange(
+  preset: UsageRangePreset,
+  from?: string,
+  to?: string,
+): UsageGranularity {
+  if (preset === 'today') return 'hour'
+  if (preset === '7d') return 'day'
+  if (preset === '30d') return 'week'
+  if (from !== undefined && to !== undefined) {
+    const spanDays = Math.round((Date.parse(`${to}T00:00:00.000Z`) - Date.parse(`${from}T00:00:00.000Z`)) / DAY_MS)
+    if (spanDays <= 0) return 'hour'
+    if (spanDays <= 14) return 'day'
+  }
+  return 'week'
+}
+
 /** Summed totals across one or more day summaries. */
 export function sumDays(days: readonly UsageDaySummary[]): UsageTotals {
   return days.reduce(addUsageSafe, zeroUsage())
@@ -214,9 +240,10 @@ export interface AggregatedPeriod {
  */
 export function aggregateByPeriod(
   days: readonly UsageDaySummary[],
-  granularity: 'day' | 'week',
+  granularity: UsageGranularity,
 ): AggregatedPeriod[] {
   const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date))
+  if (granularity === 'hour') return aggregateByHour(sorted)
   const map = new Map<string, AggregatedPeriod>()
   for (const day of sorted) {
     const period = granularity === 'week' ? isoWeek(day.date) : day.date
@@ -229,9 +256,32 @@ export function aggregateByPeriod(
     for (const provider of day.providers) {
       for (const model of provider.models) {
         const key = `${model.provider}/${model.model}`
-        models[key] = models[key] ? addUsage(models[key], model) : { ...model }
+        models[key] = models[key] ? addUsage(models[key], model) : addUsage(zeroUsage(), model)
       }
     }
   }
   return [...map.values()]
+}
+
+/** Group hourly route rows into hour periods; an absent breakdown contributes nothing. */
+function aggregateByHour(days: readonly UsageDaySummary[]): AggregatedPeriod[] {
+  const map = new Map<string, AggregatedPeriod>()
+  for (const day of days) {
+    for (const provider of day.providers) {
+      for (const model of provider.models) {
+        const key = `${model.provider}/${model.model}`
+        for (const hour of model.hours ?? []) {
+          const period = `${day.date}T${String(hour.hour).padStart(2, '0')}`
+          let entry = map.get(period)
+          if (!entry) {
+            entry = { period, models: {}, date: day.date }
+            map.set(period, entry)
+          }
+          const models = entry.models
+          models[key] = models[key] ? addUsage(models[key], hour) : addUsage(zeroUsage(), hour)
+        }
+      }
+    }
+  }
+  return [...map.values()].sort((left, right) => left.period.localeCompare(right.period))
 }

@@ -6,7 +6,9 @@
 import { useMemo, useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { UsageDaySummary } from '../types.ts'
+import { totalInputTokens } from '../usage.ts'
 import { aggregateByPeriod, consumedTokens } from './usageAggregate.ts'
+import type { UsageGranularity } from './usageAggregate.ts'
 import { modelLabel } from './chartShared.ts'
 import type { UsageTranslate } from './chartShared.ts'
 import css from './UsageSection.module.css'
@@ -26,7 +28,7 @@ interface CacheRow {
 /** Props for the cache analysis table. */
 export interface UsageCacheTableProps {
   readonly days: readonly UsageDaySummary[]
-  readonly granularity: 'day' | 'week'
+  readonly granularity: UsageGranularity
   readonly t: UsageTranslate
   readonly format: (value: number) => string
   readonly formatPercent: (value: number) => string
@@ -49,7 +51,7 @@ export function UsageCacheTable({
           period: period.period,
           ...period.date === undefined ? {} : { date: period.date },
           modelKey,
-          inputTokens: totals.inputTokens,
+          inputTokens: totalInputTokens(totals),
           outputTokens: totals.outputTokens,
           cachedTokens: totals.cachedTokens,
           ...denominator > 0 ? { hitRate: totals.cachedTokens / denominator } : {},
@@ -73,42 +75,40 @@ export function UsageCacheTable({
 
   return (
     <div className={css.cacheTable}>
-      <div className={css.cacheScroll}>
-        <table className={css.table}>
-          <thead>
-            <tr>
-              <th>{t('tableModel')}</th>
-              <th>{t('tableTime')}</th>
-              <th>{t('tableInput')}</th>
-              <th>{t('tableOutput')}</th>
-              <th>{t('tableCached')}</th>
-              <th>{t('tableHitRate')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map(row => (
-              <tr key={`${row.period}-${row.modelKey}`}>
-                <th scope="row">{modelLabel(row.modelKey)}</th>
-                <td>{formatRowTime(row.period, row.date)}</td>
-                <td>{format(row.inputTokens)}</td>
-                <td>{format(row.outputTokens)}</td>
-                <td>{format(row.cachedTokens)}</td>
-                <td>
-                  <span className={css.hitCell}>
-                    <span className={css.hitTrack}>
-                      <span className={css.hitFill}
-                        style={{ width: `${Math.round((row.hitRate ?? 0) * 100)}%` }} />
-                    </span>
-                    <span className={css.hitValue}>
-                      {row.hitRate === undefined ? t('cacheHitDash') : formatPercent(row.hitRate)}
-                    </span>
+      <table className={css.table}>
+        <thead>
+          <tr>
+            <th>{t('tableModel')}</th>
+            <th>{t('tableTime')}</th>
+            <th>{t('tableInput')}</th>
+            <th>{t('tableOutput')}</th>
+            <th>{t('tableCached')}</th>
+            <th>{t('tableHitRate')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {visible.map(row => (
+            <tr key={`${row.period}-${row.modelKey}`}>
+              <th scope="row" title={row.modelKey}>{modelLabel(row.modelKey)}</th>
+              <td>{formatRowTime(row.period, row.date)}</td>
+              <td>{format(row.inputTokens)}</td>
+              <td>{format(row.outputTokens)}</td>
+              <td>{format(row.cachedTokens)}</td>
+              <td>
+                <span className={css.hitCell}>
+                  <span className={css.hitTrack}>
+                    <span className={css.hitFill}
+                      style={{ width: `${Math.round((row.hitRate ?? 0) * 100)}%` }} />
                   </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                  <span className={css.hitValue}>
+                    {row.hitRate === undefined ? t('cacheHitDash') : formatPercent(row.hitRate)}
+                  </span>
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <footer className={css.cacheFooter}>
         <span className={css.cacheTotal}>{t('totalCount', { count: format(rows.length) })}</span>
         <div className={css.cachePager}>

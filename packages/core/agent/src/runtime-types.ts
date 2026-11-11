@@ -146,7 +146,17 @@ export type PreStepDecision =
   }
 
 /** Action returned by a listener that owns model-request recovery. */
-export type RequestErrorAction = { kind: 'retry' } | undefined
+export type RequestErrorAction =
+  | {
+    kind: 'retry'
+    /**
+     * Replacement route for the retried request. The loop re-prepares the step
+     * (tools, system prompt, request) for it; omission keeps the failed step's
+     * frozen selection.
+     */
+    selection?: Readonly<ModelSelection>
+  }
+  | undefined
 
 /** Why a session lifecycle began; seeded creates are `startup`, while persisted loads are `resume`. */
 export type SessionStartSource = 'startup' | 'resume' | 'clear' | 'compact'
@@ -375,7 +385,9 @@ declare module '@deepseek-ai/cordis' {
      * Handle one failed model-request attempt before the loop retries or closes
      * its step. A listener returns `{ kind: 'retry' }` without calling `next()`
      * when it owns recovery, or calls `next()` to delegate. The default
-     * `undefined` leaves the failure terminal.
+     * `undefined` leaves the failure terminal. A retry may carry a replacement
+     * `selection`, which the loop applies by re-preparing the step for that
+     * route.
      * @param payload.agent - the agent whose request failed.
      * @param payload.turn - the turn containing the failed request.
      * @param payload.step - the step containing the failed request attempt.

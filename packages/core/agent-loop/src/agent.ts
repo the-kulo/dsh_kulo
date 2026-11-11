@@ -282,9 +282,8 @@ export class ReactLoopAgent implements Agent {
     if (selection === undefined) {
       throw new Error(`agent "${this.id}" has no provider/model: set AgentOptions.provider and AgentOptions.model or record a model selection`)
     }
-    const toolSet = await this.loopCtx.tools.resolve({ agent: this, modelSelection: selection, signal })
+    const { toolSet, assembly } = await this.prepareRoute(selection, signal)
     try {
-      const assembly = await this.loopCtx.systemPrompt.assemble({ ...assembleContextFor(this, signal), modelSelection: selection, toolSet })
       signal.throwIfAborted()
       const decision = await this.dispatch.waterfall(
         'agent/pre-step', { messages: claimed, ...position, signal, modelSelection: selection },
@@ -303,6 +302,28 @@ export class ReactLoopAgent implements Agent {
         return decision
       }
       return { ...decision, assembly, selection, toolSet }
+    } catch (error: unknown) {
+      toolSet.dispose()
+      throw error
+    }
+  }
+
+  /**
+   * Resolve one route's admitted tools and system-prompt assembly. Shared by
+   * step preparation and a mid-step route replacement so both derive identical
+   * request context.
+   * @param selection - model selection to prepare.
+   * @param signal - cancellation for the step.
+   * @returns the admitted tool set and the assembly for this route.
+   */
+  private async prepareRoute(
+    selection: Readonly<ModelSelection>,
+    signal: AbortSignal,
+  ): Promise<{ toolSet: ResolvedToolSet; assembly: PromptAssembly }> {
+    const toolSet = await this.loopCtx.tools.resolve({ agent: this, modelSelection: selection, signal })
+    try {
+      const assembly = await this.loopCtx.systemPrompt.assemble({ ...assembleContextFor(this, signal), modelSelection: selection, toolSet })
+      return { toolSet, assembly }
     } catch (error: unknown) {
       toolSet.dispose()
       throw error
@@ -342,6 +363,9 @@ export class ReactLoopAgent implements Agent {
           turnEnds = { kind: 'blocked' }
           return false
         }
+        // A mid-step route replacement swaps the admitted tool set; the holder
+        // keeps the finally below closing whichever one is current.
+        const toolSetRef = { current: decision.toolSet }
         try {
           if (turnEnds && decision.messages.length === 0) break
           // A removed waking message or an enter decision rewritten to empty
@@ -360,7 +384,7 @@ export class ReactLoopAgent implements Agent {
           try {
             // max-tokens is sticky: once any step hits the ceiling, later steps
             // that complete normally must not downgrade the turn outcome.
-            const stepEnd = await this.step(decision)
+            const stepEnd = await this.step(decision, toolSetRef)
             // max-tokens stays sticky: a later completed step must not
             // downgrade the turn outcome.
             if (turnEnds === null || turnEnds.kind !== 'max-tokens') turnEnds = stepEnd
@@ -382,7 +406,7 @@ export class ReactLoopAgent implements Agent {
           }
         } finally {
           // Admission closes once the step's tool batch settles or no step opens.
-          decision.toolSet.dispose()
+          toolSetRef.current.dispose()
         }
         signal.throwIfAborted()
         if (turnEnds && this.inbox.nextStep.length === 0) {
@@ -425,19 +449,24 @@ export class ReactLoopAgent implements Agent {
     return true
   }
 
-  private async step(decision: Extract<PreparedStep, { kind: 'enter' }>): Promise<StepEndReason | null> {
+  private async step(
+    decision: Extract<PreparedStep, { kind: 'enter' }>,
+    toolSetRef: { current: ResolvedToolSet },
+  ): Promise<StepEndReason | null> {
     /* v8 ignore next -- private callers establish the running phase before executing a step */
     if (this.phase.kind !== 'running') throw new Error(`agent "${this.id}": step outside running phase`)
     const { turn, step, abort: { signal } } = this.phase
     signal.throwIfAborted()
 
-    const { assembly } = decision
-    const renderedPrompt = renderPrompt(assembly)
+    let selection = decision.selection
+    let assembly = decision.assembly
+    let toolSet = toolSetRef.current
+    let renderedPrompt = renderPrompt(assembly)
     let firstAttempt = true
     while (true) {
-      const { config, preparedCall } = await this.prepareRequest(turn, step, decision.selection, signal)
+      const { config, preparedCall } = await this.prepareRequest(turn, step, selection, signal)
       const currentContext = this.loopCtx.systemPrompt.refreshContext(assembly, {
-        ...assembleContextFor(this, signal), modelSelection: decision.selection,
+        ...assembleContextFor(this, signal), modelSelection: selection,
       })
       const sections = renderContextSections(currentContext)
       const context = this.runtimeContext.project(joinContextSections(sections), sections)
@@ -553,6 +582,19 @@ export class ReactLoopAgent implements Agent {
           if (action?.kind !== 'retry') {
             throw new LlmError(finish.failure.message, finish.failure.code, finish.failure)
           }
+          // A recovery that names a replacement route re-prepares the step for
+          // it: the retried request, its admitted tools, and the system prompt
+          // must all agree on one selection.
+          if (action.selection !== undefined
+            && (action.selection.provider !== selection.provider || action.selection.model !== selection.model)) {
+            const next = await this.prepareRoute(action.selection, signal)
+            toolSet.dispose()
+            selection = { ...action.selection }
+            assembly = next.assembly
+            renderedPrompt = renderPrompt(assembly)
+            toolSet = next.toolSet
+            toolSetRef.current = toolSet
+          }
           continue
         }
 
@@ -582,7 +624,7 @@ export class ReactLoopAgent implements Agent {
         try {
           const result = await this.loopCtx.tools.execute({
             calls: toolCalls, signal, agent: this, log: { turn, step },
-            maxParallelToolCalls, toolSet: decision.toolSet,
+            maxParallelToolCalls, toolSet,
           })
           for (const context of result.additionalContexts) {
             this.inbox.splice('next-step', this.inbox.nextStep.length, 0, [context])

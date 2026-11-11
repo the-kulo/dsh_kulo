@@ -69,6 +69,7 @@ function retryPolicyKey(policy: ResolvedRetryPolicy): string {
     : JSON.stringify([
       policy.mode,
       policy.maxRetries,
+      policy.windowMs,
       [...policy.retryableCodes].sort(),
       policy.initialDelayMs,
       policy.maxDelayMs,
@@ -98,6 +99,8 @@ function cancellableDelay(delayMs: number, signal: AbortSignal): Promise<boolean
 interface RetryStateEntry {
   retry: number
   retryId: RetryId
+  /** Wall-clock start of the current failure episode, from the first retry's event time. */
+  startedAt?: number
 }
 
 type LlmRetryState = Record<string, RetryStateEntry>
@@ -106,6 +109,7 @@ type LlmRetryState = Record<string, RetryStateEntry>
 const llmRetryStateSchema: zod.ZodType<LlmRetryState> = zod.record(zod.string(), zod.object({
   retry: zod.number().int().nonnegative(),
   retryId: zod.string(),
+  startedAt: zod.number().int().positive().optional(),
 })) as unknown as zod.ZodType<LlmRetryState>
 
 /**
@@ -130,7 +134,7 @@ export async function apply(ctx: Context, config: Config = {}, internals: RetryI
       const key = retryStateKey(event.data.provider, event.data.policyKey)
       const entry = state[key]
       if (entry?.retry === event.data.retry && entry.retryId === event.data.retryId) return state
-      return { ...state, [key]: { retry: event.data.retry, retryId: event.data.retryId } }
+      return { ...state, [key]: { retry: event.data.retry, retryId: event.data.retryId, startedAt: entry?.startedAt ?? event.time } }
     },
   })
   const random = internals.random ?? Math.random
@@ -232,6 +236,15 @@ export async function apply(ctx: Context, config: Config = {}, internals: RetryI
       }
     } else {
       delayMs = localDelay(policy, retry, random)
+    }
+
+    // A bounded episode stops at its wall-clock budget even when retries remain:
+    // the next failure delegates downstream so route failover can take over.
+    if (policy.mode === 'normal' && policy.windowMs > 0) {
+      const now = Date.now()
+      const remaining = (previous?.startedAt ?? now) + policy.windowMs - now
+      if (remaining <= 0) return next()
+      delayMs = Math.min(delayMs, remaining)
     }
 
     return backoff(agent, turn, step, failure, provider, policy, policyKey, retry, retryId, delayMs, signal)

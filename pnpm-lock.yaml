@@ -2217,6 +2217,12 @@ importers:
       '@deepseek-ai/dsh-mcp-resources':
         specifier: workspace:*
         version: link:../../mcp/mcp-resources
+      '@deepseek-ai/dsh-model-gateway':
+        specifier: workspace:*
+        version: link:../../subagent/model-gateway
+      '@deepseek-ai/dsh-model-gateway-runtime':
+        specifier: workspace:*
+        version: link:../../llm/model-gateway-runtime
       '@deepseek-ai/dsh-otel':
         specifier: workspace:*
         version: link:../../telemetry/otel
@@ -12085,6 +12091,25 @@ importers:
       '@deepseek-ai/dsh-tools':
         specifier: workspace:*
         version: link:../../core/tools
+
+  packages/llm/model-gateway-runtime:
+    dependencies:
+      '@deepseek-ai/schemastery':
+        specifier: link:../../../vendor/schemastery
+        version: link:../../../vendor/schemastery
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-agent':
+        specifier: workspace:*
+        version: link:../../core/agent
+      '@deepseek-ai/dsh-llm':
+        specifier: workspace:*
+        version: link:../llm
+      '@deepseek-ai/dsh-model-gateway':
+        specifier: workspace:*
+        version: link:../../subagent/model-gateway
 
   packages/llm/plugin-package-inventory-deepseek:
     dependencies:

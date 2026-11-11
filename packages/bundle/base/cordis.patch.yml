@@ -99,6 +99,15 @@
     - id: llm-retry
       name: '@deepseek-ai/dsh-llm-retry'
 
+    # Model-gateway routing table and the runtime that fails over it. The
+    # routing table is the failover order; a route's own provider retry policy
+    # bounds how long failover waits before advancing.
+    - id: model-gateway-settings
+      name: '@deepseek-ai/dsh-model-gateway/settings'
+
+    - id: model-gateway-failover
+      name: '@deepseek-ai/dsh-model-gateway-runtime'
+
     # Live Config forms persist through the active profile patch.
 
     # Live configuration forms persist through the launcher's profile.
@@ -511,6 +520,18 @@
     # choice.
     - id: llm-deepseek
       name: '@deepseek-ai/dsh-llm-deepseek-api-key'
+      config:
+        # Per-route retry budget consumed before model-gateway-failover advances
+        # the routing table: at most 10 attempts within 5 minutes.
+        retryPolicy:
+          mode: normal
+          maxRetries: 10
+          windowMs: 300000
 
     - id: llm-deepseek-account
       name: '@deepseek-ai/dsh-llm-deepseek-account'
+      config:
+        retryPolicy:
+          mode: normal
+          maxRetries: 10
+          windowMs: 300000

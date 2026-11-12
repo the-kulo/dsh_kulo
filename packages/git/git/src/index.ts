@@ -46,11 +46,11 @@ export type { AutoCommitConfig } from './autocommit.ts'
 export const name = 'git'
 
 /**
- * Services used by this plugin. The `workspaceRegistry` is an optional
- * dependency resolved dynamically via `ctx.get()`; it is required only when
- * `autoCommit.enabled` is true.
+ * Services used by this plugin. The `workspaceRegistry` is required when
+ * `autoCommit.enabled` is true and is declared here so the Loader waits for
+ * it before calling `apply`.
  */
-export const inject = ['subprocess']
+export const inject = ['subprocess', 'workspaceRegistry']
 
 /** Plugin configuration schema. */
 export interface Config {

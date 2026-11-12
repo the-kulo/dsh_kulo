@@ -118,5 +118,17 @@ export function registerToasts(
         display: (_notice, t) => ({ text: t('toast.secureDirFailed'), tone: 'warning' }),
       }),
     }, ToastEntry<PropsRuntime<'workspace.toast', 'secureDirFailed'>>)
+    yield ctx.slots.register({
+      name: 'workspace.toast', key: 'secureDirRemoved', locale: 'workspace',
+      inject: (): ToastDisplayInjected<'secureDirRemoved'> => ({
+        display: (_notice, t) => ({ text: t('toast.secureDirRemoved'), tone: 'success' }),
+      }),
+    }, ToastEntry<PropsRuntime<'workspace.toast', 'secureDirRemoved'>>)
+    yield ctx.slots.register({
+      name: 'workspace.toast', key: 'secureDirRemoveFailed', locale: 'workspace',
+      inject: (): ToastDisplayInjected<'secureDirRemoveFailed'> => ({
+        display: (_notice, t) => ({ text: t('toast.secureDirRemoveFailed'), tone: 'warning' }),
+      }),
+    }, ToastEntry<PropsRuntime<'workspace.toast', 'secureDirRemoveFailed'>>)
   })
 }

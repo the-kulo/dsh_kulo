@@ -2,6 +2,7 @@
 
 import { modelAvailable } from './catalog.ts'
 import { randomUUID } from 'node:crypto'
+import { resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { Agent, ModelSelection as AgentModelSelection } from '@deepseek-ai/dsh-agent'
@@ -122,9 +123,10 @@ export class SessionCommandController {
    * blank Session while it is an unarchived member of the requested Workspace.
    * A `quick` Session uses the Host default directory as durable metadata; the
    * Host never joins it to a Workspace or reuses a Workspace-listed Session.
-   * A dedicated-zone Session owns its zone directory as cwd regardless of
-   * placement: a quick-qa Session always runs `quick`, while a secure Session
-   * runs `quick` or joins the named Workspace.
+   * A dedicated-zone Session owns its zone directory as cwd unless it names a
+   * registered secure directory: a quick-qa Session always runs `quick`, while
+   * a secure Session runs `quick`, joins the named Workspace, or runs in one of
+   * its registered secure directories.
    * @param request - optional blank Session to reuse, location, and Agent preset.
    * @returns the created or reused Session identity, its preset when configured, and its Workspace membership.
    */
@@ -138,8 +140,16 @@ export class SessionCommandController {
     if (request.zone === 'quick-qa' && request.quick !== true) {
       throw new RemoteError('gateway/bad-request', 'a quick-qa session requires quick: true', {})
     }
-    if (request.zone === 'secure' && request.quick !== true && request.workspaceId === undefined) {
-      throw new RemoteError('gateway/bad-request', 'a secure session requires quick: true or a workspaceId', {})
+    if (request.zone === 'secure' && request.quick !== true && request.workspaceId === undefined && request.cwd === undefined) {
+      throw new RemoteError('gateway/bad-request', 'a secure session requires quick: true, a workspaceId, or a registered secure directory', {})
+    }
+    const secureCwd = request.zone === 'secure' && request.cwd !== undefined ? resolve(request.cwd) : undefined
+    if (secureCwd !== undefined && !this.secureRoots().includes(secureCwd)) {
+      throw new RemoteError(
+        'gateway/bad-request',
+        'a secure session may run only in its zone directory or a registered secure directory',
+        {},
+      )
     }
     let workspace: Workspace | undefined
     if (request.workspaceId !== undefined) {
@@ -150,7 +160,8 @@ export class SessionCommandController {
         })
       }
     }
-    const cwd = this.zoneDirectory(request.zone)
+    const cwd = secureCwd
+      ?? this.zoneDirectory(request.zone)
       ?? (request.quick === true ? this.defaultCwd : workspace?.path ?? request.cwd ?? this.defaultCwd)
     let created: ApiSessionCreated
     try {
@@ -208,6 +219,12 @@ export class SessionCommandController {
     if (zone === 'quick-qa') return this.zones.quickQaDir
     if (zone === 'secure') return this.zones.secureDir
     return undefined
+  }
+
+  /** Absolute roots a secure-zone Session may run in or access. */
+  private secureRoots(): readonly string[] {
+    const fsZones = this.ctx.get('fsZones')
+    return fsZones?.secureRoots ?? [this.zones.secureDir]
   }
 
   /**

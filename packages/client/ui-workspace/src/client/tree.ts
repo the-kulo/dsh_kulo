@@ -21,25 +21,33 @@ export type ZonePreset = 'quick-qa' | 'secure'
  * Read the dedicated sidebar zone a Session belongs to, from the `zone`
  * projection, with a fallback to the legacy zone-exclusive agent preset
  * (`quick-qa` / `secure`) for Sessions created before the zone became its own
- * marker.
+ * marker. For the secure zone, a cwd inside one of the registered folders is
+ * also membership: the folder is the Session's working directory, so a Session
+ * created there belongs to the zone even when its creation predates the record.
  * @param session - Session summary carrying projection values.
+ * @param folders - registered secure folders; present only for zone views that know them.
  * @returns the zone, or null for ordinary and unknown Sessions.
  */
-export function zoneOfSession(session: SessionSummary): ZonePreset | null {
+export function zoneOfSession(session: SessionSummary, folders?: readonly string[]): ZonePreset | null {
   const zone = session.projectionValues?.zone
   if (zone === 'quick-qa' || zone === 'secure') return zone
   const preset = session.projectionValues?.agentPreset
-  return preset === 'quick-qa' || preset === 'secure' ? preset : null
+  if (preset === 'quick-qa' || preset === 'secure') return preset
+  return folders !== undefined && session.cwd !== undefined
+    && folderGroupKey(session.cwd, folders) !== UNGROUPED_KEY
+    ? 'secure'
+    : null
 }
 
 /**
  * Whether a Session's zone places it in a dedicated sidebar zone instead of
  * the Workspace browser.
  * @param session - Session summary carrying the `zone` projection value.
+ * @param folders - registered secure folders, for the cwd membership above.
  * @returns true when the Session belongs to a zone-exclusive zone.
  */
-function isZoneExclusive(session: SessionSummary): boolean {
-  return zoneOfSession(session) !== null
+function isZoneExclusive(session: SessionSummary, folders?: readonly string[]): boolean {
+  return zoneOfSession(session, folders) !== null
 }
 
 /**
@@ -48,12 +56,13 @@ function isZoneExclusive(session: SessionSummary): boolean {
  * Workspace browser view; the zone's own flat list reads them directly.
  * @param list - Session list snapshot.
  * @param zone - the sidebar zone.
+ * @param folders - registered secure folders, for the cwd membership above.
  * @returns the zone's Session ids in list order.
  */
-export function zoneSessionIds(list: SessionListState, zone: ZonePreset): SessionId[] {
+export function zoneSessionIds(list: SessionListState, zone: ZonePreset, folders?: readonly string[]): SessionId[] {
   return list.ids.filter((id) => {
     const session = list.byId[id]
-    return session !== undefined && zoneOfSession(session) === zone
+    return session !== undefined && zoneOfSession(session, folders) === zone
   })
 }
 
@@ -274,10 +283,10 @@ function sessionVisible(
   current: SessionId | undefined,
   archived: ReadonlySet<SessionId>,
   archivedFilter: ArchivedFilter,
-  options: { readonly excludeZoneExclusive?: boolean } = {},
+  options: { readonly excludeZoneExclusive?: boolean; readonly folders?: readonly string[] | undefined } = {},
 ): boolean {
   if (session.origin === 'subagent') return false
-  if (options.excludeZoneExclusive !== false && isZoneExclusive(session)) return false
+  if (options.excludeZoneExclusive !== false && isZoneExclusive(session, options.folders)) return false
   if (session.blank && session.id !== current) return false
   switch (archivedFilter) {
     case 'default':
@@ -373,6 +382,7 @@ function groupByWorkspace(
   archived: ReadonlySet<SessionId>,
   archivedFilter: ArchivedFilter,
   ungroupedOrder: readonly string[] | undefined,
+  folders?: readonly string[],
 ): Group[] {
   const current = mainSessionId(list)
   const groups: Group[] = []
@@ -383,7 +393,7 @@ function groupByWorkspace(
       const summary = list.byId[id]
       if (summary === undefined) continue // account may lead the list pull; the row appears when the summary lands
       accounted.add(id)
-      if (!sessionVisible(summary, current, archived, archivedFilter)) continue
+      if (!sessionVisible(summary, current, archived, archivedFilter, { folders })) continue
       members.push(summary)
     }
     // The archived-only view lists archives, not the Workspace inventory, so
@@ -397,7 +407,7 @@ function groupByWorkspace(
   const stray = list.ids
     .map(id => list.byId[id])
     .filter((s): s is SessionSummary =>
-      s !== undefined && !accounted.has(s.id) && sessionVisible(s, current, archived, archivedFilter))
+      s !== undefined && !accounted.has(s.id) && sessionVisible(s, current, archived, archivedFilter, { folders }))
   if (stray.length > 0) {
     groups.push(buildGroup(
       UNGROUPED_KEY,
@@ -476,6 +486,7 @@ export function deriveGroups(
   rowState: SessionRowState,
   statuses: SessionStatuses,
   view: TreeView,
+  folders?: readonly string[],
 ): GroupNode[] {
   const archived = new Set(rowState.archivedSessionIds)
   const pinned = new Set(rowState.pinnedSessionIds)
@@ -485,7 +496,7 @@ export function deriveGroups(
     ? undefined
     : owningGroupKey(workspaces, current)
   const groups: GroupNode[] = []
-  for (const g of groupByWorkspace(list, workspaces, archived, rowState.archivedFilter, view.ungroupedOrder)) {
+  for (const g of groupByWorkspace(list, workspaces, archived, rowState.archivedFilter, view.ungroupedOrder, folders)) {
     const expanded = expandedGroups.has(g.key)
     groups.push({
       key: g.key,
@@ -506,14 +517,150 @@ export function deriveGroups(
 }
 
 /**
+ * One secure-zone folder section: header facts + visible session rows.
+ */
+export interface SecureFolderNode {
+  /** Group key: the folder path, or {@link UNGROUPED_KEY} outside every folder. */
+  key: string
+  /** Folder directory; undefined for the ungrouped bucket. */
+  cwd: string | undefined
+  /** Folder display name; empty for the ungrouped bucket. */
+  label: string
+  /** Total visible sessions in the group. */
+  sessionCount: number
+  /** The group's complete caller-ordered membership, including rows hidden by the archived filter. */
+  memberIds: readonly SessionId[]
+  expanded: boolean
+  /** The group contains the selected session (active folder tint; supplied here so the renderer never scans). */
+  containsCurrent: boolean
+  /** Visible session rows (empty while the group is folded). */
+  sessions: readonly SessionNode[]
+}
+
+/** One registered secure folder with its caller-ordered Session membership. */
+export interface SecureFolderGroup {
+  /** Absolute folder path. */
+  path: string
+  /** The folder's Sessions in the caller's selected order. */
+  sessionIds: readonly SessionId[]
+}
+
+/**
+ * Read the registered folder group key one Session runs in.
+ * @param cwd - Session working directory.
+ * @param folders - registered folder paths.
+ * @returns the folder path, or {@link UNGROUPED_KEY} when no registered folder contains it.
+ */
+export function folderGroupKey(cwd: string | undefined, folders: readonly string[]): string {
+  if (cwd === undefined || cwd === '') return UNGROUPED_KEY
+  const key = folderPath(cwd)
+  return folders.find(folder => folderPath(folder) === key) ?? UNGROUPED_KEY
+}
+
+/**
+ * Read the registered folder one Session runs in.
+ * @param list - Session list snapshot.
+ * @param folders - registered folders.
+ * @param sessionId - Session whose folder is required.
+ * @returns the folder path, or {@link UNGROUPED_KEY} when no registered folder contains it.
+ */
+function folderGroupKeyOf(
+  list: SessionListState,
+  folders: readonly SecureFolderGroup[],
+  sessionId: SessionId,
+): string {
+  const paths = folders.map(folder => folder.path)
+  return folderGroupKey(list.byId[sessionId]?.cwd, paths)
+}
+
+/**
+ * Derive the secure zone's folder groups: one group per registered folder with
+ * its caller-ordered Sessions, plus an Ungrouped bucket for Sessions the
+ * folders do not account for (the zone directory's own Sessions). Folded groups
+ * carry no rows; the caller renders their header from the remaining facts.
+ * @param list - sessions list snapshot (`mainView` retention feeds containsCurrent).
+ * @param folders - registered folders with their caller-ordered Session membership.
+ * @param sessionIds - the zone's own Session membership; Sessions of any other
+ * zone or of the Workspace browser never enter a folder group.
+ * @param rowState - registry-global pin and archive sets plus the archived filter.
+ * @param statuses - unified UI status by Session.
+ * @param view - local expansion arrays.
+ * @returns folder groups in registration order, then the Ungrouped bucket.
+ */
+export function deriveFolderGroups(
+  list: SessionListState,
+  folders: readonly SecureFolderGroup[],
+  sessionIds: readonly SessionId[],
+  rowState: SessionRowState,
+  statuses: SessionStatuses,
+  view: TreeView,
+): SecureFolderNode[] {
+  const archived = new Set(rowState.archivedSessionIds)
+  const pinned = new Set(rowState.pinnedSessionIds)
+  const expandedGroups = new Set(view.expandedGroups)
+  const current = mainSessionId(list)
+  const currentKey = current === undefined ? undefined : folderGroupKeyOf(list, folders, current)
+  const groups: SecureFolderNode[] = []
+  const accounted = new Set<SessionId>()
+  for (const folder of folders) {
+    const members: SessionSummary[] = []
+    for (const id of folder.sessionIds) {
+      const summary = list.byId[id]
+      if (summary === undefined) continue
+      accounted.add(id)
+      if (!sessionVisible(summary, current, archived, rowState.archivedFilter, { excludeZoneExclusive: false })) continue
+      members.push(summary)
+    }
+    if (rowState.archivedFilter === 'only' && members.length === 0) continue
+    const expanded = expandedGroups.has(folder.path)
+    groups.push({
+      key: folder.path,
+      cwd: folder.path,
+      label: workspaceLabel(folder.path),
+      sessionCount: members.length,
+      memberIds: folder.sessionIds,
+      expanded,
+      containsCurrent: folder.path === currentKey,
+      sessions: expanded
+        ? sectionMembers(members, pinned, archived)
+          .map(session => sessionNode(session, list, statuses, pinned, archived))
+        : [],
+    })
+  }
+  const stray = sessionIds.flatMap((id) => {
+    const summary = list.byId[id]
+    return summary !== undefined && !accounted.has(id)
+      && sessionVisible(summary, current, archived, rowState.archivedFilter, { excludeZoneExclusive: false })
+      ? [summary] : []
+  })
+  if (stray.length > 0) {
+    const expanded = expandedGroups.has(UNGROUPED_KEY)
+    const ordered = orderedUngrouped(stray, view.ungroupedOrder, list.byId)
+    groups.push({
+      key: UNGROUPED_KEY,
+      cwd: undefined,
+      label: '',
+      sessionCount: stray.length,
+      memberIds: ordered.map(session => session.id),
+      expanded,
+      containsCurrent: currentKey === UNGROUPED_KEY,
+      sessions: expanded
+        ? sectionMembers(ordered, pinned, archived)
+          .map(session => sessionNode(session, list, statuses, pinned, archived))
+        : [],
+    })
+  }
+  return groups
+}
+
+/**
  * Select complete flat-list membership, independently of archive visibility.
  * @param list - sessions list snapshot.
  * @returns known ordinary Session ids, including archives and only the current blank.
  */
-export function sessionMemberIds(list: SessionListState): SessionId[] {
-  return visibleSessionIds(list, [], 'show')
+export function sessionMemberIds(list: SessionListState, folders?: readonly string[]): SessionId[] {
+  return visibleSessionIds(list, [], 'show', folders)
 }
-
 /**
  * Select visible flat-list members without deriving row presentation or ordering.
  * @param list - sessions list snapshot.
@@ -525,12 +672,13 @@ export function visibleSessionIds(
   list: SessionListState,
   archivedSessionIds: readonly SessionId[],
   archivedFilter: ArchivedFilter,
+  folders?: readonly string[],
 ): SessionId[] {
   const archived = new Set(archivedSessionIds)
   const current = mainSessionId(list)
   return list.ids.filter((id) => {
     const s = list.byId[id]
-    return s !== undefined && sessionVisible(s, current, archived, archivedFilter)
+    return s !== undefined && sessionVisible(s, current, archived, archivedFilter, { folders })
   })
 }
 
@@ -548,7 +696,7 @@ export function deriveFlat(
   sessionIds: readonly SessionId[],
   rowState: SessionRowState,
   statuses: SessionStatuses,
-  options: { readonly excludeZoneExclusive?: boolean } = {},
+  options: { readonly excludeZoneExclusive?: boolean; readonly folders?: readonly string[] | undefined } = {},
 ): SessionNode[] {
   const archived = new Set(rowState.archivedSessionIds)
   const pinned = new Set(rowState.pinnedSessionIds)
@@ -590,6 +738,7 @@ export function deriveSearchResults(
   content: { items: readonly SessionSearchResultItem[]; hasMore: boolean },
   limit: number,
   restrictTo?: ReadonlySet<SessionId>,
+  folders?: readonly string[],
 ): SearchResultSet {
   const q = query.trim().toLowerCase()
   if (q === '') return { items: [], hasMore: false }
@@ -597,7 +746,10 @@ export function deriveSearchResults(
   const current = mainSessionId(list)
   const visible = (summary: SessionSummary): boolean => {
     if (restrictTo !== undefined && !restrictTo.has(summary.id)) return false
-    return sessionVisible(summary, current, archived, archivedFilter, { excludeZoneExclusive: restrictTo === undefined })
+    return sessionVisible(summary, current, archived, archivedFilter, {
+      excludeZoneExclusive: restrictTo === undefined,
+      folders,
+    })
   }
 
   const workspaceBySession = new Map<SessionId, string>()

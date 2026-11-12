@@ -78,14 +78,13 @@ export const InputBar = memo(function InputBar({
   // Absent (undefined: no frame yet) and cleared (null) both mean no goal.
   const hasGoal = useProjection('goal', goal => goal != null)
   // A quick-qa Session never belongs to a Workspace, so the composer offers it
-  // no workspace trigger; a secure Session keeps the trigger. Every zone
-  // Session offers no permission selector. The zone and preset are read as
-  // values here; this package must not import the quick-qa package's runtime
-  // constant. Quick answers additionally offer no file intake.
+  // no workspace trigger; a secure Session keeps the trigger. Quick answers
+  // also offer no permission selector or file intake. The zone and preset are
+  // read as values here; this package must not import the quick-qa package's
+  // runtime constant.
   const zone = useProjection('zone')
   const agentPreset = useProjection('agentPreset')
   const quickQa = zone === 'quick-qa' || agentPreset === 'quick-qa'
-  const zoneSession = zone === 'quick-qa' || zone === 'secure' || agentPreset === 'quick-qa' || agentPreset === 'secure'
   // Session-maybe: the machine faces are absent together while no session is
   // current; the bar renders the same DOM inert instead of a parallel tree.
   const live = input !== undefined && keyboard !== undefined && inputActions !== undefined
@@ -495,7 +494,7 @@ export const InputBar = memo(function InputBar({
               onChange={onPickFiles}
             />
             <div className={css.modes}>
-              {sessionId === undefined || zoneSession ? null : renderSlot('conversation.input.permission', { locked })}
+              {sessionId === undefined || quickQa ? null : renderSlot('conversation.input.permission', { locked })}
               {sessionId === undefined ? null : renderSlot('conversation.input.plan', { locked })}
             </div>
             {input === undefined || sessionId === undefined

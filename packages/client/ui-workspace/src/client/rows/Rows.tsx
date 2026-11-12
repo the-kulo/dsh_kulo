@@ -22,7 +22,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
-import { abbreviateHomePath } from '@deepseek-ai/dsh-util-workspace-path'
+import { abbreviateHomePath, workspaceTitleOf } from '@deepseek-ai/dsh-util-workspace-path'
 import type { WorkspaceId } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { MenuOpenState, WorkspaceBrowserProps } from '../contract/slots.ts'
 import type { GroupNode, SearchResultNode, SessionNode } from '../tree.ts'
@@ -192,7 +192,7 @@ export interface RowDragProps {
   end: () => void
 }
 
-/** Drag lifecycle owned by a workspace row; its enclosing group owns hit testing. */
+/** Drag lifecycle owned by a workspace or secure-folder row; its enclosing group owns hit testing. */
 interface WorkspaceRowDragProps {
   start: () => void
   end: () => void
@@ -371,6 +371,129 @@ function ProjectRow({
       grouped
       disabled={menuOpen}
       copyText={row.cwd}
+      copyLabel={t('copy')}
+      copiedLabel={t('hover.copied')}
+    />
+  )
+}
+
+/**
+ * One secure-zone group header: a registered folder, or the Ungrouped bucket
+ * for Sessions outside every folder. It mirrors the Workspace header row —
+ * folder + name, an expand chevron, a new-Session button, and a hover card with
+ * the path — plus a menu that withdraws the folder from the zone. A secure
+ * folder is an access root, not a Workspace, so the menu offers no rename.
+ * @param props.folder - registered folder path; undefined renders the Ungrouped bucket.
+ * @param props.expanded - whether the group's Sessions are listed under the header.
+ * @param props.onToggle - expand or fold the group.
+ * @param props.onRemove - withdraw a registered folder from the zone.
+ * @param props.onCreate - start a secure Session whose cwd is the folder.
+ * @param props.ungroupedCreate - start a secure Session in the zone directory.
+ * @param props.drag - folder-row drag wiring; absent on the Ungrouped bucket.
+ * @param props.home - host account home for POSIX hover-path abbreviation.
+ * @param props.t - the browser root's locale seat.
+ * @returns the row element.
+ */
+export function SecureFolderRow({ folder, expanded, onToggle, onRemove, onCreate, ungroupedCreate, drag, home, t }: {
+  folder: string | undefined
+  expanded: boolean
+  onToggle: () => void
+  onRemove?: (path: string) => void
+  onCreate: (path: string) => void
+  ungroupedCreate?: () => void
+  drag?: WorkspaceRowDragProps | undefined
+  home?: string | undefined
+  t: RowTranslate
+}) {
+  const ungrouped = folder === undefined
+  const name = ungrouped ? t('group.ungrouped') : workspaceTitleOf(folder)
+  const create = folder !== undefined ? () => onCreate(folder) : ungroupedCreate
+  const [menuOpen, setMenuOpen] = useState(false)
+  const dragPreview = useRowDragPreview(css.dragPreview as string)
+  const row = (
+    <div
+      className={clsx(css.projectRow, menuOpen && css.menuOpen)}
+      data-row-key={ungrouped ? 'secure-dir:ungrouped' : `secure-dir:${folder}`}
+      role="treeitem"
+      aria-expanded={expanded}
+      onClick={onToggle}
+      draggable={drag !== undefined}
+      onDragStart={drag === undefined
+        ? undefined
+        : (e) => {
+          e.dataTransfer.effectAllowed = 'move'
+          e.dataTransfer.setData('text/plain', folder ?? '')
+          drag.start()
+          dragPreview.start(e)
+        }}
+      onDragEnd={() => { if (dragPreview.clear()) drag?.end() }}
+    >
+      <span className={clsx(css.slot, css.folder)}>
+        {expanded ? <IconFolderOpenRegular /> : <IconFolderCloseRegular />}
+      </span>
+      <span className={clsx(css.slot, css.chevron)}>
+        <IconTriangleRightFillRegular className={clsx(css.arrow, expanded && css.arrowOpen)} />
+      </span>
+      <span className={css.projectText}>
+        <span className={css.title}>{name}</span>
+      </span>
+      <span className={css.rowActions}>
+        {create !== undefined && (
+          <Tooltip label={t('actions.newSession')} side="bottom" align="end" delayMs={500} portal>
+            <button
+              type="button"
+              className={css.iconButton}
+              aria-label={t('actions.newSession.aria', { name })}
+              onClick={(e) => { e.stopPropagation(); create() }}
+            >
+              <IconNewChatOutlineRegular />
+            </button>
+          </Tooltip>
+        )}
+        {!ungrouped && onRemove !== undefined && (
+          <Menu
+            open={menuOpen}
+            onClose={() => { setMenuOpen(false) }}
+            items={[{ id: 'remove', label: t('actions.secureFolder.remove'), icon: <IconTrashOutlineRegular />, danger: true }]}
+            onSelect={(id) => {
+              setMenuOpen(false)
+              // Unknown ids leave before the dispatch: a future menu row must not
+              // inherit the destructive branch as an else fallback.
+              /* v8 ignore next -- Menu can emit only the remove row supplied above. */
+              if (id !== 'remove' || folder === undefined) return
+              onRemove(folder)
+            }}
+            portal
+            closeOnPointerLeave
+            anchor={(
+              <button
+                type="button"
+                className={css.iconButton}
+                aria-label={t('actions.secureFolder.aria', { name })}
+                onClick={(e) => { e.stopPropagation(); setMenuOpen(v => !v) }}
+              >
+                <IconEllipsisOutlineRegular />
+              </button>
+            )}
+          />
+        )}
+      </span>
+    </div>
+  )
+  if (ungrouped) return row
+  return (
+    <HoverCard
+      anchor={row}
+      content={(
+        <div className={css.hoverContent}>
+          <div className={css.hoverTitle}>{name}</div>
+          <div className={css.hoverPath}>{abbreviateHomePath(folder, home)}</div>
+        </div>
+      )}
+      openDelayMs={800}
+      grouped
+      disabled={menuOpen}
+      copyText={folder}
       copyLabel={t('copy')}
       copiedLabel={t('hover.copied')}
     />

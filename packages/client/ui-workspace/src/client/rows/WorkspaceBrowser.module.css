@@ -342,6 +342,15 @@
   position: relative;
 }
 
+/* Secure-zone directory load failure: a flex-none notice above the list body. */
+.secureDirsError {
+  flex: none;
+  padding: 8px 12px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
 /* Bottom fade: compact overlay pinned to the visible bottom,
    transparent -> sidebar fill so it tracks the theme. */
 .fade {

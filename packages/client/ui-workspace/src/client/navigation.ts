@@ -128,6 +128,13 @@ export interface UiWorkspace {
    */
   startZoneSession(zone: ZonePreset): void
   /**
+   * Create and open a secure conversation whose working directory is one of the
+   * zone's registered secure folders. A refused creation is shown through the
+   * Workspace notice.
+   * @param cwd - registered secure directory the Session runs in.
+   */
+  startSecureSession(cwd: string): void
+  /**
    * Archive a Session and clear it when it is the current selection.
    * @param sessionId - Session to archive.
    * @param options - `stopActivity` asks the Host to stop the Session's running work instead of refusing.
@@ -461,6 +468,16 @@ class UiWorkspaceService extends Service implements UiWorkspace {
       if (this.lifetime.signal.aborted) return
       this.notify({ kind: 'createFailed', message: creationFailureMessage(reason) })
     })
+  }
+
+  startSecureSession(cwd: string): void {
+    void this.sessions.create({ cwd, zone: 'secure' }).then(
+      sessionId => { this.openSession(sessionId) },
+      (reason: unknown) => {
+        if (this.lifetime.signal.aborted) return
+        this.notify({ kind: 'createFailed', message: creationFailureMessage(reason) })
+      },
+    )
   }
 
   private async openZoneSession(zone: ZonePreset): Promise<void> {

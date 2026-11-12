@@ -53,6 +53,7 @@ import type { SessionActivity, WorkspaceId, WorkspaceView } from '@deepseek-ai/d
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { WorkspaceShortcutState } from '../shortcuts.ts'
+import type { SecureDirsState } from '../secure-dirs.ts'
 import type { StartSessionOptions } from '../navigation.ts'
 import type {} from './toast.ts'
 import type { createWorkspaceViewStore } from '../stores.ts'
@@ -247,6 +248,8 @@ export type WorkspaceBrowserInjected = {
     hostInfo: HostObservable<RemoteHostFacts>
     workspaceShortcuts: HostObservable<WorkspaceShortcutState>
     shortcuts: HostObservable<readonly ShortcutCatalogEntry[]>
+    /** Live additional secure-zone directories, in registration order. */
+    secureDirs: HostObservable<SecureDirsState>
   }
   /** Open the browser search and focus its input. */
   requestSearch: () => void
@@ -264,8 +267,17 @@ export type WorkspaceBrowserInjected = {
   startSession: (workspaceId?: WorkspaceId, options?: StartSessionOptions) => void
   /** Create and open one dedicated-zone conversation (quick-qa or secure). */
   startZoneSession: (zone: 'quick-qa' | 'secure') => void
+  /** Create and open a secure conversation running in one registered secure folder. */
+  startSecureSession: (cwd: string) => void
   /** Register a picked directory as an additional secure-zone root for the running Host. */
   registerSecureDir: (path: string) => Promise<unknown>
+  /** Withdraw one additional secure-zone directory from the running Host. */
+  removeSecureDir: (path: string) => Promise<unknown>
+  /**
+   * Move one additional secure-zone directory beside another in the running
+   * Host. An omitted anchor appends after the last addition.
+   */
+  reorderSecureDir: (path: string, beforePath?: string) => Promise<unknown>
   /** Open a real Session. */
   open: (sessionId: SessionId) => void
   /**
@@ -324,6 +336,8 @@ export type RowToast =
   | { kind: 'archivedNotOpenable' }
   | { kind: 'secureDirAdded' }
   | { kind: 'secureDirFailed' }
+  | { kind: 'secureDirRemoved' }
+  | { kind: 'secureDirRemoveFailed' }
   | { kind: 'defaultWorkspaceFailed' }
   | { kind: 'forkRequiresOpen'; sessionId: SessionId }
   | { kind: 'shortcutForkFailed'; reason: 'unavailable' | 'failed' }

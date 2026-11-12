@@ -37,12 +37,13 @@ import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
 import type { WorkspaceBrowserProps } from '../contract/slots.ts'
 import type { ArchivedFilter, GroupNode, SessionNode, SessionOrderBy, SessionRowState } from '../tree.ts'
 import {
-  deriveFlat, deriveGroups, deriveSearchResults, orderByRecency, owningGroupKey, owningParentFolder,
-  pinCurrentBlank, reconcileManualOrder, sessionMemberIds, UNGROUPED_KEY, zoneSessionIds,
+  deriveFlat, deriveFolderGroups, deriveGroups, deriveSearchResults, folderGroupKey, orderByRecency,
+  owningGroupKey, owningParentFolder, pinCurrentBlank, reconcileManualOrder, sessionMemberIds,
+  type SecureFolderGroup, type SecureFolderNode, UNGROUPED_KEY, zoneSessionIds,
 } from '../tree.ts'
-import { ProjectRowItem, SearchResultItem, SessionNodeItem } from './Rows.tsx'
+import { ProjectRowItem, SearchResultItem, SecureFolderRow, SessionNodeItem } from './Rows.tsx'
 import { AccordionSection } from './AccordionSection.tsx'
-import { FLAT_SESSION_ORDER_KEY, type SessionGroupBy } from '../stores.ts'
+import { FLAT_SESSION_ORDER_KEY, type SessionGroupBy, type ZoneGroupBy } from '../stores.ts'
 import { WorkspacePickFlow } from '../WorkspacePicker.tsx'
 import css from './WorkspaceBrowser.module.css'
 
@@ -172,7 +173,9 @@ function ViewOptionsMenu({ groupBy, orderBy, archivedFilter, onGroupPick, onOrde
       groupBy={groupBy}
       orderBy={orderBy}
       archivedFilter={archivedFilter}
-      onGroupPick={onGroupPick}
+      onGroupPick={mode => {
+        if (mode === 'workspace' || mode === 'workspace-tree' || mode === 'flat') onGroupPick(mode)
+      }}
       onOrderPick={onOrderPick}
       onArchivedFilterPick={onArchivedFilterPick}
       stopPropagation
@@ -229,10 +232,12 @@ function ZoneSearchControl({ listView, expanded, setExpanded, setQuery, t }: {
   )
 }
 
-/** View-options menu for the quick-qa and secure zones (order + filter only). */
-function ZoneViewOptionsMenu({ orderBy, archivedFilter, onOrderPick, onArchivedFilterPick, t }: {
+/** View-options menu for the quick-qa and secure zones; the secure zone adds folder grouping. */
+function ZoneViewOptionsMenu({ orderBy, archivedFilter, groupBy, onGroupPick, onOrderPick, onArchivedFilterPick, t }: {
   orderBy: SessionOrderBy
   archivedFilter: ArchivedFilter
+  groupBy?: ZoneGroupBy
+  onGroupPick?: (mode: ZoneGroupBy) => void
   onOrderPick: (mode: SessionOrderBy) => void
   onArchivedFilterPick: (filter: ArchivedFilter) => void
   t: WorkspaceBrowserProps['t']
@@ -244,6 +249,7 @@ function ZoneViewOptionsMenu({ orderBy, archivedFilter, onOrderPick, onArchivedF
         groupByLabel: t('groupBy.label'),
         groupByWorkspace: t('groupBy.workspace'),
         groupByWorkspaceTree: t('groupBy.workspaceTree'),
+        groupByFolder: t('groupBy.folder'),
         groupByFlat: t('groupBy.flat'),
         orderByLabel: t('orderBy.label'),
         orderByManual: t('zone.order.manual'),
@@ -253,9 +259,14 @@ function ZoneViewOptionsMenu({ orderBy, archivedFilter, onOrderPick, onArchivedF
         showArchived: t('viewOptions.showArchived'),
         onlyArchived: t('viewOptions.onlyArchived'),
       }}
-      sections={['order', 'filter']}
+      sections={groupBy === undefined ? ['order', 'filter'] : ['group', 'order', 'filter']}
+      folderMode={groupBy !== undefined}
+      groupBy={groupBy}
       orderBy={orderBy}
       archivedFilter={archivedFilter}
+      onGroupPick={mode => {
+        if (mode === 'folder' || mode === 'flat') onGroupPick?.(mode)
+      }}
       onOrderPick={onOrderPick}
       onArchivedFilterPick={onArchivedFilterPick}
     />
@@ -303,8 +314,14 @@ interface WorkspaceDragState {
   over: { id: WorkspaceId; half: 'before' | 'after' } | null
 }
 
-/** Resolve an insertion side across the Workspace header, descendants, and Sessions. */
-function workspaceGroupHalf(e: { clientY: number; currentTarget: HTMLElement }): 'before' | 'after' {
+/** In-flight folder-row drag: source folder plus the current insert marker. */
+interface FolderDragState {
+  folder: string
+  over: { key: string; half: 'before' | 'after' } | null
+}
+
+/** Resolve an insertion side across a group header row. */
+function rowHalf(e: { clientY: number; currentTarget: HTMLElement }): 'before' | 'after' {
   const rect = e.currentTarget.getBoundingClientRect()
   return e.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
 }
@@ -344,6 +361,8 @@ type SessionTreeProps = Pick<
   setSessionOrder: (accountKey: string, order: readonly SessionId[]) => void
   /** Registry-global pin and archive sets plus the archived-visibility choice. */
   rowState: SessionRowState
+  /** Registered secure folders; a Session inside one belongs to the secure zone. */
+  folders: readonly string[]
   /** Switch the archived filter back to the default hide-archived view. */
   onLeaveArchivedOnly: () => void
   /** Open the browser-owned rename dialog for a real Workspace group. */
@@ -383,7 +402,7 @@ function SessionTree({
   renderSlot,
   insertWorkspaceBefore,
   nestWorkspaces, groupExpansion, setGroupExpanded,
-  setSessionOrder, home, t,
+  setSessionOrder, home, t, folders,
   revealSessionId, onSessionRevealed, shortcuts,
 }: SessionTreeProps) {
   const panelActive = usePanelInfo(info => info.activePanelId !== null)
@@ -437,8 +456,8 @@ function SessionTree({
     () => deriveGroups(list, workspaces, rowState, statuses, {
       expandedGroups,
       ungroupedOrder: ungroupedSessionIds,
-    }),
-    [list, workspaces, rowState, statuses, expandedGroups, ungroupedSessionIds],
+    }, folders),
+    [list, workspaces, rowState, statuses, expandedGroups, ungroupedSessionIds, folders],
   )
   useEffect(() => {
     for (let key = revealGroup; key !== undefined; key = parents.get(key)) {
@@ -598,7 +617,7 @@ function SessionTree({
               if (workspaceDrag.over !== null) setWorkspaceDrag({ ...workspaceDrag, over: null })
             } else {
               e.dataTransfer.dropEffect = 'move'
-              hoverWorkspace(workspaceGroupHalf(e))
+              hoverWorkspace(rowHalf(e))
             }
           }}
         onDrop={workspaceDrag === null
@@ -611,7 +630,7 @@ function SessionTree({
               workspaceDropCommitted.current = true
               setWorkspaceDrag(null)
             } else {
-              dropWorkspace(workspaceGroupHalf(e))
+              dropWorkspace(rowHalf(e))
             }
           }}
       >
@@ -751,12 +770,298 @@ function SessionTree({
   )
 }
 
+/** Props of the secure zone's folder-grouped list body. */
+type SecureZoneTreeProps = Pick<
+  WorkspaceBrowserProps,
+  'requestSessionRename' | 'open' | 't' | 'usePanelInfo' | 'useSessionAccess'
+> & PropsRenderSlots<
+  | 'sidebar.workspaces.session.menu.item'
+  | 'sidebar.workspaces.session.row.action'
+  | 'sidebar.session.row.trailing'
+  | 'sidebar.session.row.leading'
+  | 'sidebar.session.row.hover'
+> & {
+  /** Always-mounted Session list snapshot. */
+  list: SessionListState
+  /** Registered folder paths in display order. */
+  folders: readonly string[]
+  /** Derived folder groups in render order. */
+  groups: readonly SecureFolderNode[]
+  /** Registry-global pin and archive sets plus the archived-visibility choice. */
+  rowState: SessionRowState
+  /** Persist one folder group's expansion. */
+  setGroupExpanded: (folderKey: string, expanded: boolean) => void
+  /** Save a drag order for one folder group. */
+  setSessionOrder: (folderKey: string, order: readonly SessionId[]) => void
+  /** Withdraw a registered folder from the zone. */
+  onRemoveFolder: (path: string) => void
+  /** Move one registered folder beside another; an omitted anchor appends. */
+  onReorderFolder: (path: string, beforePath?: string) => void
+  /** Start a secure Session whose cwd is a registered folder. */
+  onCreateInFolder: (path: string) => void
+  /** Start a secure Session in the zone directory. */
+  onCreateInZone: () => void
+  /** Switch the archived filter back to the default hide-archived view. */
+  onLeaveArchivedOnly: () => void
+  /** One Session chosen from search that must be exposed and scrolled into view. */
+  revealSessionId?: SessionId | undefined
+  /** Acknowledge that the chosen Session row has been revealed. */
+  onSessionRevealed: (sessionId: SessionId) => void
+  /** Host account home for POSIX hover-path abbreviation. */
+  home?: string | undefined
+  /** Grouping, ordering, and filter changes replace the view without row motion. */
+  animationResetKey: string
+}
+
+/**
+ * The secure zone's folder-grouped body: one expandable header per registered
+ * folder with its Sessions nested under it, plus the Ungrouped bucket. It
+ * mirrors the Workspace tree's row, watermark, overflow, and drag behavior
+ * without Workspace nesting, folder drag, or rename.
+ */
+function SecureZoneTree({
+  list, folders, groups, rowState, useSessionAccess, usePanelInfo,
+  open, requestSessionRename, renderSlot, setGroupExpanded, setSessionOrder,
+  onRemoveFolder, onReorderFolder, onCreateInFolder, onCreateInZone, onLeaveArchivedOnly,
+  revealSessionId, onSessionRevealed, home, t, animationResetKey,
+}: SecureZoneTreeProps) {
+  const panelActive = usePanelInfo(info => info.activePanelId !== null)
+  const current = panelActive
+    ? undefined
+    : Object.values(list.byId).find(session => (session.retainedBy.mainView ?? 0) > 0)?.id
+  const revealGroup = revealSessionId === undefined || list.phase !== 'ready'
+    ? undefined
+    : folderGroupKey(list.byId[revealSessionId]?.cwd, folders)
+  // Per-group raised watermarks; an absent key means the base watermark.
+  const [storedWatermarks, setStoredWatermarks] = useState<Readonly<Record<string, number>>>({})
+  // Advances on user-driven watermark changes so AnimatedRows settles them; automatic raises animate.
+  const [watermarkMotionKey, setWatermarkMotionKey] = useState(0)
+  const [drag, setDrag] = useState<DragState | null>(null)
+  const [folderDrag, setFolderDrag] = useState<FolderDragState | null>(null)
+  const sessionDropCommitted = useRef(false)
+  const folderDropCommitted = useRef(false)
+  useNativeDragAcceptance(drag !== null || folderDrag !== null)
+  useEffect(() => {
+    if (revealGroup === undefined) return
+    setGroupExpanded(revealGroup, true)
+  }, [revealGroup, setGroupExpanded])
+  const baselines = new Map(groups.map(group => [group.key, Math.max(SESSION_WATERMARK_BASE, requiredWatermark(
+    group.sessions, current, group.key === revealGroup ? revealSessionId : undefined,
+  ))]))
+  // A folded group renders no rows, so it must not raise its watermark.
+  const requiredWatermarks = new Map([...baselines]
+    .filter(([key]) => groups.find(group => group.key === key)?.expanded === true))
+  const sessionWatermarks = raiseWatermarks(storedWatermarks, requiredWatermarks)
+  // Raising during render keeps the watermark monotonic without committing a lower frame first.
+  if (sessionWatermarks !== storedWatermarks) setStoredWatermarks(marks => raiseWatermarks(marks, requiredWatermarks))
+  const dropWatermarks = (drop: (key: string) => boolean): void => {
+    if (!Object.keys(storedWatermarks).some(drop)) return
+    setStoredWatermarks(marks => Object.fromEntries(Object.entries(marks).filter(([key]) => !drop(key))))
+    setWatermarkMotionKey(key => key + 1)
+  }
+  const now = Date.now()
+  const commitSessionDrag = (activeDrag: DragState, over: NonNullable<DragState['over']>): void => {
+    sessionDropCommitted.current = true
+    setDrag(null)
+    const group = groups.find(candidate => candidate.key === activeDrag.accountKey)
+    if (group === undefined) return
+    if (over.id === activeDrag.sessionId) return
+    const renderedSessions = watermarkRows(group.sessions, sessionWatermarks[group.key] ?? SESSION_WATERMARK_BASE).rows
+    const nextOrder = sessionDragOrder(group.memberIds, renderedSessions, activeDrag, over)
+    if (nextOrder !== undefined) setSessionOrder(group.key, nextOrder)
+  }
+  const commitFolderDrag = (activeDrag: FolderDragState, over: NonNullable<FolderDragState['over']>): void => {
+    folderDropCommitted.current = true
+    setFolderDrag(null)
+    const folderGroups = groups.filter(group => group.cwd !== undefined)
+    const index = folderGroups.findIndex(group => group.key === over.key)
+    if (index === -1) return
+    const anchor = over.half === 'before'
+      ? folderGroups[index]?.cwd
+      : folderGroups[index + 1]?.cwd
+    if (anchor === activeDrag.folder) return
+    onReorderFolder(activeDrag.folder, anchor)
+  }
+  const rowKeys: string[] = groups.length === 0 ? ['empty'] : []
+  const groupRows = groups.map((group) => {
+    const watermark = sessionWatermarks[group.key] ?? SESSION_WATERMARK_BASE
+    const collapsed = watermarkRows(group.sessions, baselines.get(group.key) ?? SESSION_WATERMARK_BASE)
+    const visible = watermarkRows(group.sessions, watermark)
+    const sessionsExpanded = visible.hiddenCount === 0
+    rowKeys.push(`secure-dir:${group.key}`)
+    for (const node of visible.rows) rowKeys.push(`session:${node.id}`)
+    if (collapsed.hiddenCount > 0) rowKeys.push(`overflow:${group.key}`)
+    const folderMarker = group.cwd !== undefined && folderDrag?.over?.key === group.key
+      ? folderDrag.over.half
+      : null
+    // A folder row is draggable; the Ungrouped bucket never is. The wiring
+    // stays mounted for the whole drag so `end` sees the in-flight state.
+    const folderPath = group.cwd
+    const folderDragProps = folderPath === undefined
+      ? undefined
+      : {
+        start: () => {
+          folderDropCommitted.current = false
+          setFolderDrag({ folder: folderPath, over: null })
+        },
+        end: () => {
+          if (folderDrag?.over != null) {
+            commitFolderDrag(folderDrag, folderDrag.over)
+          } else {
+            setFolderDrag(null)
+          }
+          folderDropCommitted.current = false
+        },
+      }
+    return (
+      <div
+        key={group.key}
+        className={clsx(
+          css.groupSection,
+          folderMarker === 'before' && css.workspaceDropBefore,
+          folderMarker === 'after' && css.workspaceDropAfter,
+        )}
+        onDragOver={folderDrag === null
+          ? undefined
+          : (e) => {
+            e.preventDefault()
+            if (group.cwd === undefined) {
+              e.dataTransfer.dropEffect = 'none'
+              if (folderDrag.over !== null) setFolderDrag({ ...folderDrag, over: null })
+            } else {
+              e.dataTransfer.dropEffect = 'move'
+              setFolderDrag({ ...folderDrag, over: { key: group.key, half: rowHalf(e) } })
+            }
+          }}
+        onDrop={folderDrag === null
+          ? undefined
+          : (e) => {
+            e.preventDefault()
+            if (group.cwd === undefined || folderDrag.over === null) {
+              folderDropCommitted.current = true
+              setFolderDrag(null)
+            } else {
+              commitFolderDrag(folderDrag, { key: group.key, half: rowHalf(e) })
+            }
+          }}
+      >
+        <SecureFolderRow
+          folder={group.cwd}
+          expanded={group.expanded}
+          onToggle={() => {
+            if (group.expanded) dropWatermarks(key => key === group.key)
+            setGroupExpanded(group.key, !group.expanded)
+          }}
+          onRemove={onRemoveFolder}
+          onCreate={onCreateInFolder}
+          ungroupedCreate={onCreateInZone}
+          drag={folderDragProps}
+          home={home}
+          t={t}
+        />
+        {visible.rows.map(node => {
+          // Session drag never leaves its folder group, and pinned rows reorder
+          // only within their leading pinned block.
+          const sameGroupDrag = drag !== null && drag.accountKey === group.key
+          const compatibleTarget = sameGroupDrag && drag.pinned === node.pinned
+          const normalizeHalf = (half: 'before' | 'after'): 'before' | 'after' =>
+            node.blank ? 'after' : half
+          const dragProps = {
+            start: () => {
+              sessionDropCommitted.current = false
+              setDrag({ accountKey: group.key, sessionId: node.id, pinned: node.pinned, over: null })
+            },
+            active: compatibleTarget,
+            marker: sameGroupDrag && drag.over?.id === node.id ? drag.over.half : null,
+            hover: (half: 'before' | 'after') => {
+              /* v8 ignore next -- narrowing guard: Rows gates hover on `active`, which is false while the drag state is null. */
+              setDrag(d => (d === null ? d : {
+                ...d, over: { id: node.id, half: normalizeHalf(half) },
+              }))
+            },
+            drop: (half: 'before' | 'after') => {
+              /* v8 ignore next -- narrowing guard: Rows gates drop on `active`, which is false while the drag state is null. */
+              if (drag === null) return
+              commitSessionDrag(drag, { id: node.id, half: normalizeHalf(half) })
+            },
+            end: () => {
+              if (drag?.over !== null && drag?.over !== undefined) commitSessionDrag(drag, drag.over)
+              else setDrag(null)
+              sessionDropCommitted.current = false
+            },
+          }
+          return (
+            <SessionNodeItem
+              key={node.id}
+              node={node}
+              currentId={current}
+              now={now}
+              onOpen={open}
+              onRenameRequest={requestSessionRename}
+              renderSlot={renderSlot}
+              onReveal={node.id === revealSessionId && group.key === revealGroup
+                ? () => { onSessionRevealed(node.id) }
+                : undefined}
+              drag={dragProps}
+              home={home}
+              useSessionAccess={useSessionAccess}
+              t={t}
+            />
+          )
+        })}
+        {collapsed.hiddenCount > 0 && (
+          <button
+            type="button"
+            className={css.sessionOverflowButton}
+            data-row-key={`overflow:${group.key}`}
+            aria-expanded={sessionsExpanded}
+            onClick={() => {
+              if (sessionsExpanded) {
+                dropWatermarks(key => key === group.key)
+                return
+              }
+              setStoredWatermarks(marks => ({
+                ...marks,
+                [group.key]: visible.hiddenCount <= SESSION_WATERMARK_BASE ? Infinity : watermark + SESSION_WATERMARK_BASE,
+              }))
+              setWatermarkMotionKey(key => key + 1)
+            }}
+          >
+            {sessionsExpanded
+              ? t('sessions.collapse')
+              : t('sessions.expand', { n: visible.hiddenCount })}
+          </button>
+        )}
+      </div>
+    )
+  })
+  return (
+    <HoverCardGroup className={clsx(css.treeBody, css.wide)}>
+      <AnimatedRows
+        className={clsx(css.list)}
+        role="tree"
+        label={t('section.sessions')}
+        rowKeys={rowKeys}
+        ready={list.phase === 'ready' && drag === null && folderDrag === null}
+        resetKey={JSON.stringify([animationResetKey, watermarkMotionKey])}
+      >
+        {groups.length === 0 && (
+          <EmptySessions rowState={rowState} onLeaveArchivedOnly={onLeaveArchivedOnly} t={t} />
+        )}
+        {groupRows}
+      </AnimatedRows>
+      <span className={css.fade} />
+    </HoverCardGroup>
+  )
+}
+
 /** The flat "In one list" body: every session is one draggable top-level row. */
 function FlatList({
   list, sessionIds, rowState, onLeaveArchivedOnly, useSessionStatus, useSessionAccess, open, onSessionRenameRequest,
   usePanelInfo, setSessionOrder, listReady, animationResetKey,
   revealSessionId, onSessionRevealed, renderSlot, home, t,
   includeZoneSessions = false,
+  folders,
 }: Pick<
   SessionTreeProps,
   | 'useSessionStatus'
@@ -779,12 +1084,17 @@ function FlatList({
   listReady: boolean
   /** A dedicated zone's list owns its preset sessions, which the browser's own views exclude. */
   includeZoneSessions?: boolean
+  /** Registered secure folders; a Session inside one belongs to the secure zone. */
+  folders?: readonly string[] | undefined
 }) {
   const panelActive = usePanelInfo(info => info.activePanelId !== null)
   const statuses = useSessionStatus(s => s)
   const rows = useMemo(
-    () => deriveFlat(list, sessionIds, rowState, statuses, { excludeZoneExclusive: !includeZoneSessions }),
-    [includeZoneSessions, list, sessionIds, rowState, statuses],
+    () => deriveFlat(list, sessionIds, rowState, statuses, {
+      excludeZoneExclusive: !includeZoneSessions,
+      folders,
+    }),
+    [includeZoneSessions, folders, list, sessionIds, rowState, statuses],
   )
   const [drag, setDrag] = useState<DragState | null>(null)
   const dropCommitted = useRef(false)
@@ -884,6 +1194,7 @@ function SearchResults({
   usePanelInfo,
   useSessionAccess,
   restrictTo,
+  folders,
   t,
 }: Pick<WorkspaceBrowserProps, 'useSessions' | 'useSessionStatus' | 'open' | 't' | 'usePanelInfo' | 'useSessionAccess'> & {
   workspaces: readonly WorkspaceView[]
@@ -897,6 +1208,8 @@ function SearchResults({
   resultLimit: number
   /** When present, keep both local and content matches inside these Session ids. */
   restrictTo?: ReadonlySet<SessionId> | undefined
+  /** Registered secure folders; a Session inside one belongs to the secure zone. */
+  folders?: readonly string[] | undefined
 }) {
   const panelActive = usePanelInfo(info => info.activePanelId !== null)
   const list = useSessions(s => s)
@@ -915,8 +1228,9 @@ function SearchResults({
       currentRemote,
       resultLimit,
       restrictTo,
+      folders,
     ),
-    [list, workspaces, query, archivedSessionIds, archivedFilter, statuses, currentRemote, resultLimit, restrictTo],
+    [list, workspaces, query, archivedSessionIds, archivedFilter, statuses, currentRemote, resultLimit, restrictTo, folders],
   )
   const pending = currentRemote.status === 'loading'
   const currentId = panelActive
@@ -975,7 +1289,7 @@ function ZoneList({
   useSessions, useSessionStatus, useSessionAccess, usePanelInfo,
   open, searchOpen, onUnarchive, onSessionRenameRequest, onLeaveArchivedOnly, setSessionOrder,
   searchSessions, searchResultLimit, listReady, animationResetKey,
-  revealSessionId, onSessionRevealed, renderSlot, workspaces, home, t,
+  revealSessionId, onSessionRevealed, renderSlot, workspaces, home, t, folders,
 }: {
   list: SessionListState
   sessionIds: readonly SessionId[]
@@ -1008,6 +1322,8 @@ function ZoneList({
   workspaces: readonly WorkspaceView[]
   home?: string | undefined
   t: WorkspaceBrowserProps['t']
+  /** Registered secure folders; a Session inside one belongs to the secure zone. */
+  folders?: readonly string[] | undefined
 }) {
   const normalizedQuery = sanitizeSearchQuery(listView.query).trim()
   const [remoteSearch, setRemoteSearch] = useState<RemoteSearchState>({
@@ -1054,6 +1370,7 @@ function ZoneList({
         remote={remoteSearch}
         resultLimit={searchResultLimit}
         restrictTo={restrictTo}
+        folders={folders}
         t={t}
       />
     )
@@ -1065,6 +1382,7 @@ function ZoneList({
       list={list}
       sessionIds={sessionIds}
       includeZoneSessions
+      folders={folders}
       rowState={rowState}
       onLeaveArchivedOnly={onLeaveArchivedOnly}
       listReady={listReady}
@@ -1102,6 +1420,9 @@ export function WorkspaceBrowser({
   startSession,
   startZoneSession,
   registerSecureDir,
+  removeSecureDir,
+  reorderSecureDir,
+  startSecureSession,
   open,
   requestSessionRename,
   notifyArchivedNotOpenable,
@@ -1116,6 +1437,7 @@ export function WorkspaceBrowser({
   useHostInfo,
   useShortcuts,
   useWorkspaceShortcuts,
+  useSecureDirs,
   requestSearch,
   requestAddWorkspace,
   closeAddWorkspace,
@@ -1130,6 +1452,7 @@ export function WorkspaceBrowser({
   const shortcutState = useWorkspaceShortcuts(state => state)
   // Ordering remains live while the rail or search replaces the list body.
   const list = useSessions(state => state)
+  const statuses = useSessionStatus(state => state)
   const storedWorkspaces = useWorkspaces(state => state.items)
   // The resolved name, not `t`, is the memo dependency: the bound seat keeps
   // its identity across a language switch.
@@ -1152,10 +1475,19 @@ export function WorkspaceBrowser({
   const orderBy = useStore(s => s.orderBy)
   const zoneExpansion = useStore(s => s.zoneExpansion)
   const zoneListView = useStore(s => s.zoneListView)
+  const zoneGroupExpansion = useStore(s => s.zoneGroupExpansion)
+  const zoneSessionOrderByAccount = useStore(s => s.zoneSessionOrderByAccount)
   // Zone view state omitted in pre-zone-view snapshots reads as recency order
   // with archived rows hidden, matching each zone's shipped behavior.
   const quickQaListView = zoneListView?.['quick-qa'] ?? { orderBy: 'updated' as const, archivedFilter: 'default' as const, query: '' }
   const secureListView = zoneListView?.secure ?? { orderBy: 'updated' as const, archivedFilter: 'default' as const, query: '' }
+  // The secure zone's folder groups and their Sessions replace the list body;
+  // a search (or the flat view) restores the shared flat/search body.
+  const secureDirs = useSecureDirs(state => state)
+  const secureQueryActive = sanitizeSearchQuery(secureListView.query).trim() !== ''
+  const secureDirError = secureQueryActive || secureDirs.status !== 'error'
+    ? null
+    : <div className={css.secureDirsError}>{t('zone.secure.dirsFailed')}</div>
   // Persisted view blobs written before the archived filter existed rehydrate
   // without the field; they read as the default hide-archived view.
   const archivedFilter = useStore(s => s.archivedFilter ?? 'default')
@@ -1189,7 +1521,7 @@ export function WorkspaceBrowser({
     () => ({ ...orderState, archivedFilter }),
     [orderState, archivedFilter],
   )
-  const flatMemberIds = useMemo(() => sessionMemberIds(list), [list])
+  const flatMemberIds = useMemo(() => sessionMemberIds(list, secureDirs.roots), [list, secureDirs.roots])
   const orderedWorkspaces = useMemo(() => workspaces.map((workspace) => {
     const memberIds = workspace.sessionIds
     const baseOrder = orderBy === 'updated'
@@ -1222,7 +1554,7 @@ export function WorkspaceBrowser({
     )
   }, [currentBlank, flatMemberIds, list.byId, orderBy, orderState, sessionOrderByAccount])
   const quickQaMemberIds = useMemo(() => zoneSessionIds(list, 'quick-qa'), [list])
-  const secureMemberIds = useMemo(() => zoneSessionIds(list, 'secure'), [list])
+  const secureMemberIds = useMemo(() => zoneSessionIds(list, 'secure', secureDirs.roots), [list, secureDirs.roots])
   const orderedQuickQaSessionIds = useMemo(() => {
     const baseOrder = quickQaListView.orderBy === 'updated'
       ? orderByRecency(quickQaMemberIds, list.byId)
@@ -1249,6 +1581,44 @@ export function WorkspaceBrowser({
     () => ({ ...orderState, archivedFilter: secureListView.archivedFilter }),
     [orderState, secureListView.archivedFilter],
   )
+  const secureGroupBy = secureListView.groupBy ?? 'folder'
+  const secureFolderGroups = useMemo<SecureFolderGroup[]>(() => {
+    const folders = secureDirs.roots
+    if (folders.length === 0) return []
+    const zoneManual = zoneSessionOrderByAccount?.secure
+    return folders.map(folder => {
+      const members = secureMemberIds.filter(id => folderGroupKey(list.byId[id]?.cwd, folders) === folder)
+      const baseOrder = secureListView.orderBy === 'updated'
+        ? orderByRecency(members, list.byId)
+        : reconcileManualOrder(members, zoneManual?.[folder] ?? secureListView.manualOrder, list.byId, orderState)
+      return {
+        path: folder,
+        sessionIds: pinCurrentBlank(
+          baseOrder,
+          currentBlank !== undefined && members.includes(currentBlank) ? currentBlank : undefined,
+        ),
+      }
+    })
+  }, [currentBlank, list.byId, orderState, secureDirs.roots, secureListView.manualOrder, secureListView.orderBy, secureMemberIds, zoneSessionOrderByAccount])
+  const secureGroups = useMemo(
+    () => deriveFolderGroups(list, secureFolderGroups, secureMemberIds, secureRowState, statuses, {
+      // The workspace tree's default is expanded; a stored `false` folds one group.
+      expandedGroups: [...secureDirs.roots, UNGROUPED_KEY]
+        .filter(key => zoneGroupExpansion?.secure?.[key] !== false),
+      ...(secureListView.orderBy === 'updated'
+        ? {}
+        : { ungroupedOrder: zoneSessionOrderByAccount?.secure?.[UNGROUPED_KEY] ?? secureListView.manualOrder }),
+    }),
+    [list, secureFolderGroups, secureMemberIds, secureRowState, statuses, zoneGroupExpansion, zoneSessionOrderByAccount, secureDirs.roots, secureListView.orderBy, secureListView.manualOrder],
+  )
+  // The Workspace tree opens the selected Session's group; the secure zone does
+  // the same for the folder the current Session runs in, unless it was folded.
+  useEffect(() => {
+    if (mainSessionId === undefined || secureDirs.status !== 'ready') return
+    const key = folderGroupKey(list.byId[mainSessionId]?.cwd, secureDirs.roots)
+    if (zoneGroupExpansion?.secure?.[key] !== undefined) return
+    actions.setZoneGroupExpanded('secure', key, true)
+  }, [actions.setZoneGroupExpanded, list.byId, mainSessionId, secureDirs.roots, secureDirs.status, zoneGroupExpansion])
   const activeSessionOrders = useMemo<Readonly<Record<string, readonly SessionId[]>>>(() => Object.fromEntries([
     ...orderedWorkspaces.map(workspace => [workspace.workspaceId, workspace.sessionIds] as const),
     [UNGROUPED_KEY, orderedUngroupedSessionIds] as const,
@@ -1713,6 +2083,7 @@ export function WorkspaceBrowser({
                 query={normalizedQuery}
                 remote={remoteSearch}
                 resultLimit={searchResultLimit}
+                folders={secureDirs.roots}
                 t={t}
               />
             )
@@ -1735,6 +2106,7 @@ export function WorkspaceBrowser({
                   revealSessionId={revealSessionId}
                   onSessionRevealed={acknowledgeSessionReveal}
                   home={home}
+                  folders={secureDirs.roots}
                   t={t}
                 />
               )
@@ -1758,6 +2130,7 @@ export function WorkspaceBrowser({
                   setGroupExpanded={actions.setGroupExpanded}
                   setSessionOrder={saveSessionOrder}
                   rowState={rowState}
+                  folders={secureDirs.roots}
                   onLeaveArchivedOnly={leaveArchivedOnly}
                   startSession={startSession}
                   open={guardedOpen}
@@ -1802,6 +2175,8 @@ export function WorkspaceBrowser({
               />
               <div className={clsx(css.headerActions, secureSearchExpanded && css.headerActionsHidden)}>
                 <ZoneViewOptionsMenu
+                  groupBy={secureGroupBy}
+                  onGroupPick={(mode) => { actions.setZoneListView('secure', { groupBy: mode }) }}
                   orderBy={secureListView.orderBy}
                   archivedFilter={secureListView.archivedFilter}
                   onOrderPick={(mode) => { actions.setZoneListView('secure', { orderBy: mode }) }}
@@ -1830,32 +2205,62 @@ export function WorkspaceBrowser({
               </div>
             </div>
             <div className={css.listArea}>
-              <ZoneList
-                list={list}
-                sessionIds={orderedSecureSessionIds}
-                rowState={secureRowState}
-                listView={secureListView}
-                useSessions={useSessions}
-                useSessionStatus={useSessionStatus}
-                useSessionAccess={useSessionAccess}
-                usePanelInfo={usePanelInfo}
-                open={guardedOpen}
-                searchOpen={(sessionId) => { openZoneSearchResult('secure', sessionId) }}
-                onUnarchive={onSessionUnarchive}
-                onSessionRenameRequest={requestSessionRename}
-                onLeaveArchivedOnly={() => { leaveZoneArchivedOnly('secure') }}
-                setSessionOrder={saveSecureSessionOrder}
-                searchSessions={searchSessions}
-                searchResultLimit={searchResultLimit}
-                listReady={list.phase === 'ready'}
-                animationResetKey={`secure/${secureListView.orderBy}/${secureListView.archivedFilter}`}
-                revealSessionId={zoneReveal?.zone === 'secure' ? zoneReveal.sessionId : undefined}
-                onSessionRevealed={acknowledgeZoneReveal}
-                renderSlot={renderSlot}
-                workspaces={workspaces}
-                home={home}
-                t={t}
-              />
+              {secureDirError}
+              {secureQueryActive || secureGroupBy === 'flat'
+                ? (
+                  <ZoneList
+                    list={list}
+                    sessionIds={orderedSecureSessionIds}
+                    rowState={secureRowState}
+                    listView={secureListView}
+                    useSessions={useSessions}
+                    useSessionStatus={useSessionStatus}
+                    useSessionAccess={useSessionAccess}
+                    usePanelInfo={usePanelInfo}
+                    open={guardedOpen}
+                    searchOpen={(sessionId) => { openZoneSearchResult('secure', sessionId) }}
+                    onUnarchive={onSessionUnarchive}
+                    onSessionRenameRequest={requestSessionRename}
+                    onLeaveArchivedOnly={() => { leaveZoneArchivedOnly('secure') }}
+                    setSessionOrder={saveSecureSessionOrder}
+                    searchSessions={searchSessions}
+                    searchResultLimit={searchResultLimit}
+                    listReady={list.phase === 'ready'}
+                    animationResetKey={`secure/${secureListView.orderBy}/${secureListView.archivedFilter}`}
+                    revealSessionId={zoneReveal?.zone === 'secure' ? zoneReveal.sessionId : undefined}
+                    onSessionRevealed={acknowledgeZoneReveal}
+                    renderSlot={renderSlot}
+                    workspaces={workspaces}
+                    home={home}
+                    folders={secureDirs.roots}
+                    t={t}
+                  />
+                )
+                : (
+                  <SecureZoneTree
+                    list={list}
+                    folders={secureDirs.roots}
+                    groups={secureGroups}
+                    rowState={secureRowState}
+                    useSessionAccess={useSessionAccess}
+                    usePanelInfo={usePanelInfo}
+                    open={guardedOpen}
+                    requestSessionRename={requestSessionRename}
+                    renderSlot={renderSlot}
+                    setGroupExpanded={(key, expanded) => { actions.setZoneGroupExpanded('secure', key, expanded) }}
+                    setSessionOrder={(key, order) => { actions.setZoneSessionOrder('secure', key, order) }}
+                    onRemoveFolder={removeSecureDir}
+                    onReorderFolder={reorderSecureDir}
+                    onCreateInFolder={startSecureSession}
+                    onCreateInZone={() => { startZoneSession('secure') }}
+                    onLeaveArchivedOnly={() => { leaveZoneArchivedOnly('secure') }}
+                    revealSessionId={zoneReveal?.zone === 'secure' ? zoneReveal.sessionId : undefined}
+                    onSessionRevealed={acknowledgeZoneReveal}
+                    home={home}
+                    t={t}
+                    animationResetKey={`secure/${secureListView.orderBy}/${secureListView.archivedFilter}`}
+                  />
+                )}
             </div>
           </div>
         </AccordionSection>

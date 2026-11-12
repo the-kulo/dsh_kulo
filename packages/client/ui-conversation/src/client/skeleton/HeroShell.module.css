@@ -182,6 +182,13 @@
   cursor: default;
 }
 
+/* Read-only folder echo: the same chip without the pointer or hover affordance. */
+.workspace.workspaceStatic,
+.workspace.workspaceStatic:not(:disabled):hover {
+  cursor: default;
+  background: transparent;
+}
+
 .folder {
   flex: none;
   color: var(--dsw-alias-label-primary);

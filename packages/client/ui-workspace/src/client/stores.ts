@@ -21,11 +21,15 @@ export type SessionOrderBy = 'manual' | 'updated'
 /** Sidebar zones that share the Workspace browser's chrome; the workspace zone carries the browsing list. */
 export type SidebarZoneKey = 'workspace' | 'quick-qa' | 'secure'
 
+/** Secure-zone list grouping: one section per registered folder, or one flat list. */
+export type ZoneGroupBy = 'folder' | 'flat'
+
 /**
  * One zone's list viewing state. Zones without Workspaces keep no grouping
  * choice; a zone's persisted ordering is its view-options selection (the
  * quick-qa and secure zones reorder their flat lists through it), while the
- * workspace zone keeps its own manual-order accounts above.
+ * workspace zone keeps its own manual-order accounts above. The secure zone
+ * additionally groups its Sessions under the registered folders.
  */
 export type ZoneListViewState = {
   orderBy: SessionOrderBy
@@ -34,6 +38,8 @@ export type ZoneListViewState = {
   query: string
   /** Saved manual order for flat zones without Workspace grouping; recency fallback when absent. */
   manualOrder?: readonly SessionId[]
+  /** Secure-zone grouping choice; omitted reads as the folder-grouped default. */
+  groupBy?: ZoneGroupBy
 }
 
 /** Workspace browser viewing state persisted across surface remounts and reloads. */
@@ -50,6 +56,10 @@ type WorkspaceViewState = {
   zoneExpansion?: Record<string, boolean>
   /** Per-zone list viewing state for the quick-qa and secure zones; omitted in pre-zone-view v6 snapshots and read as recency order with archived rows hidden. */
   zoneListView?: Record<string, ZoneListViewState>
+  /** Secure-zone folder-group expansion, keyed by zone then folder path. */
+  zoneGroupExpansion?: Record<string, Record<string, boolean>>
+  /** Secure-zone folder-group manual order, keyed by zone then folder path. */
+  zoneSessionOrderByAccount?: Record<string, Record<string, string[]>>
 }
 
 type SessionOrderSource = {
@@ -90,6 +100,8 @@ type WorkspaceViewActions = {
   setArchivedFilter: (draft: WorkspaceViewState, filter: ArchivedFilter) => void
   setZoneExpanded: (draft: WorkspaceViewState, zoneKey: string, expanded: boolean) => void
   setZoneListView: (draft: WorkspaceViewState, zoneKey: SidebarZoneKey, view: Partial<ZoneListViewState>) => void
+  setZoneGroupExpanded: (draft: WorkspaceViewState, zoneKey: string, groupKey: string, expanded: boolean) => void
+  setZoneSessionOrder: (draft: WorkspaceViewState, zoneKey: string, groupKey: string, order: readonly string[]) => void
 }
 
 /** Copy read-only projections into the persisted mutable store representation. */
@@ -161,6 +173,14 @@ export function createWorkspaceViewStore(): EngineStoreHandle<WorkspaceViewState
       setZoneListView: (d, zoneKey: SidebarZoneKey, view: Partial<ZoneListViewState>) => {
         const current = d.zoneListView?.[zoneKey] ?? { orderBy: 'updated' as SessionOrderBy, archivedFilter: 'default' as ArchivedFilter, query: '' }
         d.zoneListView = { ...d.zoneListView, [zoneKey]: { ...current, ...view } }
+      },
+      setZoneGroupExpanded: (d, zoneKey, groupKey, expanded) => {
+        const current = d.zoneGroupExpansion?.[zoneKey] ?? {}
+        d.zoneGroupExpansion = { ...d.zoneGroupExpansion, [zoneKey]: { ...current, [groupKey]: expanded } }
+      },
+      setZoneSessionOrder: (d, zoneKey, groupKey, order) => {
+        const current = d.zoneSessionOrderByAccount?.[zoneKey] ?? {}
+        d.zoneSessionOrderByAccount = { ...d.zoneSessionOrderByAccount, [zoneKey]: { ...current, [groupKey]: [...order] } }
       },
     },
   })

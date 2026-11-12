@@ -269,7 +269,10 @@ export interface SessionSearchValue {
 export interface SessionCreateRequest {
   /** Workspace the Session joins; exclusive with `cwd` and `quick`. */
   readonly workspaceId?: WorkspaceId
-  /** Directory the Session owns when neither a Workspace nor `quick` is named. */
+  /**
+   * Directory the Session owns when neither a Workspace nor `quick` is named.
+   * A secure Session may name one of its registered secure directories.
+   */
   readonly cwd?: string
   /**
    * Quick-answer placement: the Host assigns its default directory as durable
@@ -284,7 +287,8 @@ export interface SessionCreateRequest {
   /**
    * Dedicated sidebar zone the Session joins, orthogonal to `agentPreset`.
    * A quick-qa Session requires `quick: true` and never joins a Workspace.
-   * A secure Session runs `quick` or joins the named Workspace; either way the
+   * A secure Session runs `quick`, joins the named Workspace, or names one of
+   * its registered secure directories as `cwd`; without an explicit `cwd` the
    * Host assigns the zone's own project directory as its durable cwd.
    */
   readonly zone?: SessionZone

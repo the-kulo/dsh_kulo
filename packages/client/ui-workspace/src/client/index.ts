@@ -46,6 +46,7 @@ import {
   type SessionIdInjected, type WorkspaceBrowserInjected, type WorkspacePickerInjected,
 } from './contract/slots.ts'
 import { createWorkspaceShortcutControls, installWorkspaceShortcuts } from './shortcuts.ts'
+import { SecureDirectoryDirectory } from './secure-dirs.ts'
 import { UiWorkspaceService } from './navigation.ts'
 import { createWorkspaceViewStore } from './stores.ts'
 import { WorkspaceBrowser } from './rows/WorkspaceBrowser.tsx'
@@ -127,6 +128,8 @@ export function apply(ctx: Context): void {
   const uiWorkspace = new UiWorkspaceService(
     ctx, ctx.remote.directoryPicker, workspaces, sessions, viewInstance.actions, viewInstance, notify,
   )
+  const secureDirs = new SecureDirectoryDirectory(ctx)
+  void secureDirs.load().catch(() => { /* the browser surfaces the shared error */ })
   ctx.slots.provideRoot({
     hooks: { workspaces: workspaces.list },
     keyedHooks: {
@@ -281,11 +284,28 @@ export function apply(ctx: Context): void {
     // the current Session Workspace before the recent-Workspace fallback.
     startSession: (workspaceId, options) => { uiWorkspace.startSession(workspaceId, options) },
     startZoneSession: (zone) => { uiWorkspace.startZoneSession(zone) },
+    startSecureSession: (cwd) => { uiWorkspace.startSecureSession(cwd) },
     registerSecureDir: (path) => ctx.remote.session.registerSecureDir({ path }).then((result) => {
+      if (result.ok) secureDirs.refresh()
       // The secure zone lists Sessions, not directories, so the notice is the
       // only feedback the registration produced a result.
       notify({ kind: result.ok ? 'secureDirAdded' : 'secureDirFailed' })
       return result.ok
+    }),
+    removeSecureDir: (path) => secureDirs.remove(path).then(
+      () => { notify({ kind: 'secureDirRemoved' }) },
+      (reason: unknown) => {
+        console.warn('secure-zone directory removal failed:', reason)
+        notify({ kind: 'secureDirRemoveFailed' })
+      },
+    ),
+    reorderSecureDir: (path, beforePath) => ctx.remote.session.reorderSecureDir(
+      beforePath === undefined ? { path } : { path, beforePath },
+    ).then((result) => {
+      if (!result.ok) throw result.error
+      secureDirs.refresh()
+    }, (reason: unknown) => {
+      console.warn('secure-zone directory reorder failed:', reason)
     }),
     open: openSession,
     searchSessions,
@@ -307,7 +327,13 @@ export function apply(ctx: Context): void {
     requestAddWorkspace: shortcutControls.add,
     closeAddWorkspace: shortcutControls.closeAdd,
     setDirectoryBusy: shortcutControls.directoryBusy,
-    hooks: { directoryFlow: browserFlowSource, hostInfo, workspaceShortcuts: shortcutControls.state, shortcuts: ctx.shortcuts.catalog },
+    hooks: {
+      directoryFlow: browserFlowSource,
+      hostInfo,
+      workspaceShortcuts: shortcutControls.state,
+      shortcuts: ctx.shortcuts.catalog,
+      secureDirs: secureDirs.store,
+    },
   })
   const pickerInjected = (): WorkspacePickerInjected => ({
     createWorkspace: input => workspaces.create(input),

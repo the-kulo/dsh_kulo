@@ -60,6 +60,24 @@ export function WorkspaceChip({ buttonRef, label, menuOpen = false, onClick, t }
   )
 }
 
+/**
+ * Read-only echo of a zone Session's own working directory: the folder the
+ * Session runs in, with no picker affordance.
+ * @param props.label - folder display name (see {@link workspaceLabel}).
+ * @returns the chip element.
+ */
+export function FolderChip({ label }: { label: string }) {
+  return (
+    <span
+      className={`${css.workspace} ${css.workspaceStatic}`}
+      title={label}
+    >
+      <IconFolderOpenRegular className={css.folder} size={16} />
+      <span className={css.workspaceLabel}>{label}</span>
+    </span>
+  )
+}
+
 /** Hero chrome props. The workspace row rides the InputBar accessory hole, not here. */
 export interface HeroShellProps {
   /** The owner's locale seat, passed down as a plain prop. */

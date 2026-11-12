@@ -38,6 +38,18 @@
     - id: filesystem
       name: '@deepseek-ai/dsh-fs-local'
 
+    # Durable KV storage: fs-zones persists its registered secure directories.
+    - id: storage
+      name: '@deepseek-ai/dsh-storage'
+
+    - id: storage-json
+      name: '@deepseek-ai/dsh-storage-json'
+      config:
+        root: !!js dshHomePath('storages')
+
+    - id: storage-domain
+      name: '@deepseek-ai/dsh-storage-domain'
+
     - id: fs-zones
       name: '@deepseek-ai/dsh-fs-zones'
       config:

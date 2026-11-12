@@ -132,8 +132,8 @@ export function ZoneSearch({ expanded, query, labels, tooltip, stopPropagation =
 
 /** Session order choices shared by the zone view options. */
 export type ZoneSessionOrderBy = 'manual' | 'updated'
-/** Session grouping choices; only the Workspace zone groups by Workspace. */
-export type ZoneSessionGroupBy = 'workspace' | 'workspace-tree' | 'flat'
+/** Session grouping choices; the Workspace zone groups by Workspace, the secure zone by folder. */
+export type ZoneSessionGroupBy = 'workspace' | 'workspace-tree' | 'flat' | 'folder'
 /** Archived-row visibility shared by the zone view options. */
 export type ZoneArchivedFilter = 'default' | 'show' | 'only'
 
@@ -144,6 +144,8 @@ export interface ZoneViewOptionsLabels {
   readonly groupByLabel: string
   readonly groupByWorkspace: string
   readonly groupByWorkspaceTree: string
+  /** Secure-zone folder grouping row; required when `folderMode` is set. */
+  readonly groupByFolder?: string
   readonly groupByFlat: string
   readonly orderByLabel: string
   readonly orderByManual: string
@@ -176,10 +178,12 @@ export type ZoneViewOptionsOverride = { id: string; label?: ReactNode; icon?: Re
  * @param props.stopPropagation - stop click/key propagation to the accordion header so opening the menu does not fold the zone.
  * @returns the anchored menu element.
  */
-export function ZoneViewOptions({ labels, sections, groupBy, orderBy, archivedFilter, onGroupPick, onOrderPick, onArchivedFilterPick, overrides, stopPropagation = false }: {
+export function ZoneViewOptions({ labels, sections, groupBy, folderMode = false, orderBy, archivedFilter, onGroupPick, onOrderPick, onArchivedFilterPick, overrides, stopPropagation = false }: {
   labels: ZoneViewOptionsLabels
   sections: readonly ('group' | 'order' | 'filter')[]
-  groupBy?: ZoneSessionGroupBy
+  groupBy?: ZoneSessionGroupBy | undefined
+  /** Render the secure zone's folder grouping instead of the Workspace choices. */
+  folderMode?: boolean
   orderBy?: ZoneSessionOrderBy
   archivedFilter?: ZoneArchivedFilter
   onGroupPick?: (mode: ZoneSessionGroupBy) => void
@@ -197,12 +201,16 @@ export function ZoneViewOptions({ labels, sections, groupBy, orderBy, archivedFi
   const items: MenuEntry[] = []
   const selectedIds: string[] = []
   if (sections.includes('group') && groupBy !== undefined) {
-    items.push(
-      { type: 'label' as const, id: 'group-by', text: labels.groupByLabel },
-      overrideOf('workspace', labels.groupByWorkspace, <IconFolderCloseRegular />),
-      overrideOf('workspace-tree', labels.groupByWorkspaceTree, <IconWorkspaceTreeOutlineRegular />),
-      overrideOf('flat', labels.groupByFlat, <IconFlatListOutlineRegular />),
-    )
+    items.push({ type: 'label' as const, id: 'group-by', text: labels.groupByLabel })
+    if (folderMode) {
+      items.push(overrideOf('folder', labels.groupByFolder ?? labels.groupByWorkspace, <IconFolderCloseRegular />))
+    } else {
+      items.push(
+        overrideOf('workspace', labels.groupByWorkspace, <IconFolderCloseRegular />),
+        overrideOf('workspace-tree', labels.groupByWorkspaceTree, <IconWorkspaceTreeOutlineRegular />),
+      )
+    }
+    items.push(overrideOf('flat', labels.groupByFlat, <IconFlatListOutlineRegular />))
     selectedIds.push(groupBy)
   }
   if (sections.includes('order') && orderBy !== undefined) {
@@ -231,7 +239,7 @@ export function ZoneViewOptions({ labels, sections, groupBy, orderBy, archivedFi
       items={items}
       selectedIds={selectedIds}
       onSelect={(id) => {
-        if (id === 'workspace' || id === 'workspace-tree' || id === 'flat') onGroupPick?.(id)
+        if (id === 'workspace' || id === 'workspace-tree' || id === 'folder' || id === 'flat') onGroupPick?.(id)
         else if (id === 'manual' || id === 'updated') onOrderPick?.(id)
         else if (id === 'hide-archived') onArchivedFilterPick?.('default')
         else if (id === 'show-archived') onArchivedFilterPick?.('show')

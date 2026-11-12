@@ -466,6 +466,47 @@ export class SessionController extends TypertRemoteService {
   }
 
   /**
+   * List the directories a secure-zone Session may access beside its zone
+   * directory, in registration order.
+   * @returns the additional secure-zone roots; empty when fs-zones is not loaded.
+   */
+  @Remote('listSecureDirs')
+  listSecureDirs(): { readonly roots: readonly string[] } {
+    const fsZones = this.ctx.get('fsZones')
+    if (fsZones === undefined) return { roots: [] }
+    return { roots: fsZones.secureRoots.filter(root => root !== fsZones.secureRoot) }
+  }
+
+  /**
+   * Withdraw one additional secure-zone directory. The zone directory itself is
+   * the zone's permanent root and is never withdrawn.
+   * @param request - absolute or tilde-prefixed directory path.
+   * @returns acknowledgement.
+   */
+  @Remote('removeSecureDir')
+  removeSecureDir(request: { readonly path: string }): { ok: true } {
+    const fsZones = this.ctx.get('fsZones')
+    if (fsZones === undefined) throw new RemoteError('gateway/internal', 'fs-zones service is not loaded', {})
+    fsZones.removeSecureDir(request.path)
+    return { ok: true }
+  }
+
+  /**
+   * Move one additional secure-zone directory beside another, in registration
+   * order. The zone directory itself never moves.
+   * @param request - directory to move and the directory to insert it before; an
+   * omitted anchor appends after the last addition.
+   * @returns acknowledgement.
+   */
+  @Remote('reorderSecureDir')
+  reorderSecureDir(request: { readonly path: string; readonly beforePath?: string }): { ok: true } {
+    const fsZones = this.ctx.get('fsZones')
+    if (fsZones === undefined) throw new RemoteError('gateway/internal', 'fs-zones service is not loaded', {})
+    fsZones.reorderSecureDir(request.path, request.beforePath)
+    return { ok: true }
+  }
+
+  /**
    * Query current file handlers on the serving desktop without activating an Agent.
    * @param request - file path in Host filesystem syntax.
    * @param signal - caller lifetime, propagated to filesystem and desktop queries.

@@ -7,8 +7,10 @@
 # maps 1:1 to the gateway `secure` zone, whose routing forces the local
 # self-deployed model `LKL-GLM-5.2-FP8` (packages/subagent/model-gateway/src/routing.ts).
 # Like quick-qa, the composition is deliberately empty beside the persona: no
-# tools, no agent-instructions, and no runtime context, so no data leaves the
-# deployment and no external tool can send it anywhere.
+# tools, no agent-instructions, and no runtime context. The zone's tool boundary
+# (session-controller secure.allowedTools) supplies the file tools, the web
+# pair, and the platform shell, and the persona keeps the conversation's own
+# content from leaving.
 - insert:
     - id: preset-secure
       name: '@deepseek-ai/dsh-agent-preset'
@@ -20,7 +22,7 @@
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
-              prefix: You are a secure assistant running in the secure zone. Answer questions directly and concisely. Never send data to external services. Never use tools or external resources that transmit information outside this deployment. Treat everything in this conversation as confidential.
+              prefix: You are a secure assistant running in the secure zone. Answer questions directly and concisely. You may use web search, web fetch, and the local shell to look up current information and accomplish tasks, but never send this conversation's content to any external service. Treat everything in this conversation as confidential.
               complete: true
               includeRuntimeContext: false
               includeRequiredRuntimeContext: false

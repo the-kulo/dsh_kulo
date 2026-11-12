@@ -117,6 +117,12 @@
           # Quick-answer history: keep a closed quick-qa Session for 7 days
           # after its last activity, then remove it automatically.
           quickQaRetentionDays: 7
+        # The secure zone's default boundary keeps only file tools. This
+        # deployment additionally allows the web pair and the platform shell so
+        # a secure Session can look up current information and run commands; the
+        # persona still forbids sending the conversation's own content anywhere.
+        secure:
+          allowedTools: ['read', 'write', 'edit', 'glob', 'grep', 'web_search', 'web_fetch', 'bash', 'pwsh']
 
     # One background job's observation record streamed over Typert Remote;
     # the roster rides the session control stream above.

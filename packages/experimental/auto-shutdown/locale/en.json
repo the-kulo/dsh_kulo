@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Auto shutdown",
+    "description": "Shut down the computer after all sessions and background jobs stay idle."
+  }
+}

@@ -29,8 +29,8 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
 
 /**
  * The durable git binding recorded on a workspace: remote URL, an ordered
- * promotion chain, the active branch, and the auto-commit policy. Stored as an
- * optional field on the workspace record; absent means the workspace is not
+ * promotion chain, the active branch, and the commit/push policies. Stored as
+ * an optional field on the workspace record; absent means the workspace is not
  * bound to a repository.
  */
 export interface WorkspaceGitBinding {
@@ -45,6 +45,11 @@ export interface WorkspaceGitBinding {
   readonly activeBranch: string
   /** When true, the git consumer commits after each agent turn that changed files. */
   readonly autoCommit: boolean
+  /**
+   * When true, every commit the harness creates and every promotion also
+   * publishes the affected branch to the bound remote.
+   */
+  readonly autoPush: boolean
   /** ISO-8601 instant the binding was recorded. */
   readonly boundAt: string
 }
@@ -133,8 +138,8 @@ export interface Workspace {
 
   /**
    * Record or replace the git binding; returns the stored binding.
-   * @param binding - Remote URL, promotion chain, active branch, and
-   * auto-commit policy. `boundAt` is stamped by the method.
+   * @param binding - Remote URL, promotion chain, active branch, and the
+   * commit/push policies. `boundAt` is stamped by the method.
    * @returns the stored binding with the stamped timestamp.
    */
   bindGit(binding: Omit<WorkspaceGitBinding, 'boundAt'>): Promise<WorkspaceGitBinding>
@@ -148,6 +153,13 @@ export interface Workspace {
    * @param autoCommit - New auto-commit policy.
    */
   setGitAutoCommit(autoCommit: boolean): Promise<void>
+
+  /**
+   * Update only the auto-push policy of an existing binding; rejects when the
+   * workspace is unbound.
+   * @param autoPush - New auto-push policy.
+   */
+  setGitAutoPush(autoPush: boolean): Promise<void>
 
   /**
    * Replace the promotion chain; rejects when the workspace is unbound. The

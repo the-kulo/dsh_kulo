@@ -125,9 +125,10 @@ export class SessionCommandController {
    * Host never joins it to a Workspace or reuses a Workspace-listed Session.
    * A dedicated-zone Session owns its zone directory as cwd unless it names a
    * registered secure directory: a quick-qa Session always runs `quick`, while
-   * a secure Session runs `quick`, joins the named Workspace, or runs in one of
-   * its registered secure directories.
-   * @param request - optional blank Session to reuse, location, and Agent preset.
+   * a secure Session runs `quick` or in one of its registered secure
+   * directories, never in a Workspace. A request that names a zone and omits
+   * the preset runs the zone's owned preset.
+   * @param request - optional blank Session to reuse, location, zone, and Agent preset.
    * @returns the created or reused Session identity, its preset when configured, and its Workspace membership.
    */
   async create(request: SessionCreateRequest): Promise<SessionCreateValue> {
@@ -140,8 +141,11 @@ export class SessionCommandController {
     if (request.zone === 'quick-qa' && request.quick !== true) {
       throw new RemoteError('gateway/bad-request', 'a quick-qa session requires quick: true', {})
     }
-    if (request.zone === 'secure' && request.quick !== true && request.workspaceId === undefined && request.cwd === undefined) {
-      throw new RemoteError('gateway/bad-request', 'a secure session requires quick: true, a workspaceId, or a registered secure directory', {})
+    if (request.zone === 'secure' && request.workspaceId !== undefined) {
+      throw new RemoteError('gateway/bad-request', 'a secure session cannot join a Workspace', {})
+    }
+    if (request.zone === 'secure' && request.quick !== true && request.cwd === undefined) {
+      throw new RemoteError('gateway/bad-request', 'a secure session requires quick: true or a registered secure directory', {})
     }
     const secureCwd = request.zone === 'secure' && request.cwd !== undefined ? resolve(request.cwd) : undefined
     if (secureCwd !== undefined && !this.secureRoots().includes(secureCwd)) {
@@ -188,10 +192,7 @@ export class SessionCommandController {
     }
     if (workspace !== undefined) {
       try {
-        await workspace.attachSession(
-          sessionId,
-          request.zone === 'secure' ? { independentCwd: true } : undefined,
-        )
+        await workspace.attachSession(sessionId)
       } catch (error) {
         throw new RemoteError(
           'session/workspace-attach-failed',

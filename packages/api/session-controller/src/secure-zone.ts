@@ -38,7 +38,6 @@ interface GatewaySettingsSource {
   current(): {
     readonly routing: readonly {
       readonly zone: string
-      readonly tier: string
       readonly provider: string
       readonly model: string
     }[]
@@ -47,9 +46,9 @@ interface GatewaySettingsSource {
 
 /**
  * Resolve the secure-zone local model routes by merging the configured
- * self-deployed `provider/model` fallback list with any model-gateway secure
- * local route. The fallback list leads, so the first route is always a
- * configured self-deployed model even when the gateway also exposes one.
+ * self-deployed `provider/model` fallback list with the model-gateway secure-zone
+ * routes. The fallback list leads, so the first route is always a configured
+ * self-deployed model even when the gateway also exposes one.
  * @param ctx - Host context that may carry the `modelGatewaySettings` service.
  * @param policy - deployment fallback and tool-allowlist policy.
  * @returns deduplicated authorized local routes.
@@ -57,7 +56,7 @@ interface GatewaySettingsSource {
 export function secureLocalRoutes(ctx: Context, policy: SecureZonePolicy): SecureModelRoute[] {
   const gateway = ctx.get('modelGatewaySettings') as GatewaySettingsSource | undefined
   const configured = gateway?.current().routing
-    .filter(entry => entry.zone === 'secure' && entry.tier === 'local')
+    .filter(entry => entry.zone === 'secure')
     .map(entry => ({ provider: entry.provider, model: entry.model })) ?? []
   return dedupeRoutes([...policy.localModels.flatMap(parseModelRoute), ...configured])
 }

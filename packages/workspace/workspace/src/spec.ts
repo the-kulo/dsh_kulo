@@ -21,12 +21,15 @@ const sessionId = z.string().transform(value => brandString<SessionId>(value))
  * so records written before the field was added parse without a migration:
  * the `single`-layout domain does not support `compatibleVersions`, and the
  * zod `.optional()` field accepts absent git bindings from version-2 records.
+ * `autoPush` defaults to `false`, so bindings written before it existed parse
+ * as local-only.
  */
 const workspaceGitBinding = z.object({
   remote: z.string(),
   branches: z.array(z.string()).readonly(),
   activeBranch: z.string(),
   autoCommit: z.boolean(),
+  autoPush: z.boolean().default(false),
   boundAt: z.string(),
 })
 

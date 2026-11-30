@@ -12,7 +12,8 @@ import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import { SessionQueryError, type SessionObservation } from '@deepseek-ai/dsh-session-query'
 import { RemoteError, remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/dsh-typert-registry'
-import type { SessionZone } from './types.ts'
+import type { SessionZone, ZonePresetPolicy } from './types.ts'
+import { assertNever } from '@deepseek-ai/dsh-util-values'
 import { applySecureToolAllowlist, secureLocalRoutes, type SecureZonePolicy } from './secure-zone.ts'
 
 /** Cold Session identity absent from persistence. */
@@ -114,6 +115,21 @@ export function hasApiSessionSubagentOwner(
 }
 
 /**
+ * Resolve the preset one zone owns when a create or resume names no preset.
+ * @param policy - zone-owned preset defaults.
+ * @param zone - zone the Session joins, when the request or projection names one.
+ * @returns the zone's preset, or undefined when the zone owns none.
+ */
+function presetForZone(policy: ZonePresetPolicy, zone: SessionZone | undefined): string | undefined {
+  if (zone === undefined) return undefined
+  switch (zone) {
+    case 'quick-qa': return policy.quickQaPreset
+    case 'secure': return undefined
+    default: return assertNever(zone)
+  }
+}
+
+/**
  * Build the stable caller-facing subagent ownership rejection.
  * @param sessionId - Session identity owned by subagent routing.
  * @returns a stable Session-domain failure.
@@ -136,10 +152,12 @@ export class ApiSessionAgentController {
   /**
    * @param ctx - Host context carrying Agent, model, persistence, and Typert services.
    * @param secure - secure-zone boundary policy for model routes and tools.
+   * @param zonePresets - zone-owned preset defaults applied when a request names no preset.
    */
   constructor(
     private readonly ctx: Context,
     private readonly secure: SecureZonePolicy,
+    private readonly zonePresets: ZonePresetPolicy,
   ) {}
 
   /**
@@ -279,7 +297,7 @@ export class ApiSessionAgentController {
 
   /**
    * Resolve the preset id and pre-publication Agent setup for a create or resume.
-   * @param presetId - requested preset or the configured default when omitted.
+   * @param presetId - requested preset, the zone's owned preset, or the configured default when omitted.
    * @param zone - zone supplied by a create request; resume reads the zone from the Session projection instead.
    * @returns the resolved preset identity and Agent setup callback.
    */
@@ -293,7 +311,7 @@ export class ApiSessionAgentController {
         },
       }
     }
-    const resolvedId = (await presets.resolve(presetId)).id
+    const resolvedId = (await presets.resolve(presetId ?? presetForZone(this.zonePresets, zone))).id
     return {
       agentPreset: resolvedId,
       setup: async (agentCtx, agent) => {

@@ -70,6 +70,7 @@ import type {
   SessionProjectionValues,
   SessionUpdateQueueRequest,
   SessionUpdateQueueValue,
+  ZonePresetPolicy,
 } from './types.ts'
 
 export type * from './types.ts'
@@ -112,6 +113,9 @@ function resolveSessionResource({ args, parameters }: TypertResourceResolveInput
   return undefined
 }
 
+/** Zone deployment policy: the directories a zone owns plus the preset it runs. */
+export type ZoneConfig = ZoneDirectories & ZonePresetPolicy
+
 /** Session Controller deployment policy. */
 export interface Config {
   /** Override platform desktop-opener detection. */
@@ -120,15 +124,15 @@ export interface Config {
   readonly listWorkSliceMs?: number
   /** Secure-zone data-boundary policy. */
   readonly secure?: SecureZonePolicy
-  /** Project directories the dedicated sidebar zones own. */
-  readonly zones?: ZoneDirectories
+  /** Directories and owned presets of the dedicated sidebar zones. */
+  readonly zones?: ZoneConfig
 }
 
 /** Deployment policy after schema defaults have been applied. */
 type ResolvedConfig = Config & {
   readonly listWorkSliceMs: number
   readonly secure: SecureZonePolicy
-  readonly zones: ZoneDirectories
+  readonly zones: ZoneConfig
 }
 
 /** Host integrations replaceable by direct unit tests. */
@@ -181,6 +185,7 @@ export class SessionController extends TypertRemoteService {
       secureDir: z.string().default('~/.dsh/zones/secure'),
       secureAdditionalDirs: z.array(z.string()).default([]),
       quickQaRetentionDays: z.natural().min(1).default(7),
+      quickQaPreset: z.string().default(undefined as unknown as string),
     }).default({}),
   })
 
@@ -197,6 +202,7 @@ export class SessionController extends TypertRemoteService {
   private readonly listWorkSliceMs: number
   private readonly securePolicy: SecureZonePolicy
   private readonly zoneDirs: ZoneDirectories
+  private readonly zonePresets: ZonePresetPolicy
   private readonly quickQaRetention: QuickQaRetention
   private readonly promotions = new Set<Promise<void>>()
   private readonly deleting = new Set<SessionId>()
@@ -219,6 +225,9 @@ export class SessionController extends TypertRemoteService {
         .map((root) => root),
       quickQaRetentionDays: resolved.zones.quickQaRetentionDays,
     }
+    this.zonePresets = resolved.zones.quickQaPreset === undefined
+      ? {}
+      : { quickQaPreset: resolved.zones.quickQaPreset }
     this.quickQaRetention = new QuickQaRetention(
       ctx,
       this.zoneDirs.quickQaDir,
@@ -237,7 +246,7 @@ export class SessionController extends TypertRemoteService {
     const ctx = this.ctx
     ctx.typert.resources.register('session', { resolve: resolveSessionResource })
     await ctx.sessionProjections.register(zoneProjectionDefinition)
-    this.agents = new ApiSessionAgentController(ctx, this.securePolicy)
+    this.agents = new ApiSessionAgentController(ctx, this.securePolicy, this.zonePresets)
     this.agents.initialize()
     this.commands = new SessionCommandController(ctx, this.agents, process.cwd(), this.securePolicy, this.zoneDirs)
     ctx.effect(() => ctx.fileUploads.registerAgentResolver(async (sessionId) => {
@@ -466,15 +475,19 @@ export class SessionController extends TypertRemoteService {
   }
 
   /**
-   * List the directories a secure-zone Session may access beside its zone
-   * directory, in registration order.
-   * @returns the additional secure-zone roots; empty when fs-zones is not loaded.
+   * List the registered secure folders and the complete roots excluded from
+   * the Workspace browser.
+   * @returns additional roots in registration order and all secure roots;
+   * both sets are empty when fs-zones is not loaded.
    */
   @Remote('listSecureDirs')
-  listSecureDirs(): { readonly roots: readonly string[] } {
+  listSecureDirs(): { readonly roots: readonly string[]; readonly isolationRoots: readonly string[] } {
     const fsZones = this.ctx.get('fsZones')
-    if (fsZones === undefined) return { roots: [] }
-    return { roots: fsZones.secureRoots.filter(root => root !== fsZones.secureRoot) }
+    if (fsZones === undefined) return { roots: [], isolationRoots: [] }
+    return {
+      roots: fsZones.secureRoots.filter(root => root !== fsZones.secureRoot),
+      isolationRoots: [...fsZones.secureRoots],
+    }
   }
 
   /**

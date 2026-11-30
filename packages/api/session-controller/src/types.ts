@@ -277,19 +277,26 @@ export interface SessionCreateRequest {
   /**
    * Quick-answer placement: the Host assigns its default directory as durable
    * metadata, never attaches the Session to a Workspace, and never reuses a
-   * Workspace-listed Session. The quick preset omits project context and tools.
+   * Workspace-listed Session.
    */
   readonly quick?: boolean
   /** Blank Session to reuse while it is reusable, or the identity of a new Session when none is stored under it. */
   readonly sessionId?: SessionId
-  /** Preset the Session runs, replacing a reused Session's recorded preset; the configured default when omitted. */
+  /**
+   * Preset the Session runs, replacing a reused Session's recorded preset.
+   * Omission resolves the zone's configured preset when the request names a
+   * zone, otherwise the deployment default.
+   */
   readonly agentPreset?: string
   /**
    * Dedicated sidebar zone the Session joins, orthogonal to `agentPreset`.
+   * The zone's data boundary is enforced at the zone layer, and a zone with a
+   * configured preset (see {@link ZonePresetPolicy}) supplies the Session's
+   * composition when `agentPreset` is omitted.
    * A quick-qa Session requires `quick: true` and never joins a Workspace.
-   * A secure Session runs `quick`, joins the named Workspace, or names one of
-   * its registered secure directories as `cwd`; without an explicit `cwd` the
-   * Host assigns the zone's own project directory as its durable cwd.
+   * A secure Session runs `quick` or names one of its registered secure
+   * directories as `cwd`, and never joins a Workspace. A quick secure Session
+   * uses the zone's own project directory as its durable cwd.
    */
   readonly zone?: SessionZone
 }
@@ -651,6 +658,20 @@ declare module '@deepseek-ai/cordis' {
 
 /** Dedicated sidebar zone a Session may be created into. */
 export type SessionZone = 'quick-qa' | 'secure'
+
+/**
+ * Zone-owned agent preset defaults. A create or resume that names a zone and
+ * omits `agentPreset` runs that zone's preset, so a zone can carry the
+ * composition its data boundary implies; an explicit `agentPreset` still wins,
+ * and a resume keeps the preset its own log already recorded.
+ */
+export interface ZonePresetPolicy {
+  /**
+   * Preset a quick-qa Session runs when the request names no preset. Omission
+   * leaves the quick-qa zone on the deployment default.
+   */
+  readonly quickQaPreset?: string
+}
 
 /** JSON-compatible projection value accepted by list consumers. */
 export type SessionProjectionValue = JsonValue

@@ -2,12 +2,14 @@
  * The session-log record of the dedicated sidebar zone a Session was created
  * into, and the `zone` Session projection that reconstructs it.
  *
- * The zone is orthogonal to the agent preset: a zone Session runs the default
- * `standard` preset (or any other switchable mode) while its data boundary is
- * enforced at the zone layer, so it is recorded as its own log event instead of
- * a creation-header field. The record is whole-value and required: a reader
- * that does not recognize `session/zone` refuses the log rather than silently
- * dropping a fact the secure boundary depends on.
+ * The zone is a data boundary enforced at the zone layer, recorded as its own
+ * log event instead of a creation-header field so a resumed or forked Session
+ * rebuilds the same boundary. A zone may also own an agent preset
+ * (`ZonePresetPolicy`): a create or resume that names the zone and omits
+ * `agentPreset` runs that preset, while an explicit preset still wins. The
+ * record is whole-value and required: a reader that does not recognize
+ * `session/zone` refuses the log rather than silently dropping a fact the
+ * secure boundary depends on.
  *
  * @module @deepseek-ai/dsh-api-session-controller/zone
  */

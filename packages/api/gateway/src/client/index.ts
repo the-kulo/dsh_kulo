@@ -142,7 +142,7 @@ export function apply(ctx: Context): void {
   new ClientRemoteService(ctx)
 }
 
-class ClientRemoteService extends Service implements ClientRemote {
+class ClientRemoteService extends Service {
   private readonly ownerCtx: Context
   private readonly connection: ConnectionHandle
   private readonly namespaces = new Map<string, RemoteNamespaceHandle>()

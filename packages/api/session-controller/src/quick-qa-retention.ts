@@ -1,5 +1,6 @@
 /** Quick-answer history retention over the cold Sessions of the quick-qa zone. */
 
+import { resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
 
@@ -92,15 +93,15 @@ export class QuickQaRetention {
 
   /**
    * Whether one stored Session belongs to the quick-answer history: a Session
-   * the zone placed in the quick-qa directory, or a legacy Session whose
-   * current Agent preset is still `quick-qa` (the client's zone fallback).
+   * the zone placed in the quick-qa directory. The Agent preset is not a
+   * marker — the zone owns the preset, so an explicit `quick-qa` preset on an
+   * ordinary Workspace Session must not make it quick-answer history.
    * @param header - stored Session header.
    * @returns true when the Session appears in the quick-qa sidebar.
    */
   private isQuickQaSession(header: SessionHeader): boolean {
-    if (header.cwd === this.quickQaDir) return true
-    return this.ctx.get('sessionProjectionCache')
-      ?.cachedSnapshot(header, ['agentPreset'])?.values.agentPreset === 'quick-qa'
+    if (header.cwd === undefined) return false
+    return resolve(header.cwd) === this.quickQaDir
   }
 
   /**

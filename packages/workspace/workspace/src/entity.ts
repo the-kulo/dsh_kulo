@@ -55,11 +55,11 @@ export class WorkspaceGitBranchInvalidError extends Error {
 }
 
 /**
- * A setGitAutoCommit request targeted a workspace without a git binding.
+ * A git policy update targeted a workspace without a git binding.
  */
 export class WorkspaceGitUnboundError extends Error {
   constructor() {
-    super('cannot set auto-commit on an unbound workspace; bind a git remote first')
+    super('cannot change a git policy on an unbound workspace; bind a git remote first')
     this.name = 'WorkspaceGitUnboundError'
   }
 }
@@ -297,6 +297,18 @@ export class WorkspaceEntity implements Workspace {
     await this.mutate(record => ({
       ...record,
       git: { ...(record.git as WorkspaceGitBinding), autoCommit },
+    }))
+  }
+
+  /**
+   * Update only the auto-push policy of an existing binding.
+   * @param autoPush - New auto-push policy.
+   */
+  async setGitAutoPush(autoPush: boolean): Promise<void> {
+    if (this.record.git === undefined) throw new WorkspaceGitUnboundError()
+    await this.mutate(record => ({
+      ...record,
+      git: { ...(record.git as WorkspaceGitBinding), autoPush },
     }))
   }
 

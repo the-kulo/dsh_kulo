@@ -16,7 +16,7 @@
     { "path": "../../client/ui-renderer" },
     { "path": "../../client/ui-session" },
     { "path": "../../client/ui-slots" },
-    { "path": "../../client/ui-workspace" },
+    { "path": "../../client/ui-zone-shell" },
     { "path": "../../core/agent" },
     { "path": "../../core/session" }
   ]

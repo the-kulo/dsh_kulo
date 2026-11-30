@@ -20,7 +20,7 @@
  * stays with ui-tool's generic keyed tool view, so this package registers no
  * `tool.call.toolview` entry for the wire name.
  *
- * Two ambient surfaces read the ONE Host catalog the page owns: ui-workspace's
+ * Two ambient surfaces read the ONE Host catalog the page owns: ui-zone-shell's
  * `sidebar.session.row.leading` seat marks an idle row whose Session has an
  * active task, and its `sidebar.session.row.hover` seat lists those tasks
  * inside the row's hover card. Both project the same source, so N visible rows
@@ -36,7 +36,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type {} from '@deepseek-ai/dsh-client-ui-tool/client'
-import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
+import type {} from '@deepseek-ai/dsh-client-ui-zone-shell/client'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-api-remote-access/client'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'

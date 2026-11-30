@@ -3,7 +3,7 @@
  * layout-owned `sidebar` slot, plus the holes this shell declares. The shell
  * owns column geometry, the brand row, the account seat, and global panel
  * rows; everything between the workspace section header and the list bottom
- * is the `sidebar.workspaces` registrant's (ui-workspace), and the foot is
+ * is the `sidebar.workspaces` registrant's (ui-zone-shell), and the foot is
  * the `sidebar.settings` registrant's (ui-settings), followed by optional
  * footer actions in `sidebar.footer.action`.
  */
@@ -43,7 +43,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
     /**
      * The workspace/session browsing region: section header, search, the
      * grouped/flat session list, and every workspace dialog. Declared by this
-     * package's 'sidebar' entry (declaring is claiming); ui-workspace
+     * package's 'sidebar' entry (declaring is claiming); ui-zone-shell
      * registers the browser.
      */
     'sidebar.workspaces': { kind: 'single'; scope: 'root'; owner: SidebarSectionOwnerProps }

@@ -1,0 +1,22 @@
+/* Collapsed-sidebar zone rail button: a 36px control matching the shell rail
+   rhythm. */
+.railButton {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: var(--dsw-radius-md);
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  color: var(--dsw-alias-label-primary);
+}
+
+@media (hover: hover) {
+  .railButton:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}

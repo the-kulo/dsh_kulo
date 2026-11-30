@@ -1,16 +1,17 @@
 # Agent preset secure (安全区): one `@deepseek-ai/dsh-agent-preset` declaration
 # inserted after the web patch, beside the other shipped presets.
 #
-# The preset carries the model-gateway secure-zone semantics on the only
-# channel the Session-creation chain supports: a quick-answer placement
-# (no Workspace membership) plus the `secure` preset identity. The preset id
-# maps 1:1 to the gateway `secure` zone, whose routing forces the local
-# self-deployed model `LKL-GLM-5.2-FP8` (packages/subagent/model-gateway/src/routing.ts).
-# Like quick-qa, the composition is deliberately empty beside the persona: no
-# tools, no agent-instructions, and no runtime context. The zone's tool boundary
-# (session-controller secure.allowedTools) supplies the file tools, the web
-# pair, and the platform shell, and the persona keeps the conversation's own
-# content from leaving.
+# The preset id maps 1:1 to the gateway `secure` zone, whose routing forces the
+# local self-deployed model `LKL-GLM-5.2-FP8`
+# (packages/subagent/model-gateway/src/settings.ts). The zone boundary, not this
+# preset, is what a secure Session runs: the Session keeps the deployment
+# default composition and session-controller `secure.allowedTools` narrows its
+# tools to the file tools, the web pair, and the platform shell. This
+# declaration is the tool-free alternative a profile mounts explicitly, and its
+# persona keeps the conversation's own content from leaving.
+# The composition is deliberately empty beside the persona: no tools, no
+# agent-instructions, and no runtime context, so a Session running it sends
+# only the persona plus the Session's own message history.
 - insert:
     - id: preset-secure
       name: '@deepseek-ai/dsh-agent-preset'

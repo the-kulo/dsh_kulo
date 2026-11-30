@@ -79,12 +79,10 @@ export const InputBar = memo(function InputBar({
   const hasGoal = useProjection('goal', goal => goal != null)
   // A quick-qa Session never belongs to a Workspace, so the composer offers it
   // no workspace trigger; a secure Session keeps the trigger. Quick answers
-  // also offer no permission selector or file intake. The zone and preset are
-  // read as values here; this package must not import the quick-qa package's
-  // runtime constant.
+  // also offer no permission selector or file intake. The `zone` projection is
+  // the marker; a preset alone does not make a Session a zone Session.
   const zone = useProjection('zone')
-  const agentPreset = useProjection('agentPreset')
-  const quickQa = zone === 'quick-qa' || agentPreset === 'quick-qa'
+  const quickQa = zone === 'quick-qa'
   // Session-maybe: the machine faces are absent together while no session is
   // current; the bar renders the same DOM inert instead of a parallel tree.
   const live = input !== undefined && keyboard !== undefined && inputActions !== undefined

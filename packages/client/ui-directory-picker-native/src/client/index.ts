@@ -3,7 +3,7 @@ import type { Context as ClientContext } from '@deepseek-ai/cordis'
 // Type-only: pulls the remoteAccess service merge (ctx.remoteAccess).
 import type {} from '@deepseek-ai/dsh-api-remote-access/client'
 // Type-only: pulls the SlotMap merge declaring the directory-flow holes.
-import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
+import type {} from '@deepseek-ai/dsh-client-ui-zone-shell/client'
 // Type-only: pulls the SlotRegistry service merge (ctx.slots).
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { NativeFlowInjected } from './flow.ts'
@@ -16,7 +16,7 @@ export const inject = ['slots', 'uiWorkspace', 'remoteAccess']
 /**
  * Client plugin body: while the current Peer may open the Host's directory
  * chooser, register the renderless native flow into both directory-flow holes
- * through `slots.inject()` because the ui-workspace entries may activate later
+ * through `slots.inject()` because the ui-zone-shell entries may activate later
  * or replace their declarations.
  * @param ctx - client root context.
  */

@@ -34,14 +34,13 @@ export function ConversationContent(props: ConversationContentProps) {
   const inputState = useInput(s => s)
   const cwd = useSessions(s => sessionId === undefined ? undefined : s.byId[sessionId]?.cwd)
   // A dedicated-zone Session (quick-qa, or a secure Session that names its own
-  // directory) is identified by its zone, not by a Workspace, so the
-  // composer's Workspace chip and picker must not appear for it. A secure
-  // Session attached to a Workspace keeps them. Both the `zone` projection and
-  // the legacy zone-exclusive preset strings are read here (ui-conversation
-  // must not import the quick-qa package's runtime constant).
-  const agentPreset = useSessions(s => sessionId === undefined ? undefined : s.byId[sessionId]?.projectionValues?.agentPreset)
+  // directory) is identified by its `zone` projection, not by a Workspace, so
+  // the composer's Workspace chip and picker must not appear for it. A secure
+  // Session attached to a Workspace keeps them. The preset is not a marker: a
+  // zone owns its preset, so an ordinary Workspace Session running the same
+  // preset keeps its Workspace chip.
   const sessionZone = useSessions(s => sessionId === undefined ? undefined : s.byId[sessionId]?.projectionValues?.zone)
-  const zonePreset = sessionZone ?? (agentPreset === 'quick-qa' || agentPreset === 'secure' ? agentPreset : undefined)
+  const currentZone = sessionZone
   const workspaces = useWorkspaces(s => s)
   // A plugin this package cannot import (ui-model-selection) says this session cannot
   // send; its reason is already localized by whoever raised it.
@@ -81,8 +80,8 @@ export function ConversationContent(props: ConversationContentProps) {
   // A zone Session without a Workspace owns its identity; the Workspace chip and
   // picker would offer a concept it does not have. A quick-qa Session shows
   // nothing, while a secure Session echoes its own working directory.
-  const workspaceOptional = zonePreset !== undefined && sessionWorkspace === undefined
-  const folderChip = zonePreset === 'secure' && sessionWorkspace === undefined
+  const workspaceOptional = currentZone !== undefined && sessionWorkspace === undefined
+  const folderChip = currentZone === 'secure' && sessionWorkspace === undefined
   const folderChipTitle = !folderChip || cwd === undefined || cwd === ''
     ? undefined
     : workspaceLabel(cwd)
@@ -155,7 +154,6 @@ export function ConversationContent(props: ConversationContentProps) {
             })}
           </>
         )}
-      {renderSlot('conversation.hero.agentPreset', {})}
       {sessionId === undefined ? null : <div className={css.heroOptions}>{renderSlot('conversation.hero.options', {})}</div>}
     </div>
   )

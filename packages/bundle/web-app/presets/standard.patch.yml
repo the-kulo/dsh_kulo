@@ -18,6 +18,20 @@
               maxBytes: 65536
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
+          # Cross-pool fan-out: per-pool concurrency ceilings plus the planner
+          # that spreads delegated children across them. Both stay inert until a
+          # deployment declares pool limits and enables subagent model selection.
+          - id: subagent-fanout
+            name: cordis:group
+            group: true
+            isolate:
+              subagentModelPools: true
+              subagentOrchestration: true
+            config:
+              - id: subagent-model-pools
+                name: '@deepseek-ai/dsh-tool-subagent/model-pool-service'
+              - id: subagent-orchestration
+                name: '@deepseek-ai/dsh-tool-subagent/orchestration-service'
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'

@@ -39,7 +39,7 @@
       "path": "../ui-tool"
     },
     {
-      "path": "../ui-workspace"
+      "path": "../ui-zone-shell"
     },
     {
       "path": "../ui-renderer"

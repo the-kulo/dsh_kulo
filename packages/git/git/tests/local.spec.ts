@@ -28,6 +28,7 @@ interface ScriptedRun {
 class ScriptedSubprocess extends SubprocessRuntime {
   // Public: the Cordis service proxy forwards public fields but not `#private` ones.
   readonly runs: readonly ScriptedRun[]
+  readonly specs: SubprocessSpawnSpec[] = []
   cursor = 0
 
   constructor(ctx: Context, runs: readonly ScriptedRun[]) {
@@ -44,7 +45,7 @@ class ScriptedSubprocess extends SubprocessRuntime {
   }
 
   spawn(spec: SubprocessSpawnSpec): SubprocessHandle {
-    void spec
+    this.specs.push(spec)
     const run = this.runs[this.cursor]
     this.cursor += 1
     if (!run) throw new Error('no scripted run left')
@@ -187,5 +188,108 @@ describe('LocalGitService.bind validation', () => {
       svc.bind({ ...validRequest, branch: 'bad~name' }),
       (err: unknown) => err instanceof GitArgumentError && err.message.includes('branch'),
     )
+  })
+})
+
+describe('LocalGitService.push', () => {
+  const config = {
+    timeoutMs: 5_000,
+    outputMaxBytes: 1024 * 1024,
+    stderrTailBytes: 16_384,
+    terminateGraceMs: 2_000,
+    authorName: 'DeepSeek Harness',
+    authorEmail: 'dsh@localhost',
+  }
+
+  function serviceForPush(runs: readonly ScriptedRun[]): { service: LocalGitService; subprocess: ScriptedSubprocess } {
+    const ctx = new Context()
+    const subprocess = new ScriptedSubprocess(ctx, runs)
+    return { service: new LocalGitService(ctx, config, 'git'), subprocess }
+  }
+
+  it('pushes the branch to origin and sets it as upstream', async () => {
+    const { service, subprocess } = serviceForPush([{ exitCode: 0 }])
+
+    await service.push({ directory: '/repo', branch: 'feature' })
+
+    assert.deepEqual(subprocess.specs[0]!.argv, ['git', 'push', '--set-upstream', 'origin', 'feature'])
+  })
+
+  it('throws GitCommandError when the remote rejects the push', async () => {
+    const { service } = serviceForPush([{ exitCode: 1, stderr: 'error: failed to push some refs\n' }])
+
+    await assert.rejects(service.push({ directory: '/repo', branch: 'feature' }), (error: unknown) => {
+      assert.ok(error instanceof GitCommandError)
+      assert.equal(error.exitCode, 1)
+      return true
+    })
+  })
+
+  it('rejects a branch name that is not a valid ref', async () => {
+    const { service, subprocess } = serviceForPush([{ exitCode: 0 }])
+
+    await assert.rejects(
+      service.push({ directory: '/repo', branch: 'bad branch' }),
+      (error: unknown) => error instanceof GitArgumentError,
+    )
+    assert.equal(subprocess.specs.length, 0)
+  })
+})
+
+describe('LocalGitService.commit paths', () => {
+  const logLine = 'f0e1d2c3b4a5968778695a4b3c2d1e0f19283746\u0000f0e1d2c\u0000subject\u0000Probe\u00002026-11-10T12:00:00+08:00\n'
+
+  function serviceForCommit(): { service: LocalGitService; subprocess: ScriptedSubprocess } {
+    const ctx = new Context()
+    const subprocess = new ScriptedSubprocess(ctx, [
+      // add -A -- <paths>
+      { exitCode: 0 },
+      // status --porcelain
+      { exitCode: 0, stdout: 'M  a.ts\n' },
+      // commit
+      { exitCode: 0 },
+      // log -n 1
+      { exitCode: 0, stdout: logLine },
+    ])
+    return {
+      service: new LocalGitService(ctx, {
+        timeoutMs: 5_000,
+        outputMaxBytes: 1024 * 1024,
+        stderrTailBytes: 16_384,
+        terminateGraceMs: 2_000,
+        authorName: 'DeepSeek Harness',
+        authorEmail: 'dsh@localhost',
+      }, 'git'),
+      subprocess,
+    }
+  }
+
+  it('stages only the requested literal paths', async () => {
+    const { service, subprocess } = serviceForCommit()
+
+    const result = await service.commit({ directory: '/repo', message: 'Add push', paths: ['a.ts', 'b.ts'] })
+
+    assert.equal(result.committed, true)
+    assert.deepEqual(subprocess.specs[0]!.argv, ['git', 'add', '-A', '--', 'a.ts', 'b.ts'])
+  })
+
+  it('rejects an empty path list without spawning git', async () => {
+    const { service, subprocess } = serviceForCommit()
+
+    await assert.rejects(
+      service.commit({ directory: '/repo', message: 'x', paths: [] }),
+      (error: unknown) => error instanceof GitArgumentError,
+    )
+    assert.equal(subprocess.specs.length, 0)
+  })
+
+  it('rejects a pathspec magic prefix', async () => {
+    const { service, subprocess } = serviceForCommit()
+
+    await assert.rejects(
+      service.commit({ directory: '/repo', message: 'x', paths: [':(top)a.ts'] }),
+      (error: unknown) => error instanceof GitArgumentError,
+    )
+    assert.equal(subprocess.specs.length, 0)
   })
 })

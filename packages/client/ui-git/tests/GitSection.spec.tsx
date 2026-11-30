@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { GitPanelView } from '@deepseek-ai/dsh-api-git-controller/client'
-import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { WorkspaceId, WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { GitBindingView } from '@deepseek-ai/dsh-api-git-controller/types'
 import { GitSection, type GitSectionProps } from '../src/client/settings/GitSection.tsx'
 import { en, type GitSettingsKey } from '../src/client/settings/locales.ts'
@@ -49,19 +49,39 @@ function renderSection(workspaceId?: WorkspaceId, binding?: GitBindingView) {
     },
     error: undefined,
   }
+  const push = vi.fn()
+  const setAutoPush = vi.fn()
   const props = {
     close: () => {},
     useGitPanel: <R,>(selector: (snapshot: GitPanelView) => R): R => selector(panel),
-    useWorkspaces: <R,>(selector: (snapshot: { items: readonly WorkspaceView[] }) => R): R =>
-      selector({ items: workspaces }),
+    useWorkspaces: <R,>(selector: (snapshot: WorkspaceSnapshot) => R): R =>
+      selector({
+        items: workspaces,
+        archivedSessionIds: [],
+        pinnedSessionIds: [],
+        state: 'idle',
+        phase: 'ready',
+        error: null,
+      }),
+    useSessions: <R,>(selector: (snapshot: object) => R): R => selector({}),
+    useSessionStatus: <R,>(selector: (snapshot: object) => R): R => selector({}),
+    useSessionRetainInfo: vi.fn(),
+    useSessionAccess: vi.fn(),
+    useRemoteAccess: vi.fn(),
+    useWorkspaceAccess: vi.fn(),
+    usePanelInfo: vi.fn(),
+    useResource: vi.fn(),
     bind: vi.fn(),
     unbind: vi.fn(),
     follow: vi.fn(),
     promote: vi.fn(),
+    push,
     checkoutBranch: vi.fn(),
+    setAutoPush,
     t,
   } as GitSectionProps
-  return render(<GitSection {...props} />)
+  render(<GitSection {...props} />)
+  return { push, setAutoPush }
 }
 
 afterEach(cleanup)
@@ -102,6 +122,7 @@ describe('GitSection workspace selector', () => {
       branches: ['feature', 'verify', 'stable'],
       activeBranch: 'feature',
       autoCommit: true,
+      autoPush: true,
       boundAt: '2026-01-01T00:00:00.000Z',
     })
     expect(screen.getByText('feature')).toBeTruthy()
@@ -116,8 +137,39 @@ describe('GitSection workspace selector', () => {
       branches: ['feature', 'verify'],
       activeBranch: 'verify',
       autoCommit: true,
+      autoPush: false,
       boundAt: '2026-01-01T00:00:00.000Z',
     })
     expect(screen.queryByRole('button', { name: new RegExp(en.promote) })).toBeNull()
+  })
+
+  it('offers a manual push of the active branch', () => {
+    const { push } = renderSection('ws-1' as WorkspaceId, {
+      remote: 'git@github.com:org/repo.git',
+      branches: ['feature', 'verify'],
+      activeBranch: 'feature',
+      autoCommit: true,
+      autoPush: false,
+      boundAt: '2026-01-01T00:00:00.000Z',
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: en.push }))
+
+    expect(push).toHaveBeenCalledWith('ws-1')
+  })
+
+  it('toggles auto-push without re-binding', () => {
+    const { setAutoPush } = renderSection('ws-1' as WorkspaceId, {
+      remote: 'git@github.com:org/repo.git',
+      branches: ['feature', 'verify'],
+      activeBranch: 'feature',
+      autoCommit: true,
+      autoPush: false,
+      boundAt: '2026-01-01T00:00:00.000Z',
+    })
+
+    fireEvent.click(screen.getByRole('switch', { name: en.autoPush }))
+
+    expect(setAutoPush).toHaveBeenCalledWith('ws-1', true)
   })
 })

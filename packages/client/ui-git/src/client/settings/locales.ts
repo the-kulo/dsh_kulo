@@ -19,6 +19,11 @@ export type GitSettingsKey =
   | 'branchChainHint'
   | 'autoCommit'
   | 'autoCommitHint'
+  | 'autoPush'
+  | 'autoPushHint'
+  | 'push'
+  | 'pushFailed'
+  | 'policyFailed'
   | 'bind'
   | 'unbind'
   | 'editBinding'
@@ -61,6 +66,11 @@ export const en: Record<GitSettingsKey, string> = {
   branchChainHint: 'Ordered promotion chain. Changes flow from the first branch to the last.',
   autoCommit: 'Auto-commit after each agent turn',
   autoCommitHint: 'The harness commits changes after every agent turn that modified files in the workspace.',
+  autoPush: 'Auto-push to the remote',
+  autoPushHint: 'Turn-end auto-commits and promotions publish their branch to the bound remote.',
+  push: 'Push now',
+  pushFailed: 'Push failed',
+  policyFailed: 'Update failed',
   bind: 'Bind',
   unbind: 'Unbind',
   editBinding: 'Edit',
@@ -97,6 +107,11 @@ export const zh: Record<GitSettingsKey, string> = {
   branchChainHint: '按顺序晋升的分支链，改动从第一个分支流向最后一个分支。',
   autoCommit: '每次 Agent 轮次后自动提交',
   autoCommitHint: '每次 Agent 轮次修改工作区文件后，自动执行 Git 提交。',
+  autoPush: '自动推送到远端',
+  autoPushHint: '每次 Agent 轮次后的自动提交、以及每次晋升，都会把对应分支推送到绑定的远端。',
+  push: '立即推送',
+  pushFailed: '推送失败',
+  policyFailed: '更新失败',
   bind: '绑定',
   unbind: '解绑',
   editBinding: '编辑',

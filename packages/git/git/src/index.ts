@@ -25,6 +25,7 @@ export type {
   GitFileChange,
   GitFileState,
   GitPromoteRequest,
+  GitPushRequest,
   GitRepository,
   GitStatus,
 } from './types.ts'
@@ -80,6 +81,9 @@ export const Config: z<Config> = z.object({
     debounceMs: z.number().default(2_000),
     authorName: z.string().default('DeepSeek Harness'),
     authorEmail: z.string().default('dsh@localhost'),
+    message: z.union([z.const('ai'), z.const('template')]).default('ai'),
+    planAttempts: z.number().default(3),
+    planTimeoutMs: z.number().default(30_000),
   }),
 })
 
@@ -104,6 +108,16 @@ export function apply(ctx: Context, config: Config): void {
 
   if (!Number.isSafeInteger(config.autoCommit.debounceMs) || config.autoCommit.debounceMs < 1) {
     throw new Error('dsh-git requires a positive integer autoCommit.debounceMs')
+  }
+  const planAttempts = config.autoCommit.planAttempts ?? 3
+  const planTimeoutMs = config.autoCommit.planTimeoutMs ?? 30_000
+  for (const [field, value] of [
+    ['planAttempts', planAttempts],
+    ['planTimeoutMs', planTimeoutMs],
+  ] as const) {
+    if (!Number.isSafeInteger(value) || value < 1) {
+      throw new Error(`dsh-git requires a positive integer autoCommit.${field}`)
+    }
   }
 
   // Resolve optional workspaceRegistry for auto-commit.
@@ -141,7 +155,12 @@ export function apply(ctx: Context, config: Config): void {
 
     // Install auto-commit consumer if enabled.
     if (config.autoCommit.enabled) {
-      cleanupAutocommit = installAutoCommit(ctx, workspaceRegistry!, config.autoCommit)
+      cleanupAutocommit = installAutoCommit(ctx, workspaceRegistry!, {
+        ...config.autoCommit,
+        message: config.autoCommit.message ?? 'ai',
+        planAttempts,
+        planTimeoutMs,
+      })
     }
   }).catch((error: unknown) => {
     if (disposed) return

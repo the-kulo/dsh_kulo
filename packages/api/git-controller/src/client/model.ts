@@ -186,6 +186,21 @@ export class GitPanelModel {
   }
 
   /**
+   * Update only the auto-push policy of an existing binding.
+   * @param workspaceId - target workspace.
+   * @param autoPush - new auto-push policy.
+   * @returns the status view after the update.
+   */
+  async setAutoPush(workspaceId: WorkspaceId, autoPush: boolean): Promise<GitStatusView> {
+    const result = await this.remote.setAutoPush(workspaceId, autoPush)
+    if (result.ok) {
+      this.installView(result.value)
+      return result.value
+    }
+    throw this.handleRemoteFailure(result.error, 'setAutoPush')
+  }
+
+  /**
    * Stage all changes and commit with the given message.
    * @param workspaceId - target workspace.
    * @param message - commit message.
@@ -212,6 +227,20 @@ export class GitPanelModel {
       return result.value
     }
     throw this.handleRemoteFailure(result.error, 'promote')
+  }
+
+  /**
+   * Publish the active branch of a bound workspace.
+   * @param workspaceId - target workspace.
+   * @returns the status view after the push.
+   */
+  async push(workspaceId: WorkspaceId): Promise<GitStatusView> {
+    const result = await this.remote.push(workspaceId)
+    if (result.ok) {
+      this.installView(result.value)
+      return result.value
+    }
+    throw this.handleRemoteFailure(result.error, 'push')
   }
 
   /**

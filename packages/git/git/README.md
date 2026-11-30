@@ -14,7 +14,7 @@ The package bundles three roles in one:
   the `subprocess` capability with bounded output, timeouts, and cancellation.
 - **Auto-commit Consumer** — listens for `turn/end` session events and creates a
   commit in the matching workspace when a git binding with `autoCommit: true` is
-  present.
+  present, then publishes the branch when the binding also sets `autoPush: true`.
 
 ## Service API
 
@@ -23,11 +23,12 @@ The package bundles three roles in one:
 | `discover(directory, signal?)` | Find the repository enclosing a directory; returns `undefined` when none. |
 | `bind(request, signal?)` | Initialize git in a directory, set origin remote, and checkout the branch. |
 | `status(directory, signal?)` | Report the complete working-tree status through `git status --porcelain=v2 --branch -z`. |
-| `commit(request, signal?)` | Stage all changes and commit with identity overrides; returns `{ committed: false }` when clean. |
+| `commit(request, signal?)` | Stage changes and commit with identity overrides; `request.paths` restricts the commit to those literal paths, omitted stages everything. Returns `{ committed: false }` when nothing is staged. |
 | `log(directory, limit, signal?)` | List the `limit` most recent commits, newest first. |
 | `listBranches(directory, signal?)` | List local branch names, or `[]` before the first commit. |
 | `checkout(request, signal?)` | Check out a branch, creating it from HEAD when absent. |
 | `promote(request, signal?)` | Merge `from` into `to` (creating `to` from `from` when absent); a conflict restores `from` and throws `GitPromotionConflictError`. |
+| `push(request, signal?)` | Publish a branch to its origin remote and set that remote as upstream; a rejection (non-fast-forward, credentials, unreachable host) throws `GitCommandError` with git's stderr. |
 
 ## Events
 
@@ -50,6 +51,9 @@ interface Config {
     debounceMs: number       // default 2000
     authorName: string       // default 'DeepSeek Harness'
     authorEmail: string      // default 'dsh@localhost'
+    message: 'ai'|'template' // default 'ai'
+    planAttempts: number     // default 3
+    planTimeoutMs: number    // default 30000
   }
 }
 ```
@@ -67,12 +71,29 @@ The `autoCommit` consumer requires the `workspaceRegistry` service. When
 plugin fails at load. When `autoCommit.enabled` is false, the dependency is
 not required.
 
+`message: 'ai'` reads the `llm` and `modelGatewaySettings` services through
+`ctx.get`; neither is required, and their absence falls back to the template.
+
 ## Model Experience
 
-The auto-commit consumer generates commits with the message
-`dsh: turn N — M file(s) changed`. These commits are purely local; they are
-never pushed automatically and the model does not see them (no session event
-is added for commits).
+With `message: 'ai'`, one planning call per turn receives the changed paths,
+the recent commit subjects, and the session id. It returns a JSON array of
+`{ module, paths, message }` groups; each group becomes its own commit whose
+subject is the model's message and whose body carries `Session: <id>`. Paths
+the plan omits are committed afterwards as
+`dsh: turn N — M file(s) not covered by the AI plan`. With
+`message: 'template'` every turn is one `dsh: turn N — M file(s) changed`
+commit.
+
+The planner tries the session's routed provider/model first, then the live
+model-gateway routes in tier order (`expert`, `pool`, `local`), up to
+`planAttempts` attempts. When every attempt fails — or no `llm` service is
+mounted — the turn falls back to the single template commit, so a planning
+failure never costs the changes.
+
+Commits are pushed only when the binding sets `autoPush`, which also publishes
+promotions. The model does not see commits or pushes (no session event is added
+for them).
 
 The `git/changed` and `git/committed` events are Host-side only — they do not
 enter the session log and are not model-visible.
@@ -81,7 +102,18 @@ enter the session log and are not model-visible.
 
 - Commit author identity comes from the configured `authorName`/`authorEmail`;
   per-workspace identity is deferred.
-- The provider does not push commits; push is deferred to a future consumer.
+- Module grouping is model-judged from paths and recent subjects; the planner's
+  prompt renders at most 200 change lines and 10 recent subjects, accepts at
+  most 8 groups, and drops paths it cannot match instead of failing the turn.
+- The planning call is an auxiliary model call over workspace state (changed
+  paths, recent subjects), not conversation content; like compaction and title
+  generation it adds no session event.
+- Push always targets `origin` with `--set-upstream`; the harness never fetches,
+  rebases, or force-pushes, so a diverged remote branch fails loud instead of
+  being rewritten.
+- Auto-push publishes the branch the commit landed on (the repository's current
+  branch), which can differ from the binding's recorded active branch after a
+  manual `git checkout`; a detached HEAD is not pushed.
 - The local provider uses the host filesystem's `realpath` for path
   canonicalization, so it runs only on the Harness host.
 - `WorkspaceGitBinding` is owned by `@deepseek-ai/dsh-workspace/types`; this

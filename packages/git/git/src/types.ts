@@ -75,6 +75,12 @@ export interface GitCommitRequest {
   readonly directory: string
   /** Commit message. */
   readonly message: string
+  /**
+   * Restrict the commit to these repository-relative paths; omitted stages
+   * everything. Every path must be a literal porcelain path, not a pathspec
+   * pattern.
+   */
+  readonly paths?: readonly string[]
 }
 
 /** A request to promote one branch into another. */
@@ -92,6 +98,14 @@ export interface GitCheckoutRequest {
   /** Absolute directory of the repository. */
   readonly directory: string
   /** Branch to check out. */
+  readonly branch: string
+}
+
+/** A request to publish a local branch to its origin remote. */
+export interface GitPushRequest {
+  /** Absolute directory of the repository. */
+  readonly directory: string
+  /** Branch to publish; must be a valid git ref. */
   readonly branch: string
 }
 

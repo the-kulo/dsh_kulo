@@ -12,6 +12,7 @@ import type {
   GitCommitRequest,
   GitCommitResult,
   GitPromoteRequest,
+  GitPushRequest,
   GitRepository,
   GitStatus,
 } from './types.ts'
@@ -127,6 +128,15 @@ export abstract class GitService extends Service {
    * @returns the resolved repository after the promotion.
    */
   abstract promote(request: GitPromoteRequest, signal?: AbortSignal): Promise<GitRepository>
+
+  /**
+   * Publish a branch to its origin remote and set that remote as the branch's
+   * upstream. A rejection (non-fast-forward, missing credentials, unreachable
+   * remote) surfaces as {@link GitCommandError} with git's stderr.
+   * @param request - The repository directory and branch to publish.
+   * @param signal - Cancels the push.
+   */
+  abstract push(request: GitPushRequest, signal?: AbortSignal): Promise<void>
 }
 
 export default GitService

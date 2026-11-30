@@ -10,6 +10,7 @@ import type {
   GitCommitRequest,
   GitCommitResult,
   GitPromoteRequest,
+  GitPushRequest,
   GitRepository,
   GitStatus,
 } from '@deepseek-ai/dsh-git'
@@ -22,12 +23,13 @@ const cwd = process.cwd()
 const workspaceId = WorkspaceId('ws-1')
 const signal = new AbortController().signal
 
-function binding(autoCommit = true): WorkspaceGitBinding {
+function binding(autoCommit = true, autoPush = false): WorkspaceGitBinding {
   return {
     remote: 'git@github.com:org/repo.git',
     branches: ['main'],
     activeBranch: 'main',
     autoCommit,
+    autoPush,
     boundAt: '2026-01-01T00:00:00.000Z',
   }
 }
@@ -60,6 +62,10 @@ function makeWorkspace(initialGit: WorkspaceGitBinding | undefined, calls: strin
     async setGitAutoCommit(autoCommit: boolean): Promise<void> {
       calls.push('setGitAutoCommit')
       if (mutableGit !== undefined) mutableGit = { ...mutableGit, autoCommit }
+    },
+    async setGitAutoPush(autoPush: boolean): Promise<void> {
+      calls.push('setGitAutoPush')
+      if (mutableGit !== undefined) mutableGit = { ...mutableGit, autoPush }
     },
     async setGitBranches(branches: readonly string[], activeBranch?: string): Promise<void> {
       calls.push('setGitBranches')
@@ -104,6 +110,7 @@ class StubGitService extends GitService {
   readonly commits: GitCommitRequest[] = []
   readonly promotes: GitPromoteRequest[] = []
   readonly checkouts: GitCheckoutRequest[] = []
+  readonly pushes: GitPushRequest[] = []
 
   constructor(ctx: Context) {
     super(ctx)
@@ -161,6 +168,10 @@ class StubGitService extends GitService {
       branch: request.to,
       remote: 'git@github.com:org/repo.git',
     }
+  }
+
+  async push(request: GitPushRequest): Promise<void> {
+    this.pushes.push(request)
   }
 }
 
@@ -394,6 +405,59 @@ describe('GitController', () => {
 
     await expect(controller.promote(workspaceId, signal))
       .rejects.toMatchObject({ isDSHRemoteError: true, code: 'git/promotion-conflict' })
+  })
+
+  it('promote publishes the next branch when auto-push is enabled', async () => {
+    const { git, controller } = makeController(makeWorkspace({
+      ...binding(true, true),
+      branches: ['feature', 'verify'],
+      activeBranch: 'feature',
+    }, []))
+    git.statusResult = status([])
+
+    await controller.promote(workspaceId, signal)
+
+    expect(git.promotes).toEqual([{ directory: cwd, from: 'feature', to: 'verify' }])
+    expect(git.pushes).toEqual([{ directory: cwd, branch: 'verify' }])
+  })
+
+  it('promote does not publish when auto-push is disabled', async () => {
+    const { git, controller } = makeController(makeWorkspace({
+      ...binding(true, false),
+      branches: ['feature', 'verify'],
+      activeBranch: 'feature',
+    }, []))
+    git.statusResult = status([])
+
+    await controller.promote(workspaceId, signal)
+
+    expect(git.promotes).toHaveLength(1)
+    expect(git.pushes).toHaveLength(0)
+  })
+
+  it('push publishes the active branch of a bound workspace', async () => {
+    const { git, controller } = makeController(makeWorkspace(binding(true, true), []))
+    git.statusResult = status([])
+
+    const view = await controller.push(workspaceId, signal)
+
+    expect(git.pushes).toEqual([{ directory: cwd, branch: 'main' }])
+    expect(view.bound).toBe(true)
+  })
+
+  it('bind records auto-push from the input', async () => {
+    const { controller } = makeController(makeWorkspace(undefined, []))
+
+    const view = await controller.bind(workspaceId, {
+      remote: 'git@github.com:org/repo.git',
+      branch: 'feature',
+      branches: ['feature', 'verify', 'stable'],
+      autoCommit: true,
+      autoPush: true,
+    }, signal)
+
+    expect(view.binding?.autoPush).toBe(true)
+    expect(view.binding?.branches).toEqual(['feature', 'verify', 'stable'])
   })
 
   it('checkoutBranch switches within the chain', async () => {

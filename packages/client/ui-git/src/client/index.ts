@@ -133,8 +133,14 @@ export function apply(ctx: ClientContext): void {
     promote: async () => {
       await ctx.gitPanel.promote()
     },
+    push: async () => {
+      await ctx.gitPanel.push()
+    },
     checkoutBranch: async (_workspaceId, branch) => {
       await ctx.gitPanel.checkoutBranch(branch)
+    },
+    setAutoPush: async (_workspaceId, autoPush) => {
+      await ctx.gitPanel.setAutoPush(autoPush)
     },
   })
 

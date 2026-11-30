@@ -33,8 +33,12 @@ export interface IGitPanel {
   unbind(): Promise<void>
   /** Update the auto-commit policy of the current workspace. */
   setAutoCommit(autoCommit: boolean): Promise<void>
+  /** Update the auto-push policy of the current workspace. */
+  setAutoPush(autoPush: boolean): Promise<void>
   /** Stage all changes and commit with the given message. */
   commit(message: string): Promise<void>
+  /** Publish the active branch of the current workspace to its remote. */
+  push(): Promise<void>
   /** Promote the active branch into the next branch of the chain. */
   promote(): Promise<void>
   /** Check out another branch of the chain. */
@@ -126,10 +130,22 @@ export class GitPanel extends Service implements IGitPanel {
     await this.model.setAutoCommit(workspaceId, autoCommit)
   }
 
+  async setAutoPush(autoPush: boolean): Promise<void> {
+    const workspaceId = this.requireWorkspace('setAutoPush')
+    this.model.setLoading()
+    await this.model.setAutoPush(workspaceId, autoPush)
+  }
+
   async commit(message: string): Promise<void> {
     const workspaceId = this.requireWorkspace('commit')
     this.model.setLoading()
     await this.model.commit(workspaceId, message)
+  }
+
+  async push(): Promise<void> {
+    const workspaceId = this.requireWorkspace('push')
+    this.model.setLoading()
+    await this.model.push(workspaceId)
   }
 
   async promote(): Promise<void> {

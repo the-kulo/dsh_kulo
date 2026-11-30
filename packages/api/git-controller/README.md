@@ -22,8 +22,10 @@ demand, and stream live status changes over Typert Remote.
 | `bind(workspaceId, input, signal)` | unary | Initialize git, configure remote, checkout branch, record binding. |
 | `unbind(workspaceId, signal)` | unary | Clear the recorded binding without deleting the repo. |
 | `setAutoCommit(workspaceId, autoCommit, signal)` | unary | Update only the auto-commit policy. |
+| `setAutoPush(workspaceId, autoPush, signal)` | unary | Update only the auto-push policy. |
 | `commit(workspaceId, message, signal)` | unary | Stage all changes and commit. Throws `git/nothing-to-commit` when the tree has no changes. |
-| `promote(workspaceId, signal)` | unary | Merge the active branch into the next chain entry and advance. Throws `git/no-promotion-target` at the end of the chain and `git/promotion-conflict` on a merge conflict. |
+| `push(workspaceId, signal)` | unary | Publish the active branch to its origin remote and set upstream tracking. A rejection maps to `git/command-failed`. |
+| `promote(workspaceId, signal)` | unary | Merge the active branch into the next chain entry and advance, then publish the new branch when `autoPush` is on. Throws `git/no-promotion-target` at the end of the chain and `git/promotion-conflict` on a merge conflict. |
 | `checkoutBranch(workspaceId, branch, signal)` | unary | Check out another branch of the chain. Throws `git/invalid-branch` when it is not on the chain. |
 | `setBranches(workspaceId, input, signal)` | unary | Replace the promotion chain, keeping the active branch when it stays. |
 | `watch(workspaceId, signal)` | stream | Baseline status view, then a fresh view on each `git/changed` or `git/committed` event. |
@@ -41,7 +43,9 @@ interface IGitPanel {
   bind(input: GitBindInput): Promise<void>
   unbind(): Promise<void>
   setAutoCommit(autoCommit: boolean): Promise<void>
+  setAutoPush(autoPush: boolean): Promise<void>
   commit(message: string): Promise<void>
+  push(): Promise<void>
   promote(): Promise<void>
   checkoutBranch(branch: string): Promise<void>
   setBranches(input: GitSetBranchesInput): Promise<void>
@@ -54,8 +58,8 @@ opens a new stream. The stream is driven asynchronously so `follow()` returns
 without waiting for the first frame; the model transitions through `loading`
 until the baseline arrives.
 
-Unary commands (`bind`, `unbind`, `setAutoCommit`, `commit`, `promote`,
-`checkoutBranch`, `setBranches`, `refresh`) call through
+Unary commands (`bind`, `unbind`, `setAutoCommit`, `setAutoPush`, `commit`,
+`push`, `promote`, `checkoutBranch`, `setBranches`, `refresh`) call through
 `ctx.remote.git.<method>()` and install the returned `GitStatusView`
 on success. On `ok: false` the model transitions to `error` with a readable
 message and the caller receives a thrown `Error`.

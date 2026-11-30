@@ -50,6 +50,8 @@ export interface GitBindingView {
   readonly activeBranch: string
   /** When true, the git consumer commits after each agent turn that changed files. */
   readonly autoCommit: boolean
+  /** When true, harness-created commits and promotions publish the branch. */
+  readonly autoPush: boolean
   /** ISO-8601 instant the binding was recorded. */
   readonly boundAt: string
 }
@@ -94,6 +96,8 @@ export interface GitBindInput {
   readonly branches?: readonly string[]
   /** Whether to auto-commit after each agent turn. */
   readonly autoCommit: boolean
+  /** Whether harness-created commits and promotions push the branch; default false. */
+  readonly autoPush?: boolean
 }
 
 /** A request to replace a binding's promotion chain. */

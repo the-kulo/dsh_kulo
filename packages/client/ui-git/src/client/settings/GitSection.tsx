@@ -24,7 +24,9 @@ export interface GitSectionInjected {
   unbind: (workspaceId: WorkspaceId) => Promise<void>
   follow: (workspaceId: WorkspaceId) => Promise<void>
   promote: (workspaceId: WorkspaceId) => Promise<void>
+  push: (workspaceId: WorkspaceId) => Promise<void>
   checkoutBranch: (workspaceId: WorkspaceId, branch: string) => Promise<void>
+  setAutoPush: (workspaceId: WorkspaceId, autoPush: boolean) => Promise<void>
 }
 
 /** Props assembled by the settings renderer. */
@@ -40,7 +42,7 @@ const WORKSPACE_LIST_MAX_HEIGHT = 5 * 34 + 8
  * @param props - injected hooks, callbacks, locale, and close.
  * @returns the settings section element.
  */
-export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, promote, checkoutBranch, t }: GitSectionProps) {
+export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, promote, push, checkoutBranch, setAutoPush, t }: GitSectionProps) {
   const panel = useGitPanel(s => s)
   const workspacesState = useWorkspaces(s => s)
 
@@ -48,6 +50,7 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
   const [remote, setRemote] = useState('')
   const [branchChain, setBranchChain] = useState(DEFAULT_BRANCH)
   const [autoCommit, setAutoCommit] = useState(true)
+  const [pushEnabled, setPushEnabled] = useState(false)
   const [editing, setEditing] = useState(false)
   const [inFlight, setInFlight] = useState(false)
   const [localError, setLocalError] = useState('')
@@ -70,6 +73,7 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
     setRemote(binding.remote)
     setBranchChain(binding.branches.join(', '))
     setAutoCommit(binding.autoCommit)
+    setPushEnabled(binding.autoPush)
   }, [binding, editing])
 
   const workspaceItems = useMemo(() => {
@@ -135,6 +139,7 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
         branch: branches[0] ?? DEFAULT_BRANCH,
         branches: branches.length > 0 ? branches : [DEFAULT_BRANCH],
         autoCommit,
+        autoPush: pushEnabled,
       })
       setEditing(false)
     } catch (err) {
@@ -142,7 +147,7 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
     } finally {
       setInFlight(false)
     }
-  }, [workspaceId, remote, parseBranches, autoCommit, bind, clearError, t, validate])
+  }, [workspaceId, remote, parseBranches, autoCommit, pushEnabled, bind, clearError, t, validate])
 
   const handleUnbind = useCallback(async () => {
     if (workspaceId === undefined) return
@@ -162,6 +167,7 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
       setRemote(binding.remote)
       setBranchChain(binding.branches.join(', '))
       setAutoCommit(binding.autoCommit)
+      setPushEnabled(binding.autoPush)
     }
     setEditing(true)
     clearError()
@@ -184,6 +190,32 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
       setInFlight(false)
     }
   }, [workspaceId, promote, clearError, t])
+
+  const handlePush = useCallback(async () => {
+    if (workspaceId === undefined) return
+    clearError()
+    setInFlight(true)
+    try {
+      await push(workspaceId)
+    } catch (err) {
+      setLocalError(`${t('pushFailed')}: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      setInFlight(false)
+    }
+  }, [workspaceId, push, clearError, t])
+
+  const handleSetAutoPush = useCallback(async (next: boolean) => {
+    if (workspaceId === undefined) return
+    clearError()
+    setInFlight(true)
+    try {
+      await setAutoPush(workspaceId, next)
+    } catch (err) {
+      setLocalError(`${t('policyFailed')}: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      setInFlight(false)
+    }
+  }, [workspaceId, setAutoPush, clearError, t])
 
   const handleCheckout = useCallback(async (branch: string) => {
     if (workspaceId === undefined) return
@@ -279,12 +311,24 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
           <p className={css.bindingMeta}>
             {t('autoCommit')}: {binding.autoCommit ? '✓' : '✗'} &nbsp;·&nbsp; {t('boundAt')}: {new Date(binding.boundAt).toLocaleString()}
           </p>
+          <div className={css.field}>
+            <Switch
+              checked={binding.autoPush}
+              onChange={value => { void handleSetAutoPush(value) }}
+              label={t('autoPush')}
+              disabled={disabled}
+            />
+            <p className={css.hint}>{t('autoPushHint')}</p>
+          </div>
           <div className={css.bindingActions}>
             {nextBranch !== undefined ? (
               <Button variant="primary" size="sm" onClick={handlePromote} disabled={disabled}>
                 {t('promoteTo').replace('{branch}', nextBranch)}
               </Button>
             ) : null}
+            <Button variant="outline" size="sm" onClick={handlePush} disabled={disabled}>
+              {t('push')}
+            </Button>
             <Menu
               open={branchMenuOpen}
               onClose={() => { setBranchMenuOpen(false) }}
@@ -354,6 +398,16 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
               disabled={disabled}
             />
             <p className={css.hint}>{t('autoCommitHint')}</p>
+          </div>
+
+          <div className={css.field}>
+            <Switch
+              checked={pushEnabled}
+              onChange={v => { setPushEnabled(v) }}
+              label={t('autoPush')}
+              disabled={disabled}
+            />
+            <p className={css.hint}>{t('autoPushHint')}</p>
           </div>
 
           <div className={css.formActions}>

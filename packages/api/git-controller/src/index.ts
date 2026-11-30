@@ -127,6 +127,7 @@ export class GitController extends TypertRemoteService {
       branches: input.branches ?? [input.branch],
       activeBranch: (input.branches ?? [input.branch])[0] ?? input.branch,
       autoCommit: input.autoCommit,
+      autoPush: input.autoPush ?? false,
     })
     return await this.buildStatus(workspace, signal)
   }
@@ -160,6 +161,20 @@ export class GitController extends TypertRemoteService {
   }
 
   /**
+   * Update only the auto-push policy of an existing binding.
+   * @param workspaceId - target workspace identity.
+   * @param autoPush - new auto-push policy.
+   * @param signal - caller cancellation.
+   * @returns the status view after the update.
+   */
+  @Remote
+  async setAutoPush(workspaceId: WorkspaceId, autoPush: boolean, signal: AbortSignal): Promise<GitStatusView> {
+    const workspace = this.getWorkspace(workspaceId)
+    await workspace.setGitAutoPush(autoPush)
+    return await this.buildStatus(workspace, signal)
+  }
+
+  /**
    * Stage all changes and create a commit with the given message.
    * @param workspaceId - target workspace identity.
    * @param message - commit message.
@@ -183,10 +198,29 @@ export class GitController extends TypertRemoteService {
   }
 
   /**
+   * Publish the active branch of a bound workspace to its origin remote.
+   * @param workspaceId - target workspace identity.
+   * @param signal - caller cancellation.
+   * @returns the status view after the push.
+   */
+  @Remote
+  async push(workspaceId: WorkspaceId, signal: AbortSignal): Promise<GitStatusView> {
+    const workspace = this.getWorkspace(workspaceId)
+    const binding = this.requireBinding(workspace)
+    try {
+      await this.ctx.git.push({ directory: workspace.path, branch: binding.activeBranch }, signal)
+    } catch (error: unknown) {
+      throw mapGitError(error)
+    }
+    return await this.buildStatus(workspace, signal)
+  }
+
+  /**
    * Promote the active branch into the next branch of the promotion chain.
    * Merges the active branch into the next entry and advances the active
    * branch. A conflict aborts the merge, restores the active branch, and
-   * throws `git/promotion-conflict`.
+   * throws `git/promotion-conflict`. A binding with `autoPush` also publishes
+   * the new active branch; the local advance stands even when that push fails.
    * @param workspaceId - target workspace identity.
    * @param signal - caller cancellation.
    * @returns the status view after the promotion.
@@ -205,6 +239,14 @@ export class GitController extends TypertRemoteService {
       throw mapGitError(error)
     }
     await workspace.setActiveBranch(next)
+    const advanced = workspace.git
+    if (advanced !== undefined && advanced.autoPush) {
+      try {
+        await this.ctx.git.push({ directory: workspace.path, branch: next }, signal)
+      } catch (error: unknown) {
+        throw mapGitError(error)
+      }
+    }
     return await this.buildStatus(workspace, signal)
   }
 
@@ -374,6 +416,7 @@ function bindingView(binding: WorkspaceGitBinding): GitBindingView {
     branches: binding.branches,
     activeBranch: binding.activeBranch,
     autoCommit: binding.autoCommit,
+    autoPush: binding.autoPush,
     boundAt: binding.boundAt,
   }
 }

@@ -10,7 +10,7 @@ import type { GitFileState } from '@deepseek-ai/dsh-api-git-controller/types'
 import {
   IconBranchOutlineRegular, IconRefreshOutlineRegular,
   IconChevronRightOutlineRegular, IconChevronDownOutlineRegular,
-  Tooltip,
+  Button, Menu, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { WorkspaceId } from '@deepseek-ai/dsh-api-workspace-controller/types'
 import type {} from '../locales.ts'
@@ -184,13 +184,34 @@ function TreeNode({
   )
 }
 
+/**
+ * Split the comma-separated branch chain, trimming and dropping duplicates.
+ * @param value - The raw chain text from the binding form.
+ * @returns ordered branch names; empty when nothing usable was typed.
+ */
+function parseChain(value: string): readonly string[] {
+  const seen = new Set<string>()
+  const branches: string[] = []
+  for (const part of value.split(',')) {
+    const branch = part.trim()
+    if (branch === '' || seen.has(branch)) continue
+    seen.add(branch)
+    branches.push(branch)
+  }
+  return branches
+}
+
 /** The unbound state: explanation and bind form. */
-function UnboundForm({ gitPanel, t }: { gitPanel: IGitPanel; t: TranslateNS<'gitPanel'> }): ReactNode {
+function UnboundForm({ gitPanel, error, t }: {
+  gitPanel: IGitPanel
+  error: string | undefined
+  t: TranslateNS<'gitPanel'>
+}): ReactNode {
   const [remote, setRemote] = useState('')
-  const [branch, setBranch] = useState('main')
+  const [chain, setChain] = useState('main')
   const [autoCommit, setAutoCommit] = useState(true)
+  const [autoPush, setAutoPush] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | undefined>(undefined)
   const mountedRef = useRef(true)
 
   useEffect(() => () => { mountedRef.current = false }, [])
@@ -198,15 +219,23 @@ function UnboundForm({ gitPanel, t }: { gitPanel: IGitPanel; t: TranslateNS<'git
   const bind = useCallback(async () => {
     if (remote.trim() === '') return
     setBusy(true)
-    setError(undefined)
     try {
-      await gitPanel.bind({ remote: remote.trim(), branch: branch.trim() || 'main', autoCommit })
+      const branches = parseChain(chain)
+      await gitPanel.bind({
+        remote: remote.trim(),
+        branch: branches[0] ?? 'main',
+        branches,
+        autoCommit,
+        autoPush,
+      })
     } catch (err) {
-      if (mountedRef.current) setError(err instanceof Error ? err.message : String(err))
+      // The command failure reaches the panel through the snapshot; reporting
+      // it again locally would duplicate the same message.
+      void err
     } finally {
       if (mountedRef.current) setBusy(false)
     }
-  }, [remote, branch, autoCommit, gitPanel])
+  }, [remote, chain, autoCommit, autoPush, gitPanel])
 
   return (
     <div className={css.status}>
@@ -224,14 +253,17 @@ function UnboundForm({ gitPanel, t }: { gitPanel: IGitPanel; t: TranslateNS<'git
           />
         </div>
         <div className={css.field}>
-          <label className={css.fieldLabel}>{t('unbound.branchLabel')}</label>
+          <label className={css.fieldLabel} htmlFor="git-branch-chain">{t('unbound.branchChainLabel')}</label>
           <input
+            id="git-branch-chain"
             className={css.fieldInput}
             type="text"
-            value={branch}
-            onChange={e => { setBranch(e.target.value) }}
+            value={chain}
+            placeholder={t('unbound.branchChainPlaceholder')}
+            onChange={e => { setChain(e.target.value) }}
             disabled={busy}
           />
+          <p className={css.hint}>{t('unbound.branchChainHint')}</p>
         </div>
         <div className={css.checkboxRow}>
           <input
@@ -243,7 +275,17 @@ function UnboundForm({ gitPanel, t }: { gitPanel: IGitPanel; t: TranslateNS<'git
           />
           <label className={css.checkboxLabel} htmlFor="git-auto-commit">{t('unbound.autoCommitLabel')}</label>
         </div>
-        {error !== undefined && <p className={css.error}>{error}</p>}
+        <div className={css.checkboxRow}>
+          <input
+            type="checkbox"
+            id="git-auto-push"
+            checked={autoPush}
+            onChange={e => { setAutoPush(e.target.checked) }}
+            disabled={busy}
+          />
+          <label className={css.checkboxLabel} htmlFor="git-auto-push">{t('unbound.autoPushLabel')}</label>
+        </div>
+        {error !== undefined && <p className={css.error} role="alert">{error}</p>}
         <div className={css.actions}>
           <button
             type="button"
@@ -271,6 +313,7 @@ function BoundView({
   const tree = useMemo(() => buildGitTree(status.changes), [status.changes])
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const [activePath, setActivePath] = useState<string | undefined>(undefined)
+  const [branchMenuOpen, setBranchMenuOpen] = useState(false)
   const itemRefs = useRef(new Map<string, HTMLElement>())
 
   const { visiblePaths, nodeByPath } = useMemo(
@@ -361,7 +404,22 @@ function BoundView({
     void gitPanel.setAutoCommit(!status.binding.autoCommit)
   }, [gitPanel, status.binding])
 
+  const toggleAutoPush = useCallback(() => {
+    if (status.binding === undefined) return
+    void gitPanel.setAutoPush(!status.binding.autoPush)
+  }, [gitPanel, status.binding])
+
+  const push = useCallback(() => { void gitPanel.push() }, [gitPanel])
+
+  const promote = useCallback(() => { void gitPanel.promote() }, [gitPanel])
+  const checkoutBranch = useCallback((branch: string) => { void gitPanel.checkoutBranch(branch) }, [gitPanel])
+
   const binding = status.binding
+  const branches = binding?.branches ?? []
+  const nextBranch = binding === undefined
+    ? undefined
+    : branches[branches.indexOf(binding.activeBranch) + 1]
+  const busy = view.status === 'loading'
 
   return (
     <div className={css.root}>
@@ -397,6 +455,18 @@ function BoundView({
             <span className={css.toolGlyph}>{binding.autoCommit ? 'A' : '·'}</span>
           </button>
         )}
+        {binding !== undefined && (
+          <button
+            type="button"
+            className={css.tool}
+            aria-label={t(binding.autoPush ? 'bound.autoPush.disable' : 'bound.autoPush.enable')}
+            aria-pressed={binding.autoPush}
+            title={t(binding.autoPush ? 'bound.autoPush.disable' : 'bound.autoPush.enable')}
+            onClick={toggleAutoPush}
+          >
+            <span className={css.toolGlyph}>{binding.autoPush ? 'P' : '·'}</span>
+          </button>
+        )}
         <Tooltip label={t('refresh')} side="bottom" delayMs={500}>
           <button type="button" className={css.tool} aria-label={t('refresh')} onClick={refresh}>
             <IconRefreshOutlineRegular />
@@ -408,6 +478,59 @@ function BoundView({
           </button>
         </Tooltip>
       </div>
+      {view.error !== undefined && (
+        <p className={css.error} role="alert">{view.error}</p>
+      )}
+      {binding !== undefined && (
+        <div className={css.subheader}>
+          <div className={css.chain} role="group" aria-label={t('chain.label')}>
+            {branches.map((branch, index) => (
+              <span
+                key={branch}
+                className={clsx(css.chainItem, branch === binding.activeBranch && css.chainActive)}
+              >
+                {index > 0 && <span className={css.chainArrow} aria-hidden="true">→</span>}
+                {branch}
+              </span>
+            ))}
+          </div>
+          <div className={css.subheaderActions}>
+            {nextBranch !== undefined && (
+              <Button variant="primary" size="sm" onClick={promote} disabled={busy}>
+                {t('promoteTo').replace('{branch}', nextBranch)}
+              </Button>
+            )}
+            <Button variant="outline" size="sm" onClick={push} disabled={busy}>
+              {t('push')}
+            </Button>
+            <Menu
+              open={branchMenuOpen}
+              onClose={() => { setBranchMenuOpen(false) }}
+              items={branches.map(branch => ({ id: branch, label: branch }))}
+              selectedId={binding.activeBranch}
+              onSelect={(id) => {
+                setBranchMenuOpen(false)
+                checkoutBranch(id)
+              }}
+              align="start"
+              portal
+              anchor={(
+                <button
+                  type="button"
+                  className={css.chainSwitch}
+                  aria-haspopup="menu"
+                  aria-expanded={branchMenuOpen}
+                  onClick={() => { setBranchMenuOpen(v => !v) }}
+                  disabled={busy}
+                >
+                  {t('switchBranch')}
+                  <IconChevronDownOutlineRegular className={css.chainSwitchChevron} />
+                </button>
+              )}
+            />
+          </div>
+        </div>
+      )}
       <div className={css.body}>
         {status.clean && status.changes.length === 0 && (
           <p className={css.note}>{t('clean')}</p>
@@ -465,10 +588,13 @@ export function GitPanelBody({ gitPanel, workspaceId, t }: GitPanelBodyProps): R
     () => gitPanel.read(),
   )
 
-  const loading = view.status === 'loading'
+  const hasView = view.view !== undefined
   const bound = view.view?.bound === true
 
-  if (loading) {
+  // The dedicated loading and error states own the panel only until a status
+  // view exists; afterwards a failed command is reported inline so the tree and
+  // the promotion chain stay usable.
+  if (!hasView && view.status === 'loading') {
     return (
       <div className={css.status}>
         <p className={css.statusLine}>{t('loading')}</p>
@@ -476,7 +602,7 @@ export function GitPanelBody({ gitPanel, workspaceId, t }: GitPanelBodyProps): R
     )
   }
 
-  if (view.status === 'error' || view.error !== undefined) {
+  if (!hasView && (view.status === 'error' || view.error !== undefined)) {
     return (
       <div className={css.status}>
         <p className={css.statusLine}>{t('error.title')}</p>
@@ -495,7 +621,7 @@ export function GitPanelBody({ gitPanel, workspaceId, t }: GitPanelBodyProps): R
   }
 
   if (!bound) {
-    return <UnboundForm gitPanel={gitPanel} t={t} />
+    return <UnboundForm gitPanel={gitPanel} error={view.error} t={t} />
   }
 
   return <BoundView gitPanel={gitPanel} view={view} t={t} />

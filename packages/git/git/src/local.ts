@@ -20,6 +20,7 @@ import type {
   GitCommitRequest,
   GitCommitResult,
   GitPromoteRequest,
+  GitPushRequest,
   GitRepository,
   GitStatus,
 } from './types.ts'
@@ -165,13 +166,44 @@ export async function resolveGitExecutable(
 const FORBIDDEN_BRANCH_RE = /[\x00-\x1f\x7f~^:?*[\\]/
 
 /**
+ * Reject a branch name git refs cannot carry, so every operation accepts the
+ * same branch vocabulary as the workspace binding.
+ * @param branch - The candidate branch name.
+ * @throws {@link GitArgumentError} when the name is unusable.
+ */
+function assertValidBranch(branch: string): void {
+  if (branch.includes('..') || branch.startsWith('-') || /\s/.test(branch) || FORBIDDEN_BRANCH_RE.test(branch)) {
+    throw new GitArgumentError('branch name contains forbidden characters')
+  }
+}
+
+/**
+ * Reject a commit path list that git could not treat as literal porcelain
+ * paths: an empty list, or an entry carrying control characters or the `:`
+ * pathspec magic prefix.
+ * @param paths - The requested commit paths; undefined means stage everything.
+ * @throws {@link GitArgumentError} when the list is unusable.
+ */
+function assertCommitPaths(paths: readonly string[] | undefined): void {
+  if (paths === undefined) return
+  if (paths.length === 0) {
+    throw new GitArgumentError('commit paths must not be empty; omit the field to stage everything')
+  }
+  for (const path of paths) {
+    if (path.length === 0 || /[\x00-\x1f\x7f]/.test(path) || path.startsWith(':')) {
+      throw new GitArgumentError(`invalid commit path '${path}'`)
+    }
+  }
+}
+
+/**
  * Local git provider. Runs the resolved git executable through the subprocess
  * capability.
  */
 export class LocalGitService extends GitService {
-  readonly #subprocess: SubprocessRuntime
-  readonly #executable: string | null
-  readonly #config: LocalGitConfig
+  private readonly subprocess: SubprocessRuntime
+  private readonly executable: string | null
+  private readonly config: LocalGitConfig
 
   /**
    * @param ctx - Cordis context.
@@ -184,27 +216,27 @@ export class LocalGitService extends GitService {
     executable: string | null,
   ) {
     super(ctx)
-    this.#subprocess = ctx.subprocess
-    this.#config = config
-    this.#executable = executable
+    this.subprocess = ctx.subprocess
+    this.config = config
+    this.executable = executable
   }
 
   /** Throw when git is unavailable. */
-  #requireExecutable(): string {
-    if (this.#executable === null) {
+  private requireExecutable(): string {
+    if (this.executable === null) {
       throw new GitUnavailableError()
     }
-    return this.#executable
+    return this.executable
   }
 
   /** @inheritdoc */
   async discover(directory: string, signal?: AbortSignal): Promise<GitRepository | undefined> {
-    const exe = this.#requireExecutable()
+    const exe = this.requireExecutable()
     const result = await runGit(
-      this.#subprocess, exe,
+      this.subprocess, exe,
       ['rev-parse', '--show-toplevel', '--absolute-git-dir'],
-      directory, this.#config.timeoutMs, this.#config.outputMaxBytes,
-      this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+      directory, this.config.timeoutMs, this.config.outputMaxBytes,
+      this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
     )
     if (result.exitCode !== 0) return undefined
 
@@ -213,19 +245,19 @@ export class LocalGitService extends GitService {
     const gitDir = lines[1]!
 
     // Get branch and remote
-    const branch = await this.#currentBranch(exe, directory, signal)
-    const remote = await this.#originUrl(exe, directory, signal)
+    const branch = await this.currentBranch(exe, directory, signal)
+    const remote = await this.originUrl(exe, directory, signal)
 
     return { root, gitDir, branch, remote }
   }
 
-  async #currentBranch(exe: string, cwd: string, signal?: AbortSignal): Promise<string> {
+  private async currentBranch(exe: string, cwd: string, signal?: AbortSignal): Promise<string> {
     try {
       const result = await runGit(
-        this.#subprocess, exe,
+        this.subprocess, exe,
         ['rev-parse', '--abbrev-ref', 'HEAD'],
-        cwd, this.#config.timeoutMs, this.#config.outputMaxBytes,
-        this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+        cwd, this.config.timeoutMs, this.config.outputMaxBytes,
+        this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
       )
       // Detached HEAD or unborn branch — rev-parse --abbrev-ref HEAD returns "HEAD"
       return result.stdout.trim() || 'HEAD'
@@ -234,13 +266,13 @@ export class LocalGitService extends GitService {
     }
   }
 
-  async #originUrl(exe: string, cwd: string, signal?: AbortSignal): Promise<string | undefined> {
+  private async originUrl(exe: string, cwd: string, signal?: AbortSignal): Promise<string | undefined> {
     try {
       const result = await gitOrThrow(
-        this.#subprocess, exe,
+        this.subprocess, exe,
         ['remote', 'get-url', 'origin'],
-        cwd, this.#config.timeoutMs, this.#config.outputMaxBytes,
-        this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+        cwd, this.config.timeoutMs, this.config.outputMaxBytes,
+        this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
       )
       return result.stdout.trim() || undefined
     } catch {
@@ -250,7 +282,7 @@ export class LocalGitService extends GitService {
 
   /** @inheritdoc */
   async bind(request: GitBindRequest, signal?: AbortSignal): Promise<GitRepository> {
-    const exe = this.#requireExecutable()
+    const exe = this.requireExecutable()
 
     // Reject remote URL with whitespace.
     if (/\s/.test(request.remote)) {
@@ -258,14 +290,7 @@ export class LocalGitService extends GitService {
     }
 
     // Validate branch name: mirror the workspace entity's forbidden git-ref rules.
-    if (
-      request.branch.includes('..') ||
-      request.branch.startsWith('-') ||
-      /\s/.test(request.branch) ||
-      FORBIDDEN_BRANCH_RE.test(request.branch)
-    ) {
-      throw new GitArgumentError('branch name contains forbidden characters')
-    }
+    assertValidBranch(request.branch)
 
     // Check if the directory is already a repo.
     const existing = await this.discover(request.directory, signal)
@@ -274,10 +299,10 @@ export class LocalGitService extends GitService {
     if (!existing) {
       // Initialize git.
       await gitOrThrow(
-        this.#subprocess, exe,
+        this.subprocess, exe,
         ['init'],
-        request.directory, this.#config.timeoutMs, this.#config.outputMaxBytes,
-        this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+        request.directory, this.config.timeoutMs, this.config.outputMaxBytes,
+        this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
       )
     }
 
@@ -285,43 +310,43 @@ export class LocalGitService extends GitService {
     const hasOrigin = existing?.remote !== undefined
     if (hasOrigin) {
       await gitOrThrow(
-        this.#subprocess, exe,
+        this.subprocess, exe,
         ['remote', 'set-url', 'origin', request.remote],
-        root, this.#config.timeoutMs, this.#config.outputMaxBytes,
-        this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+        root, this.config.timeoutMs, this.config.outputMaxBytes,
+        this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
       )
     } else {
       await gitOrThrow(
-        this.#subprocess, exe,
+        this.subprocess, exe,
         ['remote', 'add', 'origin', request.remote],
-        root, this.#config.timeoutMs, this.#config.outputMaxBytes,
-        this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+        root, this.config.timeoutMs, this.config.outputMaxBytes,
+        this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
       )
     }
 
     // Check out the branch.
     const branchResult = await runGit(
-      this.#subprocess, exe,
+      this.subprocess, exe,
       ['rev-parse', '--verify', 'HEAD'],
-      root, this.#config.timeoutMs, this.#config.outputMaxBytes,
-      this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+      root, this.config.timeoutMs, this.config.outputMaxBytes,
+      this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
     )
 
     if (branchResult.exitCode === 0) {
       // Repo has commits: checkout -B.
       await gitOrThrow(
-        this.#subprocess, exe,
+        this.subprocess, exe,
         ['checkout', '-B', request.branch],
-        root, this.#config.timeoutMs, this.#config.outputMaxBytes,
-        this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+        root, this.config.timeoutMs, this.config.outputMaxBytes,
+        this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
       )
     } else {
       // Empty repo: use symbolic-ref to set HEAD.
       await gitOrThrow(
-        this.#subprocess, exe,
+        this.subprocess, exe,
         ['symbolic-ref', 'HEAD', `refs/heads/${request.branch}`],
-        root, this.#config.timeoutMs, this.#config.outputMaxBytes,
-        this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+        root, this.config.timeoutMs, this.config.outputMaxBytes,
+        this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
       )
     }
 
@@ -337,7 +362,7 @@ export class LocalGitService extends GitService {
 
   /** @inheritdoc */
   async status(directory: string, signal?: AbortSignal): Promise<GitStatus | undefined> {
-    const exe = this.#requireExecutable()
+    const exe = this.requireExecutable()
 
     // First discover the repo
     const repo = await this.discover(directory, signal)
@@ -345,10 +370,10 @@ export class LocalGitService extends GitService {
 
     // Run status
     const result = await gitOrThrow(
-      this.#subprocess, exe,
+      this.subprocess, exe,
       ['status', '--porcelain=v2', '--branch', '-z'],
-      repo.root, this.#config.timeoutMs, this.#config.outputMaxBytes,
-      this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+      repo.root, this.config.timeoutMs, this.config.outputMaxBytes,
+      this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
     )
 
     return buildGitStatus(result.stdout, repo)
@@ -356,22 +381,27 @@ export class LocalGitService extends GitService {
 
   /** @inheritdoc */
   async commit(request: GitCommitRequest, signal?: AbortSignal): Promise<GitCommitResult> {
-    const exe = this.#requireExecutable()
+    const exe = this.requireExecutable()
 
-    // Stage all changes.
+    // Stage all changes, or only the requested literal paths. `-A` keeps
+    // deletions and untracked files inside the pathspec.
+    const addArgs = request.paths === undefined
+      ? ['add', '--all', '--ignore-errors']
+      : ['add', '-A', '--', ...request.paths]
+    assertCommitPaths(request.paths)
     await gitOrThrow(
-      this.#subprocess, exe,
-      ['add', '--all', '--ignore-errors'],
-      request.directory, this.#config.timeoutMs, this.#config.outputMaxBytes,
-      this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+      this.subprocess, exe,
+      addArgs,
+      request.directory, this.config.timeoutMs, this.config.outputMaxBytes,
+      this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
     )
 
     // Check if anything is staged.
     const statusResult = await gitOrThrow(
-      this.#subprocess, exe,
+      this.subprocess, exe,
       ['status', '--porcelain'],
-      request.directory, this.#config.timeoutMs, this.#config.outputMaxBytes,
-      this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+      request.directory, this.config.timeoutMs, this.config.outputMaxBytes,
+      this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
     )
 
     if (statusResult.stdout.trim() === '') {
@@ -380,21 +410,21 @@ export class LocalGitService extends GitService {
 
     // Commit with identity overrides.
     await gitOrThrow(
-      this.#subprocess, exe,
-      ['-c', `user.name=${this.#config.authorName}`, '-c', `user.email=${this.#config.authorEmail}`, 'commit', '-m', request.message],
-      request.directory, this.#config.timeoutMs, this.#config.outputMaxBytes,
-      this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+      this.subprocess, exe,
+      ['-c', `user.name=${this.config.authorName}`, '-c', `user.email=${this.config.authorEmail}`, 'commit', '-m', request.message],
+      request.directory, this.config.timeoutMs, this.config.outputMaxBytes,
+      this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
     )
 
     // Read the commit we just created.
     const logResult = await gitOrThrow(
-      this.#subprocess, exe,
+      this.subprocess, exe,
       ['log', '--format=%H%x00%h%x00%s%x00%an%x00%aI', '-n', '1'],
-      request.directory, this.#config.timeoutMs, this.#config.outputMaxBytes,
-      this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+      request.directory, this.config.timeoutMs, this.config.outputMaxBytes,
+      this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
     )
 
-    const commit = this.#parseLogLine(logResult.stdout.trim())
+    const commit = this.parseLogLine(logResult.stdout.trim())
     if (!commit) {
       return { committed: false }
     }
@@ -406,18 +436,18 @@ export class LocalGitService extends GitService {
 
   /** @inheritdoc */
   async log(directory: string, limit: number, signal?: AbortSignal): Promise<readonly GitCommit[]> {
-    const exe = this.#requireExecutable()
+    const exe = this.requireExecutable()
 
     const args = ['log', '--format=%H%x00%h%x00%s%x00%an%x00%aI', '-n', String(limit)]
     const result = await runGit(
-      this.#subprocess, exe,
-      args, directory, this.#config.timeoutMs, this.#config.outputMaxBytes,
-      this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+      this.subprocess, exe,
+      args, directory, this.config.timeoutMs, this.config.outputMaxBytes,
+      this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
     )
 
     if (result.exitCode === 0) {
       if (result.stdout.trim() === '') return []
-      return this.#parseLogOutput(result.stdout)
+      return this.parseLogOutput(result.stdout)
     }
 
     // Empty repository: git log exits 128 before the first commit. LC_ALL=C in
@@ -429,12 +459,12 @@ export class LocalGitService extends GitService {
 
   /** @inheritdoc */
   async listBranches(directory: string, signal?: AbortSignal): Promise<readonly string[]> {
-    const exe = this.#requireExecutable()
+    const exe = this.requireExecutable()
     const args = ['branch', '--format=%(refname:short)']
     const result = await runGit(
-      this.#subprocess, exe, args,
-      directory, this.#config.timeoutMs, this.#config.outputMaxBytes,
-      this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+      this.subprocess, exe, args,
+      directory, this.config.timeoutMs, this.config.outputMaxBytes,
+      this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
     )
     if (result.exitCode !== 0) {
       // Empty repository: git branch exits 128 before the first commit.
@@ -446,15 +476,15 @@ export class LocalGitService extends GitService {
 
   /** @inheritdoc */
   async checkout(request: GitCheckoutRequest, signal?: AbortSignal): Promise<GitRepository> {
-    const exe = this.#requireExecutable()
+    const exe = this.requireExecutable()
     const branches = await this.listBranches(request.directory, signal)
     const args = branches.includes(request.branch)
       ? ['checkout', request.branch]
       : ['checkout', '-b', request.branch]
     await gitOrThrow(
-      this.#subprocess, exe, args,
-      request.directory, this.#config.timeoutMs, this.#config.outputMaxBytes,
-      this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+      this.subprocess, exe, args,
+      request.directory, this.config.timeoutMs, this.config.outputMaxBytes,
+      this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
     )
     this.ctx.emit('git/changed', { directory: request.directory })
     const repository = await this.discover(request.directory, signal)
@@ -464,39 +494,39 @@ export class LocalGitService extends GitService {
 
   /** @inheritdoc */
   async promote(request: GitPromoteRequest, signal?: AbortSignal): Promise<GitRepository> {
-    const exe = this.#requireExecutable()
+    const exe = this.requireExecutable()
     const branches = await this.listBranches(request.directory, signal)
     if (branches.includes(request.to)) {
       await gitOrThrow(
-        this.#subprocess, exe, ['checkout', request.to],
-        request.directory, this.#config.timeoutMs, this.#config.outputMaxBytes,
-        this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+        this.subprocess, exe, ['checkout', request.to],
+        request.directory, this.config.timeoutMs, this.config.outputMaxBytes,
+        this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
       )
     } else {
       // Create the target at the source's commit, then the merge below is a no-op.
       await gitOrThrow(
-        this.#subprocess, exe, ['checkout', '-b', request.to, request.from],
-        request.directory, this.#config.timeoutMs, this.#config.outputMaxBytes,
-        this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+        this.subprocess, exe, ['checkout', '-b', request.to, request.from],
+        request.directory, this.config.timeoutMs, this.config.outputMaxBytes,
+        this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
       )
     }
     try {
       await gitOrThrow(
-        this.#subprocess, exe, ['merge', '--no-edit', request.from],
-        request.directory, this.#config.timeoutMs, this.#config.outputMaxBytes,
-        this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+        this.subprocess, exe, ['merge', '--no-edit', request.from],
+        request.directory, this.config.timeoutMs, this.config.outputMaxBytes,
+        this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
       )
     } catch (error) {
       // The merge conflicted: restore the pre-promotion branch and report.
       await runGit(
-        this.#subprocess, exe, ['merge', '--abort'],
-        request.directory, this.#config.timeoutMs, this.#config.outputMaxBytes,
-        this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+        this.subprocess, exe, ['merge', '--abort'],
+        request.directory, this.config.timeoutMs, this.config.outputMaxBytes,
+        this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
       )
       await runGit(
-        this.#subprocess, exe, ['checkout', request.from],
-        request.directory, this.#config.timeoutMs, this.#config.outputMaxBytes,
-        this.#config.stderrTailBytes, this.#config.terminateGraceMs, signal,
+        this.subprocess, exe, ['checkout', request.from],
+        request.directory, this.config.timeoutMs, this.config.outputMaxBytes,
+        this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
       )
       const stderr = error instanceof GitCommandError ? error.stderr : String(error)
       throw new GitPromotionConflictError(request, stderr)
@@ -507,18 +537,31 @@ export class LocalGitService extends GitService {
     return repository
   }
 
-  #parseLogOutput(output: string): GitCommit[] {
+  /** @inheritdoc */
+  async push(request: GitPushRequest, signal?: AbortSignal): Promise<void> {
+    const exe = this.requireExecutable()
+    assertValidBranch(request.branch)
+    await gitOrThrow(
+      this.subprocess, exe,
+      ['push', '--set-upstream', 'origin', request.branch],
+      request.directory, this.config.timeoutMs, this.config.outputMaxBytes,
+      this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
+    )
+    this.ctx.emit('git/changed', { directory: request.directory })
+  }
+
+  private parseLogOutput(output: string): GitCommit[] {
     const commits: GitCommit[] = []
     for (const line of output.split('\n')) {
       const trimmed = line.trim()
       if (trimmed === '') continue
-      const commit = this.#parseLogLine(trimmed)
+      const commit = this.parseLogLine(trimmed)
       if (commit) commits.push(commit)
     }
     return commits
   }
 
-  #parseLogLine(line: string): GitCommit | undefined {
+  private parseLogLine(line: string): GitCommit | undefined {
     const parts = line.split('\0')
     if (parts.length < 5) return undefined
     return {

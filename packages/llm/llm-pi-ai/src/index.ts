@@ -99,6 +99,9 @@ export const inject = ['llm']
 
 const NS = 'llm-pi-ai'
 
+/** Startup diagnostics tag, matching the channel the DeepSeek listing lines use. */
+const LOG_TAG = `[${NS}]`
+
 /**
  * The registry captures these per route; a change here must re-register.
  * Sorted by provider so a settings document that merely reorders its keys is
@@ -397,11 +400,22 @@ export function apply(ctx: Context, config: Config): void {
     return inflightRefresh
   }
   ctx.llm.registerModelRefresher(refreshModels)
-  // Startup pass: refresh once without blocking boot. A route without a key or
-  // a listable endpoint is skipped, and the per-route result keeps the failure.
+  // Startup report: name every configured route and the catalog it serves. A
+  // hand-declared profile carries its models in configuration and answers no
+  // listing of its own, so the console would otherwise name only the adapters
+  // that fetch a catalog over the wire. The count is configuration fact, read at
+  // mount rather than after the refresh below: an endpoint probe may be slow or
+  // offline, and a credential seam that has not settled yet would undercount.
+  // Startup diagnostics ride stderr, the channel the DeepSeek listing lines use,
+  // because `ctx.logger` has no console exporter here.
+  for (const [provider, profile] of profiles()) {
+    const served = profile.piProvider?.getModels().length ?? 0
+    console.error(LOG_TAG, `model listing for "${provider}" loaded ${served} model(s)`)
+  }
+  // Warm the discovery cache without blocking boot; per-provider failures
+  // surface through the Models page refresh.
   void ctx.llm.refreshModels().catch((error: unknown) => {
-    ctx.logger.warn('llm-pi-ai: startup model refresh failed')
-    ctx.logger.warn(error)
+    console.warn(LOG_TAG, 'startup model refresh failed', error)
   })
   // Route effects bind to this apply fiber via the stable `ctx` reference,
   // even when a swap runs inside the scoped settings callback below. A bare

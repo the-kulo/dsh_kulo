@@ -14,6 +14,7 @@ import type { Session } from '@deepseek-ai/dsh-session'
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { discussionRoomProjection } from './projection.ts'
+import { registerDiscussionCommand } from './command.ts'
 import type { DiscussionRoomProjectionState } from './projection.ts'
 import { moderatorPrompt, opinionPrompt, rebuttalPrompt } from './prompt.ts'
 import type {
@@ -177,6 +178,7 @@ export class DiscussionRoomService extends TypertRemoteService {
     this.ctx.on('agent/disposed', ({ agent }) => { this.abort(agent.id) })
     this.ctx.on('agent/created', ({ agent }) => { this.recoverInterrupted(agent) })
     for (const agent of this.ctx.agents.list()) this.recoverInterrupted(agent)
+    registerDiscussionCommand(this.ctx, (agent, request, signal) => this.create(agent, request, signal))
     this.ctx.effect(() => async () => {
       this.closing = true
       for (const id of this.rooms.keys()) this.abort(id)

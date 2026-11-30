@@ -2,7 +2,8 @@
 import type { ComponentType } from 'react'
 import type { InputTriggerCandidate } from '@deepseek-ai/dsh-client-ui-input-trigger/client'
 import {
-  IconCompactOutlineRegular, IconDownloadOutlineRegular, IconGoalOutlineRegular, IconPlanOutlineRegular,
+  IconCompactOutlineRegular, IconDownloadOutlineRegular, IconGoalOutlineRegular,
+  IconPlanOutlineRegular, IconUsersOutlineRegular,
   PermissionIconFullAccessRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { IconProps } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -21,7 +22,7 @@ export type MenuSection = 'add' | 'commands'
  */
 const SECTION_ROWS: Readonly<Record<MenuSection, readonly string[]>> = {
   add: ['file', 'goal', 'plan'],
-  commands: ['compact', 'permission', 'model', 'export'],
+  commands: ['compact', 'permission', 'model', 'export', 'discussion'],
 }
 
 /**
@@ -69,6 +70,7 @@ const HOST_FACES: ReadonlyMap<BuiltinCommandName, HostFace> = new Map([
   hostFace('compact', IconCompactOutlineRegular),
   hostFace('permission', PermissionIconFullAccessRegular),
   hostFace('export', IconDownloadOutlineRegular),
+  hostFace('discussion', IconUsersOutlineRegular),
 ])
 
 /**

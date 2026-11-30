@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Acme Analytics — deliberately flawed demo page</title>
+  <!-- Intentionally no viewport meta: this page is a defect fixture. -->
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; color: #222; background: #fff; }
+    header { padding: 20px 32px; border-bottom: 1px solid #eee; }
+    main { padding: 24px 32px; }
+    .muted { color: #9a9a9a; font-size: 14px; }
+    .tiny { font-size: 10px; color: #444; }
+    .serif { font-family: Georgia, 'Times New Roman', serif; }
+    .mono { font-family: 'Courier New', monospace; }
+    .cursive { font-family: 'Segoe Script', cursive; }
+    .wide { width: 1600px; background: #f5f5f5; padding: 12px; }
+    .card { padding: 7px 13px; border: 1px solid #ddd; }
+    .badge { padding: 3px 9px; background: #eee; }
+    .panel { margin-top: 11px; }
+    .row { display: flex; column-gap: 6px; align-items: center; }
+    button { height: 24px; padding: 0 10px; border-radius: 3px; border: 1px solid #ccc; background: #fafafa; cursor: pointer; }
+    .btn-primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .btn-secondary { background: #fff; color: #333; }
+    button:focus { outline: none; }
+    input { height: 28px; border: 1px solid #ccc; border-radius: 2px; padding: 0 6px; }
+    label { display: block; margin-top: 10px; font-size: 13px; }
+    .actions { margin-top: 16px; display: flex; gap: 8px; }
+    section { margin-top: 20px; }
+    .footer-note { padding: 15px; background: #fafafa; margin-top: 40px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Acme Analytics</h1>
+    <h4>Dashboard</h4>
+    <p class="muted serif">Your consolidated metrics across every channel, updated in near real time.</p>
+  </header>
+
+  <main>
+    <div class="wide">
+      <span class="mono">channel · impressions · clicks · conversions · revenue · margin · cohort · funnel</span>
+    </div>
+
+    <section class="panel">
+      <h2>Start your trial</h2>
+      <div class="card">
+        <div class="row">
+          <img src="broken-chart.png" alt="preview chart">
+          <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="">
+          <span class="badge cursive">new</span>
+        </div>
+        <label for="missing-field">Workspace name</label>
+        <label>Email</label>
+        <input id="email" placeholder="you@example.com" autocomplete="off">
+        <div class="actions">
+          <button class="btn-primary" id="create">Create workspace</button>
+          <button class="btn-primary" id="signup">Sign up free</button>
+          <button class="btn-primary" id="demo">Book a demo</button>
+          <button class="btn-secondary" id="later">Later</button>
+        </div>
+        <p class="tiny">By continuing you agree to the terms, the privacy policy, the data addendum, and the legacy schedule C.</p>
+      </div>
+    </section>
+
+    <section class="panel footer-note">
+      <h3>Related</h3>
+      <p class="cursive">Read the changelog, the roadmap, and the migration guide.</p>
+      <p><a href="#more" class="mono">More metrics »</a></p>
+    </section>
+  </main>
+</body>
+</html>

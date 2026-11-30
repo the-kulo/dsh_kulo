@@ -1,0 +1,24 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib/types"
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    { "path": "../../preset/agent-preset-registry" },
+    { "path": "../../typert/protocol" },
+    { "path": "../../session/working-directory" },
+    { "path": "../../settings/settings" },
+    { "path": "../../util/atomic-write" },
+    { "path": "../../util/home-paths" },
+    { "path": "../../util/skill-market-index" },
+    { "path": "../../util/timeout" },
+    { "path": "../skill" },
+    { "path": "../../../vendor/cordis" },
+    { "path": "../../../vendor/loader" },
+    { "path": "../../../vendor/schemastery" }
+  ]
+}

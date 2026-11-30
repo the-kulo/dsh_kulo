@@ -83,6 +83,8 @@ body {
   --dsw-static-red-600: rgb(236, 19, 19);
   --dsw-static-red-600-a08: rgb(236 19 19 / 8%);
   --dsw-static-red-900: rgb(87, 12, 12);
+  --dsw-static-violet-400: rgb(167, 121, 254);
+  --dsw-static-violet-500: rgb(145, 78, 246);
 }
 
 body[data-ds-dark-theme] {
@@ -167,6 +169,8 @@ body[data-ds-dark-theme] {
   --dsw-static-red-600: rgb(236, 19, 19);
   --dsw-static-red-600-a08: rgb(236 19 19 / 8%);
   --dsw-static-red-900: rgb(87, 12, 12);
+  --dsw-static-violet-400: rgb(167, 121, 254);
+  --dsw-static-violet-500: rgb(145, 78, 246);
 }
 
 body {
@@ -251,6 +255,13 @@ body {
   --dsw-alias-scrollbar-hover-l2: var(--dsw-static-neutral-300);
   --dsw-alias-state-business-primary: var(--dsw-static-deepseek-500);
   --dsw-alias-state-business-tertiary: var(--dsw-static-deepseek-100);
+  /* Reasoning-effort ramp: hue walks blue → violet as the level rises. */
+  --dsw-alias-state-effort-min: var(--dsw-static-deepseek-500);
+  --dsw-alias-state-effort-max: var(--dsw-static-violet-500);
+  --dsw-alias-state-effort-rail: var(--dsw-static-neutral-200);
+  --dsw-alias-state-effort-knob: var(--dsw-alias-button-elevated-fill);
+  --dsw-alias-state-effort-dot: var(--dsw-static-neutral-400);
+  --dsw-alias-state-effort-dot-passed: rgb(255 255 255 / 55%);
   --dsw-alias-code-diff-added: var(--dsw-static-green-500-a08);
   --dsw-alias-code-diff-deleted: var(--dsw-static-red-600-a08);
   --dsw-alias-file-diff-added-bg: rgb(230, 244, 231);
@@ -374,6 +385,12 @@ body[data-ds-dark-theme] {
   --dsw-alias-scrollbar-hover-l2: var(--dsw-static-neutral-550);
   --dsw-alias-state-business-primary: var(--dsw-static-deepseek-400);
   --dsw-alias-state-business-tertiary: var(--dsw-static-deepseek-800);
+  --dsw-alias-state-effort-min: var(--dsw-static-deepseek-400);
+  --dsw-alias-state-effort-max: var(--dsw-static-violet-400);
+  --dsw-alias-state-effort-rail: var(--dsw-static-neutral-bluish-750);
+  --dsw-alias-state-effort-knob: var(--dsw-static-neutral-bluish-100);
+  --dsw-alias-state-effort-dot: var(--dsw-static-neutral-bluish-500);
+  --dsw-alias-state-effort-dot-passed: rgb(255 255 255 / 55%);
   --dsw-alias-code-diff-added: var(--dsw-static-green-500-a12);
   --dsw-alias-code-diff-deleted: var(--dsw-static-red-400-a12);
   --dsw-alias-file-diff-added-bg: rgb(31, 49, 36);

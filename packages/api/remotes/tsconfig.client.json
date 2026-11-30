@@ -103,6 +103,9 @@
       "path": "../../boot/plugin-market"
     },
     {
+      "path": "../../skill/skill-market"
+    },
+    {
       "path": "../../document/office-to-pdf"
     },
     {

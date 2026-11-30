@@ -301,6 +301,11 @@
     - id: skill-filesystem
       name: '@deepseek-ai/dsh-skill-filesystem'
 
+    # Skill repositories: the Host service that reads configured index URLs,
+    # lists their skills, and installs them into the user skill root.
+    - id: skill-market
+      name: '@deepseek-ai/dsh-skill-market'
+
     - id: tool-skill
       name: '@deepseek-ai/dsh-tool-skill'
 

@@ -49,3 +49,20 @@ worktrees/
 .agents/worktrees/
 .typert-*/
 native/system/test/bin/
+.tmp-svgvar/
+# 本地模型权重不入库：体积大且随部署另备。
+packages/subagent/tool-subagent/models/
+# Compiled output belongs in lib/. A build that leaks .js/.d.ts/.map next to
+# the sources that produced it is not source and must not be committed.
+**/src/**/*.js
+**/src/**/*.js.map
+**/src/**/*.d.ts.map
+**/src/**/*.d.ts
+# Hand-written ambient declarations carry no matching .ts source.
+!**/src/**/css-modules.d.ts
+!**/src/**/vite-env.d.ts
+!**/src/**/styles.d.ts
+!**/src/**/asset-imports.d.ts
+!**/src/**/ripgrep.d.ts
+!**/src/**/use-sync-external-store.d.ts
+!**/src/**/turndown-plugin-gfm.d.ts

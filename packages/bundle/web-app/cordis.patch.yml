@@ -58,10 +58,19 @@
     - id: subagent-model-selection-settings
       name: '@deepseek-ai/dsh-tool-subagent/model-selection-settings'
 
+    # Host-owned local model router: one shared process for every Session,
+    # warmed at Host start. Off unless a deployment enables it.
+    - id: subagent-model-router
+      name: '@deepseek-ai/dsh-tool-subagent/model-router-service'
+
     # Host-owned model gateway routing, expert quota, and token budget
-    # exposed to the settings panel through configForms.
+    # exposed to the settings panel through configForms. `localModels` is the
+    # residency boundary: the secure zone fails over only within these models.
     - id: model-gateway-settings
       name: '@deepseek-ai/dsh-model-gateway/settings'
+      config:
+        localModels:
+          - LKL-GLM-5.2-FP8
 
     - id: session-log-download
       name: '@deepseek-ai/dsh-session-log-export'
@@ -114,6 +123,11 @@
       config:
         zones:
           secureDir: !!js "process.env.DSH_SECURE_ZONE_DIR ?? '~/.dsh/zones/secure'"
+          # Quick answers run the hidden quick-qa preset: the standard
+          # composition with runtime context suppressed, instead of the default
+          # composition. The zone still owns its directory, model route, and
+          # retention below, and keeps the Session out of every Workspace.
+          quickQaPreset: quick-qa
           # Quick-answer history: keep a closed quick-qa Session for 7 days
           # after its last activity, then remove it automatically.
           quickQaRetentionDays: 7
@@ -337,6 +351,10 @@
     - id: ui-settings-plugin-inventory
       name: '@deepseek-ai/dsh-client-ui-settings-plugin-inventory'
 
+    # Skills settings page: repositories, discover/install, and invocation management.
+    - id: ui-settings-skills
+      name: '@deepseek-ai/dsh-client-ui-settings-skills'
+
     - id: ui-conversation
       name: '@deepseek-ai/dsh-client-ui-conversation'
 
@@ -381,8 +399,17 @@
       name: '@deepseek-ai/dsh-workspace-changes'
 
 
-    - id: ui-workspace
-      name: '@deepseek-ai/dsh-client-ui-workspace'
+    - id: ui-zone-shell
+      name: '@deepseek-ai/dsh-client-ui-zone-shell'
+
+    - id: ui-zone-workspace
+      name: '@deepseek-ai/dsh-client-ui-zone-workspace'
+
+    - id: ui-zone-quick-qa
+      name: '@deepseek-ai/dsh-client-ui-zone-quick-qa'
+
+    - id: ui-zone-secure
+      name: '@deepseek-ai/dsh-client-ui-zone-secure'
 
     # Durable workflow lifecycle as an independent Chat node after the
     # existing generic workflow tool row.
@@ -447,6 +474,10 @@
 
     - id: ui-settings-session-log
       name: '@deepseek-ai/dsh-client-ui-settings-session-log'
+
+    # Whole-Host shutdown controls; hidden until the Host mounts auto-shutdown.
+    - id: ui-settings-auto-shutdown
+      name: '@deepseek-ai/dsh-client-ui-settings-auto-shutdown'
 
     # The Built-in plugins settings section: the navigation entry and the tab
     # row the inventory tab registers into. The official configuration pages

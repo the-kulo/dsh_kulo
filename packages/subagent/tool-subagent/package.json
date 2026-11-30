@@ -22,6 +22,18 @@
       "types": "./lib/types/model-selection-settings.d.ts",
       "default": "./lib/model-selection-settings.js"
     },
+    "./model-pool-service": {
+      "types": "./lib/types/model-pool-service.d.ts",
+      "default": "./lib/model-pool-service.js"
+    },
+    "./model-router-service": {
+      "types": "./lib/types/model-router-service.d.ts",
+      "default": "./lib/model-router-service.js"
+    },
+    "./orchestration-service": {
+      "types": "./lib/types/orchestration-service.d.ts",
+      "default": "./lib/orchestration-service.js"
+    },
     "./src/*": "./src/*",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
@@ -30,8 +42,12 @@
   "files": [
     "locale/*.json",
     "locale/model-selection-settings/*.json",
+    "python/*.py",
     "lib/index.js",
     "lib/model-selection-settings.js",
+    "lib/model-pool-service.js",
+    "lib/model-router-service.js",
+    "lib/orchestration-service.js",
     "lib/types/**/*.d.ts"
   ],
   "license": "MIT",
@@ -39,10 +55,12 @@
     "@deepseek-ai/dsh-agent": "workspace:*",
     "@deepseek-ai/dsh-agent-preset-registry": "workspace:*",
     "@deepseek-ai/dsh-llm": "workspace:*",
+    "@deepseek-ai/dsh-model-routing": "workspace:*",
     "@deepseek-ai/dsh-session": "workspace:*",
     "@deepseek-ai/dsh-session-projection": "workspace:*",
     "@deepseek-ai/dsh-scope": "workspace:*",
     "@deepseek-ai/dsh-subagent": "workspace:*",
+    "@deepseek-ai/dsh-subprocess": "workspace:*",
     "@deepseek-ai/dsh-system-prompt": "workspace:*",
     "@deepseek-ai/dsh-tools": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~"
@@ -61,12 +79,14 @@
     "@deepseek-ai/dsh-agent": "workspace:*",
     "@deepseek-ai/dsh-agent-preset-registry": "workspace:*",
     "@deepseek-ai/dsh-llm": "workspace:*",
+    "@deepseek-ai/dsh-model-routing": "workspace:*",
     "@deepseek-ai/dsh-session": "workspace:*",
     "@deepseek-ai/dsh-scope": "workspace:*",
     "@deepseek-ai/dsh-session-persistence": "workspace:*",
     "@deepseek-ai/dsh-session-persistence-jsonl": "workspace:*",
     "@deepseek-ai/dsh-subagent": "workspace:*",
     "@deepseek-ai/dsh-subagent-spawn-in-process": "workspace:*",
+    "@deepseek-ai/dsh-subprocess": "workspace:*",
     "@deepseek-ai/dsh-system-prompt": "workspace:*",
     "@deepseek-ai/dsh-tool-executor-native": "workspace:*",
     "@deepseek-ai/dsh-tools": "workspace:*",

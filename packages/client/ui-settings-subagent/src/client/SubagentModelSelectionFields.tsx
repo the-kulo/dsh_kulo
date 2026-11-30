@@ -3,17 +3,32 @@
 import { Switch } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type {
+  ModelWorkNature,
   SubagentModelCandidate,
   SubagentModelSelectionCardFace,
   SubagentModelSelectionCardState,
 } from './subagent-model-selection-card-controller.ts'
+import { MODEL_WORK_NATURES } from './subagent-model-selection-card-controller.ts'
+import type { SubagentSettingsLocaleKey } from './locales.ts'
 import css from './SubagentModelSelectionFields.module.css'
+
+/** Locale key for one work nature's label. */
+const NATURE_LABEL_KEYS: Record<ModelWorkNature, SubagentSettingsLocaleKey> = {
+  code: 'subagentModelSelectionNatureCode',
+  test: 'subagentModelSelectionNatureTest',
+  research: 'subagentModelSelectionNatureResearch',
+  discussion: 'subagentModelSelectionNatureDiscussion',
+  sensitive: 'subagentModelSelectionNatureSensitive',
+  simple: 'subagentModelSelectionNatureSimple',
+}
 
 /** Plain model state and callbacks supplied by the owning Subagent card. */
 export type SubagentModelSelectionFieldsProps = PropsLocale<'settings.subagent'>
   & Pick<SubagentModelSelectionCardFace,
     'toggleEnabled' | 'toggleModel' | 'retryCatalog' | 'toggleAutoSelect' | 'toggleAutoSelectable'
-    | 'setCapabilityTags' | 'setCapabilityPriority' | 'setCapabilityCost' | 'setCapabilitySpeed'>
+    | 'setCapabilityNatures' | 'setCapabilityPriority' | 'setCapabilityLevel' | 'setCapabilityContextWindow'
+    | 'setCapabilityModalities' | 'setCapabilityCost' | 'setCapabilitySpeed'
+    | 'setCapabilityPool'>
   & { state: SubagentModelSelectionCardState }
 
 /** One line of the read-only automatic-routing rule summary. */
@@ -87,18 +102,62 @@ export function SubagentModelSelectionFields(props: SubagentModelSelectionFields
               </label>
               <div className={css.capabilityFields}>
                 <label className={css.capabilityField}>
-                  <span className={css.capabilityLabel}>{t('subagentModelSelectionCapabilityTags')}</span>
-                  <input
-                    className={css.capabilityTags}
-                    type="text"
-                    aria-label={`${candidate.provider}/${candidate.model} ${t('subagentModelSelectionCapabilityTags')}`}
-                    placeholder={t('subagentModelSelectionCapabilityTagsHint')}
-                    value={candidate.capability?.tags.join(', ') ?? ''}
+                  <span className={css.capabilityLabel}>{t('subagentModelSelectionCapabilityLevel')}</span>
+                  <select
+                    className={css.capabilitySelect}
+                    aria-label={`${candidate.provider}/${candidate.model} ${t('subagentModelSelectionCapabilityLevel')}`}
+                    value={String(candidate.capability?.level ?? 3)}
                     disabled={!state.writable || state.saving}
-                    onChange={(event) => { props.setCapabilityTags(candidate.key, event.target.value) }}
-                  />
-                  <span className={css.hint}>{t('subagentModelSelectionCapabilityTagsValues')}</span>
+                    onChange={(event) => { props.setCapabilityLevel(candidate.key, event.target.value) }}
+                  >
+                    <option value="1">{t('subagentModelSelectionCapabilityLevel1')}</option>
+                    <option value="2">{t('subagentModelSelectionCapabilityLevel2')}</option>
+                    <option value="3">{t('subagentModelSelectionCapabilityLevel3')}</option>
+                    <option value="4">{t('subagentModelSelectionCapabilityLevel4')}</option>
+                    <option value="5">{t('subagentModelSelectionCapabilityLevel5')}</option>
+                  </select>
                 </label>
+                <label className={css.capabilityField}>
+                  <span className={css.capabilityLabel}>{t('subagentModelSelectionCapabilityContextWindow')}</span>
+                  <input
+                    className={css.capabilityNumber}
+                    type="number"
+                    step={1}
+                    min={1}
+                    placeholder={t('subagentModelSelectionCapabilityContextWindowUndeclared')}
+                    aria-label={`${candidate.provider}/${candidate.model} ${t('subagentModelSelectionCapabilityContextWindow')}`}
+                    value={candidate.capability?.contextWindow ?? ''}
+                    disabled={!state.writable || state.saving}
+                    onChange={(event) => { props.setCapabilityContextWindow(candidate.key, event.target.value) }}
+                  />
+                </label>
+                <div className={css.capabilityField}>
+                  <span className={css.capabilityLabel}>{t('subagentModelSelectionCapabilityModalities')}</span>
+                  <div className={css.capabilityCheckRow}>
+                    {(['text', 'image'] as const).map(modality => (
+                      <label className={css.capabilityCheck} key={modality}>
+                        <input
+                          type="checkbox"
+                          aria-label={`${candidate.provider}/${candidate.model} ${t(modality === 'text'
+                            ? 'subagentModelSelectionCapabilityModalityText'
+                            : 'subagentModelSelectionCapabilityModalityImage')}`}
+                          checked={(candidate.capability?.inputModalities ?? []).includes(modality)}
+                          disabled={!state.writable || state.saving}
+                          onChange={() => {
+                            const current = candidate.capability?.inputModalities ?? []
+                            props.setCapabilityModalities(candidate.key,
+                              current.includes(modality)
+                                ? current.filter(value => value !== modality)
+                                : [...current, modality])
+                          }}
+                        />
+                        <span>{t(modality === 'text'
+                          ? 'subagentModelSelectionCapabilityModalityText'
+                          : 'subagentModelSelectionCapabilityModalityImage')}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
                 <label className={css.capabilityField}>
                   <span className={css.capabilityLabel}>{t('subagentModelSelectionCapabilityPriority')}</span>
                   <input
@@ -142,6 +201,19 @@ export function SubagentModelSelectionFields(props: SubagentModelSelectionFields
                     <option value="balanced">{t('subagentModelSelectionCapabilitySpeedBalanced')}</option>
                     <option value="slow">{t('subagentModelSelectionCapabilitySpeedSlow')}</option>
                   </select>
+                </label>
+                <label className={css.capabilityField}>
+                  <span className={css.capabilityLabel}>{t('subagentModelSelectionCapabilityPool')}</span>
+                  <input
+                    className={css.capabilityTags}
+                    type="text"
+                    aria-label={`${candidate.provider}/${candidate.model} ${t('subagentModelSelectionCapabilityPool')}`}
+                    placeholder={candidate.provider}
+                    value={candidate.capability?.pool ?? ''}
+                    disabled={!state.writable || state.saving}
+                    onChange={(event) => { props.setCapabilityPool(candidate.key, event.target.value) }}
+                  />
+                  <span className={css.hint}>{t('subagentModelSelectionCapabilityPoolHint')}</span>
                 </label>
                 {state.usage !== undefined
                   ? (
@@ -239,6 +311,36 @@ export function SubagentModelSelectionFields(props: SubagentModelSelectionFields
               : state.catalogStatus === 'ready'
                 ? <p className={css.notice}>{t('subagentModelSelectionEmpty')}</p>
                 : null}
+            <div className={css.pools}>
+              <div className={css.rulesTitle}>{t('subagentModelSelectionCapabilityNatures')}</div>
+              {MODEL_WORK_NATURES.map(nature => (
+                <fieldset key={nature} className={css.pool}>
+                  <legend className={css.capabilityLabel}>{t(NATURE_LABEL_KEYS[nature])}</legend>
+                  <div className={css.poolModels}>
+                    {state.candidates.filter(candidate => candidate.selected).map(candidate => {
+                      const selected = candidate.capability?.natures.includes(nature) ?? false
+                      return (
+                        <label key={candidate.key} className={css.capabilityNature}>
+                          <input
+                            type="checkbox"
+                            aria-label={`${t(NATURE_LABEL_KEYS[nature])} ${candidate.provider}/${candidate.model}`}
+                            checked={selected}
+                            disabled={!state.writable || state.saving}
+                            onChange={() => {
+                              const current = candidate.capability?.natures ?? []
+                              props.setCapabilityNatures(candidate.key,
+                                selected ? current.filter(entry => entry !== nature) : [...current, nature])
+                            }}
+                          />
+                          <span>{candidate.provider}/{candidate.model}</span>
+                        </label>
+                      )
+                    })}
+                  </div>
+                </fieldset>
+              ))}
+            </div>
+            <p className={css.hint}>{t('subagentModelSelectionCapabilityNaturesHint')}</p>
             {state.invalid ? <p className={css.invalid}>{t('subagentModelSelectionRequired')}</p> : null}
             {state.autoSelect
               ? (

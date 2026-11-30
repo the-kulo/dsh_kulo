@@ -2,15 +2,20 @@
  * ModelSelect: the composer's named model seat (`conversation.input.model`).
  * Two-level selection per figma 496:26454's MenuDropdown: the root menu is
  * the Model / Effort row pair (label + current value + a right chevron),
- * each drilling into its own list — the provider-grouped model list over
- * the shared directory, and the effort levels. The trigger (313:14108's
- * ToggleButton) shows both: model name + effort in the caption tone.
+ * each drilling into its own pane — the provider-grouped model list over the
+ * shared directory, and a GPT-style reasoning-level dial whose fill and name
+ * run blue → violet up the ladder. The trigger (313:14108's ToggleButton) shows
+ * both: model name + effort in the caption tone.
  * Model catalogs above four entries show search, which retains focus while
  * ↑/↓ cycle the highlighted result; Enter and Tab accept it. Smaller model
- * catalogs, root panes, and effort panes move focus between rows. Escape and Shift+Tab leave a drilled pane first and otherwise close
- * back to the trigger. A drilled pane focuses the current effort or model
- * search field. Provider headings paint their background only while pinned
- * by scrolling. Clearing a query restores the full list and search focus.
+ * catalogs and root panes move focus between rows; the effort pane focuses its
+ * dial, whose stops are the model's declared levels (a session that chose none
+ * rests at the rail's start) and whose ←/→ (and ↑/↓) step one level, Home/End
+ * jump to the ends, and a pointer drag previews then commits on release. Escape
+ * and Shift+Tab leave a drilled pane first and otherwise close back to the
+ * trigger. A drilled pane focuses the dial, the single-level row, or the model
+ * search field. Provider headings paint their background only while pinned by
+ * scrolling. Clearing a query restores the full list and search focus.
  * Selecting restores trigger focus without a ring until the trigger loses focus
  * or the menu reopens. Mobile devices restore button focus when opening or
  * drilling; model search takes focus only after explicit user input.
@@ -24,8 +29,8 @@
  * transient Toast anchored to the composer card; the in-menu strip with
  * Retry remains the catalog-load surface. While the directory's pending
  * selection is unsettled, the trigger shows a spinner in place of its
- * chevron, and each row whose value that selection carries shows one in place
- * of its check mark.
+ * chevron, a pending row shows one in place of its check mark, and the
+ * effort slider locks.
  */
 import { MenuGroup, MenuSurface, observeStickyMenuGroups } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
@@ -42,15 +47,16 @@ import {
 import type { PropsLocale, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ModelLabelOwner, ModelSelectInjected } from './slots.ts'
 import css from './ModelSelect.module.css'
+import { EffortSlider } from './EffortSlider.tsx'
 import { orderModelProviders } from './provider-order.ts'
 
 /** Which pane the dropdown shows: the two-row root or one drilled-in list. */
 type Pane = 'root' | 'model' | 'effort'
 
-/** One dynamic effort row; undefined means preserve the provider default. */
+/** One dynamic effort row; the slider's stops are the model's declared levels. */
 interface EffortChoice {
   key: string
-  effort: string | undefined
+  effort: string
   label: string
 }
 
@@ -136,18 +142,18 @@ export function ModelSelect(
       : effectiveEffort === undefined
         ? t('effort.providerDefault')
         : reasoning.efforts.find(level => level.id === effectiveEffort)?.name ?? effectiveEffort
+  // The slider offers the model's levels only: the adapter's own default is
+  // not a reasoning level, so a session that has not chosen one rests instead.
   const effortChoices = useMemo<readonly EffortChoice[]>(() => reasoning === undefined
     ? []
-    : [
-      ...reasoning.defaultEffort === undefined
-        ? [{ key: 'provider-default', effort: undefined, label: t('effort.providerDefault') }]
-        : [],
-      ...reasoning.efforts.map((effort: ModelReasoningEffort) => ({
-        key: `effort:${effort.id}`,
-        effort: effort.id,
-        label: effort.name,
-      })),
-    ], [reasoning, t])
+    : reasoning.efforts.map((effort: ModelReasoningEffort) => ({
+      key: `effort:${effort.id}`,
+      effort: effort.id,
+      label: effort.name,
+    })), [reasoning])
+  // A model offering one level has nothing to slide between, so it keeps the
+  // single checkable row instead of a degenerate one-stop slider.
+  const singleEffort = effortChoices.length === 1 ? effortChoices[0] : undefined
   const { pending } = state
   const busy = pending !== null
 
@@ -188,6 +194,14 @@ export function ModelSelect(
     if (intent === 'drill') {
       if (pane === 'model' && showSearch && !isMobileDevice()) {
         searchRef.current?.focus()
+        return
+      }
+      // The slider is the effort pane's one focus stop; a single-level model
+      // keeps the checked row the generic branch below lands on. A slider a
+      // selection in flight disabled leaves the keyboard on the trigger.
+      if (pane === 'effort' && effortChoices.length > 1) {
+        const slider = menuRef.current?.querySelector<HTMLElement>('[role="slider"]:not([aria-disabled="true"])')
+        ;(slider ?? triggerRef.current)?.focus()
         return
       }
       // The checked row is the value in use; a pane without one opens on its
@@ -407,7 +421,7 @@ export function ModelSelect(
     submit(selection)
   }
 
-  const chooseEffort = (effort: string | undefined): void => {
+  const chooseEffort = (effort: string): void => {
     if (state.current === null) return
     if (effectiveEffort === effort) {
       closeAfterSelection()
@@ -416,7 +430,7 @@ export function ModelSelect(
     const selection: ModelSelection = {
       provider: state.current.provider,
       model: state.current.model,
-      ...effort === undefined ? {} : { reasoningEffort: effort },
+      reasoningEffort: effort,
     }
     submit(selection)
   }
@@ -502,8 +516,8 @@ export function ModelSelect(
           id={`${id}-menu`}
           className={css.menu}
           style={menuPos ?? MEASURE_STYLE}
-          role={pane === 'model' ? 'group' : 'menu'}
-          aria-label={t('menu.aria')}
+          role={pane === 'root' ? 'menu' : 'group'}
+          aria-label={pane === 'effort' ? t('menu.effort') : t('menu.aria')}
           aria-busy={state.status === 'loading' || busy}
         >
           {pane === 'root' && (
@@ -638,28 +652,40 @@ export function ModelSelect(
               )}
               {effortChoices.length === 0
                 ? <div className={css.empty}>{t('empty.efforts')}</div>
-                : effortChoices.map(level => (
-                  <button
-                    ref={itemRef()}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={effectiveEffort === level.effort}
-                    className={clsx(css.option, effectiveEffort === level.effort && css.selected)}
-                    key={level.key}
-                    disabled={busy}
-                    onClick={() => { chooseEffort(level.effort) }}
-                  >
-                    <span className={css.optionCopy}>
-                      <span className={css.modelName}>{level.label}</span>
-                    </span>
-                    <span className={css.check}>
-                      {pending !== null && pending.provider === state.current?.provider
-                        && pending.model === state.current.model && pending.reasoningEffort === level.effort
-                        ? <StateDot state="ongoing" />
-                        : effectiveEffort === level.effort ? <IconCheckOutlineRegular /> : null}
-                    </span>
-                  </button>
-                ))}
+                : singleEffort !== undefined
+                  ? (
+                    <button
+                      ref={itemRef()}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={effectiveEffort === singleEffort.effort}
+                      className={clsx(css.option, effectiveEffort === singleEffort.effort && css.selected)}
+                      disabled={busy}
+                      onClick={() => { chooseEffort(singleEffort.effort) }}
+                    >
+                      <span className={css.optionCopy}>
+                        <span className={css.modelName}>{singleEffort.label}</span>
+                      </span>
+                      <span className={css.check}>
+                        {pending !== null && pending.provider === state.current?.provider
+                          && pending.model === state.current.model && pending.reasoningEffort === singleEffort.effort
+                          ? <StateDot state="ongoing" />
+                          : effectiveEffort === singleEffort.effort ? <IconCheckOutlineRegular /> : null}
+                      </span>
+                    </button>
+                  )
+                  : (
+                    <div className={css.effortPane}>
+                      <EffortSlider
+                        levels={effortChoices}
+                        value={effectiveEffort}
+                        onChange={chooseEffort}
+                        label={t('menu.effort')}
+                        restLabel={t('effort.providerDefault')}
+                        disabled={busy}
+                      />
+                    </div>
+                  )}
             </>
           )}
         </MenuSurface>,

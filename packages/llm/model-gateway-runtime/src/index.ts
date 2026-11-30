@@ -5,14 +5,17 @@
  * time through `dsh-llm-retry`, which must be mounted beside this plugin. This
  * listener only advances the route after every recovery listener has declined
  * the failure, so it never competes with the policy that owns the budget.
- * Route order comes from the model-gateway routing table.
+ * Route order comes from the model-gateway routing table, scoped to the failing
+ * Session's zone: zones differ in which models they may use, so a Session only
+ * ever advances through routes authorized for its own zone.
  *
  * @module @deepseek-ai/dsh-model-gateway-runtime
  */
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { ModelSelection, RequestErrorAction } from '@deepseek-ai/dsh-agent'
-import type { ModelGatewayRouteEntry, ModelGatewaySettings, ModelTier } from '@deepseek-ai/dsh-model-gateway'
+import type { ModelGatewayRouteEntry, ModelGatewaySettings, Zone } from '@deepseek-ai/dsh-model-gateway'
+import { compareModelProfiles, type ModelProfile } from '@deepseek-ai/dsh-model-routing'
 import z from '@deepseek-ai/schemastery'
 
 export const name = 'model-gateway-failover'
@@ -28,12 +31,16 @@ export const Config = z.object({}) as unknown as z<Config>
 interface GatewayRoute {
   readonly provider: string
   readonly model: string
-  readonly tier: ModelTier
   readonly order: number
 }
 
-/** Tier preference for failover: expert first, then pool, then local. */
-const TIER_RANK: Readonly<Record<ModelTier, number>> = { expert: 0, pool: 1, local: 2 }
+/** Minimal structural face of the optional Session projection registry. */
+interface SessionZoneSource {
+  snapshot(session: unknown, keys?: readonly string[]): { readonly values: Readonly<Record<string, unknown>> }
+}
+
+/** Profile used when a route has no declared six-dimension profile. */
+const UNDECLARED_LEVEL = 0
 
 /**
  * Failure codes route failover may recover by advancing the chain. Quota codes
@@ -58,20 +65,58 @@ function isSameRoute(left: { provider: string; model: string }, right: { provide
 }
 
 /**
- * Deduplicate the routing table into a stable failover order.
- * @param routing - configured zone × category routing entries.
- * @returns distinct routes ordered by tier preference, then table order.
+ * Resolve the gateway zone a Session fails over in. Only the two dedicated
+ * sidebar zones carry their own boundary; every other value, including the
+ * ordinary `null` record, runs the workspace zone.
+ * @param zone - the Session's recorded `zone` projection value.
+ * @returns the gateway zone whose routing table applies.
  */
-function failoverChain(routing: readonly ModelGatewayRouteEntry[]): GatewayRoute[] {
+function gatewayZoneOf(zone: unknown): Zone {
+  return zone === 'quick-qa' || zone === 'secure' ? zone : 'workspace'
+}
+
+/**
+ * Read one route's declared profile, or an undeclared baseline that sorts last.
+ * @param profiles - configured six-dimension profiles.
+ * @param route - route whose profile is read.
+ * @returns the profile used for ranking.
+ */
+function profileOf(profiles: readonly ModelProfile[], route: { provider: string; model: string }): ModelProfile {
+  return profiles.find(profile => profile.provider === route.provider && profile.model === route.model)
+    ?? { provider: route.provider, model: route.model, level: UNDECLARED_LEVEL as ModelProfile['level'],
+      inputModalities: ['text'], natures: [] }
+}
+
+/**
+ * Deduplicate one zone's routing entries into a stable failover order ranked by
+ * the shared six-dimension profile: intelligence level first, then work-nature
+ * match, then declared speed, then declared price.
+ * @param routing - configured zone routing entries.
+ * @param profiles - six-dimension profiles the ranking reads.
+ * @param zone - data boundary whose chain is resolved.
+ * @param localModels - deployment-declared local model ids the secure zone keeps.
+ * @returns distinct routes in ranking order.
+ */
+function failoverChain(
+  routing: readonly ModelGatewayRouteEntry[],
+  profiles: readonly ModelProfile[],
+  zone: Zone,
+  localModels: readonly string[],
+): GatewayRoute[] {
+  // The secure boundary is residency, not level: keep only declared local models
+  // so a mis-listed remote route can never outrank the local model.
   const seen = new Set<string>()
   const routes: GatewayRoute[] = []
   for (const entry of routing) {
+    if (entry.zone !== zone) continue
+    if (zone === 'secure' && !localModels.includes(entry.model)) continue
     const key = routeKey(entry)
     if (seen.has(key)) continue
     seen.add(key)
-    routes.push({ provider: entry.provider, model: entry.model, tier: entry.tier, order: routes.length })
+    routes.push({ provider: entry.provider, model: entry.model, order: routes.length })
   }
-  return routes.sort((left, right) => TIER_RANK[left.tier] - TIER_RANK[right.tier] || left.order - right.order)
+  return routes.sort((left, right) =>
+    compareModelProfiles(profileOf(profiles, left), profileOf(profiles, right)) || left.order - right.order)
 }
 
 /**
@@ -114,6 +159,11 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     ctx.logger.warn('model-gateway-failover: modelGatewaySettings is not mounted; route failover stays disabled')
     return
   }
+  const projections = ctx.get('sessionProjections') as SessionZoneSource | undefined
+  if (projections === undefined) {
+    ctx.logger.warn('model-gateway-failover: sessionProjections is not mounted; route failover stays disabled')
+    return
+  }
   const listener = ctx.on('agent/request-error', async (payload, next) => {
     const downstream = await settleDownstream(next)
     if (downstream.type === 'error') {
@@ -128,7 +178,8 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     const settings = gateway.current()
     if (!settings.enabled) return undefined
     const live = new Set(ctx.llm.listProviders().map(provider => provider.id))
-    const chain = failoverChain(settings.routing).filter(route => live.has(route.provider))
+    const zone = gatewayZoneOf(projections.snapshot(agent.session, ['zone']).values.zone)
+    const chain = failoverChain(settings.routing, settings.profiles, zone, settings.localModels).filter(route => live.has(route.provider))
     const target = nextRoute(chain, current)
     if (target === undefined) return undefined
     const selection: ModelSelection = { provider: target.provider, model: target.model }

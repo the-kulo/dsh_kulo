@@ -1,0 +1,143 @@
+/* GPT/Codex-style reasoning dial: a 26px pill rail, one notch per level, and a
+   30px knob. The rail carries the whole blue → violet ramp, revealed from the
+   left up to the knob; the level name takes the hue at the knob. */
+
+.slider {
+  /* Keep in sync with KNOB in EffortSlider.tsx. */
+  --dsh-effort-knob: 30px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  margin: 0 12px 8px;
+  color: var(--dsw-alias-label-caption);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+/* The name takes the level's hue; the mix is the stop's place on the ramp. */
+.headerActive {
+  color: color-mix(in oklab, var(--dsw-alias-state-effort-min), var(--dsw-alias-state-effort-max) var(--dsh-effort-mix));
+}
+
+.control {
+  position: relative;
+  height: 26px;
+  margin: 0 12px;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.control:focus-visible {
+  border-radius: var(--dsw-radius-sm);
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+.control[aria-disabled='true'] {
+  cursor: default;
+}
+
+.track {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dsw-alias-state-effort-rail);
+}
+
+/* The rail carries the whole blue → violet ramp; the unfilled mask covers it
+   from the knob rightwards, so dragging reveals more of the rainbow. */
+.fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  corner-shape: round;
+  background: linear-gradient(90deg, var(--dsw-alias-state-effort-min), var(--dsw-alias-state-effort-max));
+}
+
+.mask {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: calc((100% - var(--dsh-effort-knob)) * var(--dsh-effort-pos) + var(--dsh-effort-knob) / 2);
+  border-radius: 0 999px 999px 0;
+  corner-shape: round;
+  background: var(--dsw-alias-state-effort-rail);
+  transition: left .18s cubic-bezier(.2, .8, .2, 1);
+}
+
+.fillRest {
+  opacity: 0;
+}
+
+.maskRest {
+  left: 0;
+}
+
+.dot {
+  position: absolute;
+  top: 50%;
+  left: calc((100% - var(--dsh-effort-knob)) * var(--dsh-effort-tick) + var(--dsh-effort-knob) / 2);
+  width: 4px;
+  height: 4px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--dsw-alias-state-effort-dot);
+  transition: background .18s ease;
+}
+
+.dotPassed {
+  background: var(--dsw-alias-state-effort-dot-passed);
+}
+
+/* The knob's left edge travels the rail, so its centre stays a half-knob from
+   each rounded end and the circle is never clipped. */
+.knob {
+  position: absolute;
+  top: 50%;
+  left: calc((100% - var(--dsh-effort-knob)) * var(--dsh-effort-pos));
+  width: var(--dsh-effort-knob);
+  height: var(--dsh-effort-knob);
+  transform: translateY(-50%);
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--dsw-alias-state-effort-knob);
+  box-shadow: var(--dsw-elevation-soft);
+  transition: left .18s cubic-bezier(.2, .8, .2, 1);
+  pointer-events: none;
+}
+
+/* No offered level in use: an unfilled ring parked at the rail's start. */
+.knobRest {
+  background: transparent;
+  box-shadow: none;
+}
+
+.control[aria-disabled='true'] .knob {
+  background: var(--dsw-alias-bg-skeleton);
+  box-shadow: none;
+}
+
+.control[data-dragging='true'] .mask,
+.control[data-dragging='true'] .knob {
+  transition: none;
+}
+
+.sliderDisabled .header {
+  color: var(--dsw-alias-label-dimmed);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mask,
+  .knob,
+  .dot {
+    transition: none;
+  }
+}

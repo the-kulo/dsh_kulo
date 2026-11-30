@@ -84,7 +84,7 @@ export class SubagentModelSelectionConfig extends Service {
             autoSelect = parentPolicy.autoSelect
             modelCapabilities = parentPolicy.modelCapabilities.map(capability => ({
               ...capability,
-              tags: [...capability.tags],
+              natures: [...capability.natures],
             }))
           }
         }
@@ -124,7 +124,11 @@ export class SubagentModelSelectionConfig extends Service {
       enabled,
       autoSelect,
       allowedModels: allowedModels.map(route => ({ ...route })),
-      modelCapabilities: modelCapabilities.map(cap => ({ ...cap, tags: [...cap.tags] })),
+      modelCapabilities: modelCapabilities.map(cap => ({
+        ...cap,
+        natures: [...cap.natures],
+        inputModalities: [...cap.inputModalities],
+      })),
     }
   }
 

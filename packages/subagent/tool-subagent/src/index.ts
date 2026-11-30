@@ -22,15 +22,16 @@ import {
 import type { SubagentProvider } from '@deepseek-ai/dsh-subagent'
 import {
   assertAllowedModelSelection,
-  classifyTask,
+  classifyDelegationTask,
   hasConfiguredLlmSelection,
   hasDelegationModelRequest,
   preflightChildLlmRoute,
   requestedAgentOptions,
-  selectModelForTask,
+  selectModelForNature,
 } from './model-selection.ts'
-import type { DelegationModelRequest } from './model-selection.ts'
+import type { AllowedModelRoute, DelegationModelRequest, TaskClassifier } from './model-selection.ts'
 import { registerListSubagentModels } from './list-models.ts'
+import { registerOrchestrateTool } from './orchestrate-tool.ts'
 import { SubagentPresetSelection, type PresetSelectionConfig, type PresetSelectionRequest } from './preset-selection.ts'
 import {
   subagentModelSelectionProjectionDefinition,
@@ -197,7 +198,14 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
 
   if (config.modelDiscovery === true) registerListSubagentModels(ctx, subagentModelSelectionProjectionHandle)
 
-  const install = (runtimeCtx: Context): void => {
+  const install = (runtimeCtx: Context, agent?: Agent): void => {
+    // Preset-isolated services are invisible to `ctx.get`; read the Agent's
+    // bound revision first, then fall back to the ambient composition.
+    const presetService = <K extends string & keyof Context>(name: K): Context[K] | undefined => {
+      const scoped = agent === undefined ? undefined : runtimeCtx.get('agentPresets')?.serviceFor(agent, name)
+      return scoped ?? runtimeCtx.get(name)
+    }
+
     // Load order and HMR replacement can change provider availability while
     // this fiber remains active.
     let mounted: { subagentProvider: SubagentProvider; definition: ToolDefinition; disposeTool: () => void } | undefined
@@ -294,20 +302,40 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
             modelRequest,
             modelSelectionEnabled,
           )
+          const orchestration = presetService('subagentOrchestration')
           if (automaticPolicy !== undefined) {
-            const category = classifyTask(args.description, args.prompt)
-            const selected = selectModelForTask(
-              category,
-              automaticPolicy.routes,
-              automaticPolicy.modelCapabilities,
+            const classification = await classifyDelegationTask(
+              presetService('subagentModelRouter') as TaskClassifier | undefined,
+              args.description,
+              args.prompt,
+              exec.signal,
             )
+            let selected: AllowedModelRoute
+            if (orchestration !== undefined) {
+              const plan = await orchestration.plan(
+                parent.session,
+                [{ description: args.description, prompt: args.prompt }],
+                [classification.nature],
+              )
+              const assignment = plan.assignments[0]
+              if (assignment === undefined) throw new Error('subagent orchestration planned no child')
+              selected = assignment.route
+            } else {
+              selected = selectModelForNature(
+                classification.nature,
+                automaticPolicy.routes,
+                automaticPolicy.modelCapabilities,
+              )
+            }
             requestedChildAgentOptions = {
               ...requestedChildAgentOptions,
               provider: selected.provider,
               model: selected.model,
             }
             parent.session.append('subagent/model-auto-selection', {
-              taskCategory: category,
+              taskCategory: classification.category,
+              nature: classification.nature,
+              classifier: classification.source,
               selectedProvider: selected.provider,
               selectedModel: selected.model,
             })
@@ -395,6 +423,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         if (visible[0] !== toolName) return ''
         const names = visible.map(name => `\`${name}\``).join(' or ')
         return `Start independent delegations with ${names} together in one assistant message and continue useful work while they run. When only waiting for their results remains, end your turn instead of sleeping or polling; the next result starts a new turn.`
+          + ' Split policy: implement a single code module directly; for several independent modules, a test suite, or research, call `orchestrate` and let the system decide the split and the model pool; use the discussion room for design debates.'
       },
     })
     runtimeCtx.systemPrompt.context({
@@ -411,6 +440,12 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
           + ` Do not call \`${toolName}\` at this depth; carry out the work directly.`
       },
     })
+
+    // The orchestrate tool is available only where the planner is mounted.
+    const orchestration = presetService('subagentOrchestration')
+    if (orchestration !== undefined) {
+      runtimeCtx.effect(() => registerOrchestrateTool(runtimeCtx, orchestration, { provider: config.provider }))
+    }
   }
 
   const compositionScope = scopeOf(ctx)
@@ -431,7 +466,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     if (existing !== undefined) return existing
     const fiber = candidate.ctx.inject(['tools', 'subagents', 'systemPrompt', 'sessionProjections'], async (runtimeCtx) => {
       await presets.validate(ctx)
-      install(runtimeCtx)
+      install(runtimeCtx, candidate)
     })
     scopedInstalls.set(candidate, fiber)
     return fiber

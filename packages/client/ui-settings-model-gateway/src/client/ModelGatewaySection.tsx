@@ -1,14 +1,15 @@
-/** Settings section for the model gateway routing board, expert quota, and token budget. */
+/** Model gateway settings section for the six-dimension routing topology. */
 
-import { useId, useState } from 'react'
+import { Fragment, useId, useState } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, IconChevronRightOutlineRegular, IconPlusOutlineRegular, Modal, Switch, Tag, Tooltip, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconPlusOutlineRegular, Modal, Switch, Tag, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives'
 import type {
-  GatewayCategory, GatewayRouteEntry, GatewayTier, GatewayZone,
+  GatewayLevel, GatewayModality, GatewayModelProfile, GatewayNature, GatewayRouteEntry, GatewayZone,
   ModelGatewayCardFace, ModelGatewayCardState,
 } from './model-gateway-card-controller.ts'
 import {
-  CATEGORY_OPTIONS, TIER_OPTIONS, ZONE_OPTIONS,
+  COST_OPTIONS, LEVEL_OPTIONS, NATURE_OPTIONS, SPEED_OPTIONS, ZONE_OPTIONS,
+  compareProfiles,
 } from './model-gateway-card-controller.ts'
 import type { ModelGatewayLocaleKey } from './locales.ts'
 import css from './ModelGatewaySection.module.css'
@@ -16,9 +17,8 @@ import css from './ModelGatewaySection.module.css'
 /** Registration-side face for the model gateway settings section. */
 export type ModelGatewaySectionFace = Pick<ModelGatewayCardFace,
   'hooks' | 'toggleEnabled' | 'save' | 'discard'
-  | 'setRouteProvider' | 'setRouteModel' | 'setRouteZone' | 'setRouteCategory' | 'setRouteTier'
+  | 'setRouteProvider' | 'setRouteModel' | 'setRouteZone' | 'setProfileField'
   | 'addRoute' | 'removeRoute'
-  | 'setExpertQuota' | 'setTokenBudget'
 >
 
 /** Framework-derived props for the model gateway settings section. */
@@ -28,17 +28,21 @@ export type ModelGatewaySectionProps = PropsRuntime<'settings.section'>
 
 type Translate = (key: ModelGatewayLocaleKey) => string
 
-/** Tier badge palette: distinct tone per tier, all through `Tag`. */
-const TIER_TONE: Record<GatewayTier, TagTone> = {
-  expert: 'warning',
-  pool: 'info',
-  local: 'success',
+/** Level badge palette: ascending tone from weakest to strongest. */
+const LEVEL_TONE: Record<GatewayLevel, TagTone> = {
+  1: 'neutral',
+  2: 'info',
+  3: 'info',
+  4: 'warning',
+  5: 'warning',
 }
 
-const TIER_COLOR: Record<GatewayTier, string> = {
-  expert: 'var(--dsw-alias-state-warning-primary)',
-  pool: 'var(--dsw-alias-state-info-primary)',
-  local: 'var(--dsw-alias-state-success-primary)',
+const LEVEL_COLOR: Record<GatewayLevel, string> = {
+  1: 'var(--dsw-alias-state-neutral-primary)',
+  2: 'var(--dsw-alias-state-info-primary)',
+  3: 'var(--dsw-alias-state-info-primary)',
+  4: 'var(--dsw-alias-state-warning-primary)',
+  5: 'var(--dsw-alias-state-warning-primary)',
 }
 
 /** Which route the editor is opening: an existing row or a new one per zone. */
@@ -47,7 +51,7 @@ type EditorTarget =
   | { kind: 'create', zone: GatewayZone }
 
 /**
- * Render the model gateway settings form with the routing board, expert quota, and token budget.
+ * Render the model gateway settings form with the six-dimension routing topology.
  * @param props - Locale, the gateway form snapshot, and its actions.
  * @returns the model-gateway settings form.
  */
@@ -60,8 +64,7 @@ export function ModelGatewaySection(props: ModelGatewaySectionProps) {
     onProvider: props.setRouteProvider,
     onModel: props.setRouteModel,
     onZone: props.setRouteZone,
-    onCategory: props.setRouteCategory,
-    onTier: props.setRouteTier,
+    onProfileField: props.setProfileField,
     onRemove: props.removeRoute,
     onAdd: props.addRoute,
   }
@@ -94,82 +97,13 @@ export function ModelGatewaySection(props: ModelGatewaySectionProps) {
                 <p className={css.cardHint}>{t('routingDescription')}</p>
                 <p className={css.cardHint}>{t('routingBoardHint')}</p>
               </div>
-              <RoutingBoard
+              <RoutingTopology
                 state={state}
                 t={t}
                 disabled={!state.writable || state.saving}
                 onEdit={index => { setTarget({ kind: 'edit', index }) }}
                 onAdd={zone => { setTarget({ kind: 'create', zone }) }}
               />
-            </div>
-
-            <div className={css.card}>
-              <div className={css.cardHeader}>
-                <h3 className={css.cardTitle}>{t('expertQuotaTitle')}</h3>
-              </div>
-              <div className={css.numberGrid}>
-                <NumberField
-                  label={t('expertQuotaDailyCallLimit')}
-                  hint={t('expertQuotaDailyCallLimitUnit')}
-                  value={state.expertQuota.dailyCallLimit}
-                  disabled={!state.writable || state.saving}
-                  onChange={value => { props.setExpertQuota('dailyCallLimit', value) }}
-                />
-                <NumberField
-                  label={t('expertQuotaMaxEscalations')}
-                  hint={t('expertQuotaMaxEscalationsUnit')}
-                  value={state.expertQuota.maxEscalationsPerTask}
-                  disabled={!state.writable || state.saving}
-                  onChange={value => { props.setExpertQuota('maxEscalationsPerTask', value) }}
-                />
-                <NumberField
-                  label={t('expertQuotaContextBudget')}
-                  hint={t('expertQuotaContextBudgetUnit')}
-                  value={state.expertQuota.contextBudgetTokens}
-                  disabled={!state.writable || state.saving}
-                  onChange={value => { props.setExpertQuota('contextBudgetTokens', value) }}
-                />
-              </div>
-            </div>
-
-            <div className={css.card}>
-              <div className={css.cardHeader}>
-                <h3 className={css.cardTitle}>{t('tokenBudgetTitle')}</h3>
-                <p className={css.cardHint}>{t('tokenBudgetShareHint')}</p>
-              </div>
-              <div className={css.numberGrid}>
-                <NumberField
-                  label={t('tokenBudgetDailyTotal')}
-                  hint={t('tokenBudgetDailyTotalUnit')}
-                  value={state.tokenBudget.dailyTotal}
-                  disabled={!state.writable || state.saving}
-                  onChange={value => { props.setTokenBudget('dailyTotal', value) }}
-                />
-                <ShareField
-                  label={t('tokenBudgetRegularShare')}
-                  hint={t('tokenBudgetShareHint')}
-                  value={state.tokenBudget.regularShare}
-                  disabled={!state.writable || state.saving}
-                  onChange={value => { props.setTokenBudget('regularShare', value) }}
-                />
-                <ShareField
-                  label={t('tokenBudgetReviewShare')}
-                  hint={t('tokenBudgetShareHint')}
-                  value={state.tokenBudget.reviewShare}
-                  disabled={!state.writable || state.saving}
-                  onChange={value => { props.setTokenBudget('reviewShare', value) }}
-                />
-                <ShareField
-                  label={t('tokenBudgetReserveShare')}
-                  hint={t('tokenBudgetShareHint')}
-                  value={state.tokenBudget.reserveShare}
-                  disabled={!state.writable || state.saving}
-                  onChange={value => { props.setTokenBudget('reserveShare', value) }}
-                />
-              </div>
-              {state.sharesInvalid
-                ? <p className={css.invalid}>{t('tokenBudgetShareInvalid')}</p>
-                : null}
             </div>
 
             {state.conflicted
@@ -194,29 +128,66 @@ export function ModelGatewaySection(props: ModelGatewaySectionProps) {
         )
         : <p className={css.unavailable}>{t('gatewayUnavailable')}</p>}
       {target?.kind === 'edit'
-        ? <EditRouteModal
+        ? (
+          <EditRouteModal
             index={target.index}
             state={state}
             t={t}
             actions={actions}
             onClose={closeEditor}
           />
+        )
         : null}
       {target?.kind === 'create'
-        ? <CreateRouteModal
-            zone={target.zone}
-            state={state}
-            t={t}
-            onClose={closeEditor}
-            onAdd={actions.onAdd}
-          />
+        ? <CreateRouteModal zone={target.zone} state={state} t={t} onClose={closeEditor} onAdd={actions.onAdd} />
         : null}
     </section>
   )
 }
 
-/** Props for the three-zone routing board. */
-interface RoutingBoardProps {
+/** One route node in a zone chain, with its table index and dedupe key. */
+interface ZoneRouteNode {
+  route: GatewayRouteEntry
+  profile: GatewayModelProfile | undefined
+  index: number
+  key: string
+}
+
+/**
+ * Resolve one zone's route chain: routes scoped to that zone, deduplicated by
+ * provider/model so the first table occurrence owns the row, then ordered by the
+ * six-dimension profile (level first, then nature, speed, price).
+ * @param state - staged card snapshot.
+ * @param zone - zone whose chain is resolved.
+ * @returns the zone's distinct routes in ranking order.
+ */
+function zoneChain(state: ModelGatewayCardState, zone: GatewayZone): ZoneRouteNode[] {
+  const seen = new Set<string>()
+  const ordered: ZoneRouteNode[] = []
+  for (const [index, route] of state.routing.entries()) {
+    if (route.zone !== zone) continue
+    const key = `${route.provider} ${route.model}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    const profile = state.profiles.find(candidate =>
+      candidate.provider === route.provider && candidate.model === route.model)
+    ordered.push({ route, profile, index, key })
+  }
+  return ordered.sort((left, right) => {
+    const leftProfile = left.profile
+    const rightProfile = right.profile
+    if (leftProfile === undefined || rightProfile === undefined) {
+      // Undeclared profiles sink to the end, preserving table order among them.
+      const leftRank = leftProfile === undefined ? 1 : 0
+      const rightRank = rightProfile === undefined ? 1 : 0
+      return leftRank - rightRank || left.index - right.index
+    }
+    return compareProfiles(leftProfile, rightProfile) || left.index - right.index
+  })
+}
+
+/** Props for the routing topology. */
+interface RoutingTopologyProps {
   state: ModelGatewayCardState
   t: Translate
   disabled: boolean
@@ -224,87 +195,66 @@ interface RoutingBoardProps {
   onAdd: (zone: GatewayZone) => void
 }
 
-function RoutingBoard(props: RoutingBoardProps) {
+/**
+ * Render one route topology per zone: each lane starts at the request and walks
+ * that zone's own chain in ranking order, matching the runtime profile order,
+ * and owns the route editor entry point.
+ */
+function RoutingTopology(props: RoutingTopologyProps) {
   const { state, t, disabled, onEdit, onAdd } = props
-  const boardId = useId()
   return (
-    <div className={css.board}>
-      {ZONE_OPTIONS.map(zone => {
-        const rows = state.routing
-          .map((route, index) => ({ route, index }))
-          .filter(({ route }) => route.zone === zone.value)
-        const headingId = `${boardId}-${zone.value}`
-        return (
-          <section key={zone.value} className={css.boardColumn} aria-labelledby={headingId}>
-            <header className={css.boardColumnHead}>
-              <h4 id={headingId} className={css.boardColumnTitle}>{t(zone.key)}</h4>
-              <span className={css.boardColumnCount}>{rows.length}</span>
-              <Tooltip label={t('routingAdd')} side="bottom">
+    <div className={css.topology}>
+      <div className={css.lanes}>
+        {ZONE_OPTIONS.map(zone => {
+          const ordered = zoneChain(state, zone.value)
+          return (
+            <section className={css.lane} key={zone.value}>
+              <header className={css.laneHeader}>
+                <h4 className={css.laneTitle}>{t(zone.key)}</h4>
+                <span className={css.laneCount}>{ordered.length}</span>
                 <button
                   type="button"
-                  className={css.boardColumnAdd}
+                  className={css.laneAdd}
                   disabled={disabled}
                   onClick={() => { onAdd(zone.value) }}
-                  aria-label={t('routingAdd')}
                 >
-                  <IconPlusOutlineRegular size={14} />
+                  <IconPlusOutlineRegular size={14} /> {t('routingAdd')}
                 </button>
-              </Tooltip>
-            </header>
-            {rows.length > 0
-              ? (
-                <ul className={css.routeList}>
-                  {rows.map(({ route, index }) => (
-                    <RouteRow
-                      key={index}
-                      route={route}
-                      t={t}
-                      disabled={disabled}
-                      onEdit={() => { onEdit(index) }}
-                    />
+              </header>
+              <div className={css.laneChain}>
+                <span className={css.source}>{t('topologySource')}</span>
+                {ordered.length === 0
+                  ? <span className={css.hint}>{t('routingBoardEmpty')}</span>
+                  : ordered.map(({ route, profile, index, key }) => (
+                    <Fragment key={key}>
+                      <span className={css.edge} aria-hidden="true" />
+                      <button
+                        type="button"
+                        className={css.node}
+                        style={{ '--route-tier-color': LEVEL_COLOR[profile?.level ?? 3] } as React.CSSProperties}
+                        disabled={disabled}
+                        onClick={() => { onEdit(index) }}
+                        title={t('routingBoardHint')}
+                      >
+                        <span className={css.routeTierDot} />
+                        <span className={css.routeModelId}>{route.model}</span>
+                        <span className={css.routeProvider}>{route.provider}</span>
+                        {profile === undefined
+                          ? <Tag tone="neutral">?</Tag>
+                          : (
+                            <Tag tone={LEVEL_TONE[profile.level]}>
+                              {t(`level${profile.level}` as ModelGatewayLocaleKey)}
+                            </Tag>
+                          )}
+                      </button>
+                    </Fragment>
                   ))}
-                </ul>
-              )
-              : <p className={css.zoneEmpty}>{t('routingBoardEmpty')}</p>}
-          </section>
-        )
-      })}
+              </div>
+            </section>
+          )
+        })}
+      </div>
     </div>
-  )
-}
-
-/** Props for one route card on the board. */
-interface RouteCardProps {
-  route: GatewayRouteEntry
-  t: Translate
-  disabled: boolean
-  onEdit: () => void
-}
-
-function RouteRow(props: RouteCardProps) {
-  const { route, t, disabled, onEdit } = props
-  const categoryKey = CATEGORY_OPTIONS.find(opt => opt.value === route.category)?.key
-  const tierKey = TIER_OPTIONS.find(opt => opt.value === route.tier)?.key
-  return (
-    <li>
-      <button
-        type="button"
-        className={css.routeRow}
-        style={{ '--route-tier-color': TIER_COLOR[route.tier] } as React.CSSProperties}
-        disabled={disabled}
-        onClick={onEdit}
-        title={t('routingBoardHint')}
-      >
-        <span className={css.routeTierDot} />
-        <span className={css.routeCategory}>{categoryKey !== undefined ? t(categoryKey) : route.category}</span>
-        <span className={css.routeModelId}>{route.model}</span>
-        <span className={css.routeProvider}>{route.provider}</span>
-        <span className={css.routeRowRight}>
-          <Tag tone={TIER_TONE[route.tier]}>{tierKey !== undefined ? t(tierKey) : route.tier}</Tag>
-          <IconChevronRightOutlineRegular size={14} className={css.routeEditIcon} />
-        </span>
-      </button>
-    </li>
   )
 }
 
@@ -313,10 +263,13 @@ interface RouteEditorActions {
   onProvider: (index: number, provider: string) => void
   onModel: (index: number, model: string) => void
   onZone: (index: number, zone: GatewayZone) => void
-  onCategory: (index: number, category: GatewayCategory) => void
-  onTier: (index: number, tier: GatewayTier) => void
+  onProfileField: (
+    provider: string,
+    model: string,
+    patch: Partial<Omit<GatewayModelProfile, 'provider' | 'model'>>,
+  ) => void
   onRemove: (index: number) => void
-  onAdd: (seed: { zone: GatewayZone, category: GatewayCategory, provider?: string, model?: string, tier?: GatewayTier }) => void
+  onAdd: (seed: { zone: GatewayZone, provider?: string, model?: string }) => void
 }
 
 /** Props for the edit-route modal. */
@@ -334,6 +287,8 @@ function EditRouteModal(props: EditRouteModalProps) {
   const route = state.routing[index]
   if (route === undefined) return null
   const disabled = !state.writable || state.saving
+  const profile = state.profiles.find(candidate =>
+    candidate.provider === route.provider && candidate.model === route.model)
   const modelOptions = state.catalogModels.get(route.provider)
     ?? [...new Set([...state.catalogModels.values()].flat())]
   return (
@@ -368,15 +323,6 @@ function EditRouteModal(props: EditRouteModalProps) {
           t={t}
           onChange={value => { actions.onZone(index, value as GatewayZone) }}
         />
-        <SelectField
-          id={`${id}-category`}
-          label={t('routingCategory')}
-          value={route.category}
-          disabled={disabled}
-          options={CATEGORY_OPTIONS}
-          t={t}
-          onChange={value => { actions.onCategory(index, value as GatewayCategory) }}
-        />
         <CatalogSelectField
           id={`${id}-provider`}
           label={t('routingProvider')}
@@ -397,27 +343,158 @@ function EditRouteModal(props: EditRouteModalProps) {
           t={t}
           onChange={value => { actions.onModel(index, value) }}
         />
-        <SelectField
-          id={`${id}-tier`}
-          label={t('routingTier')}
-          value={route.tier}
+        <ProfileFields
+          idPrefix={id}
+          profile={profile}
           disabled={disabled}
-          options={TIER_OPTIONS}
           t={t}
-          onChange={value => { actions.onTier(index, value as GatewayTier) }}
+          onChange={patch => { actions.onProfileField(route.provider, route.model, patch) }}
         />
       </div>
     </Modal>
   )
 }
 
-/** Props for the create-route modal. */
+/** Props for the six-dimension profile editor. */
+interface ProfileFieldsProps {
+  idPrefix: string
+  profile: GatewayModelProfile | undefined
+  disabled: boolean
+  t: Translate
+  onChange: (patch: Partial<Omit<GatewayModelProfile, 'provider' | 'model'>>) => void
+}
+
+/**
+ * Render the six-dimension editor for one route's profile.
+ * @param props - Profile value, locale, and the patch callback.
+ * @returns the profile fields.
+ */
+function ProfileFields(props: ProfileFieldsProps) {
+  const { idPrefix, profile, disabled, t, onChange } = props
+  const level = profile?.level ?? 3
+  const cost = profile?.cost ?? ''
+  const speed = profile?.speed ?? ''
+  const contextWindow = profile?.contextWindow
+  const modalities = profile?.inputModalities ?? []
+  const natures = profile?.natures ?? []
+  return (
+    <fieldset className={css.profileFields}>
+      <legend>{t('profileTitle')}</legend>
+      <p className={css.fieldHint}>{t('profileHint')}</p>
+      <SelectField
+        id={`${idPrefix}-level`}
+        label={t('level')}
+        value={String(level)}
+        disabled={disabled}
+        options={LEVEL_OPTIONS}
+        t={t}
+        onChange={value => { onChange({ level: Number(value) as GatewayLevel }) }}
+      />
+      <div className={css.fieldRow}>
+        <SelectField
+          id={`${idPrefix}-cost`}
+          label={t('cost')}
+          value={cost}
+          disabled={disabled}
+          options={[{ value: '', key: 'costUndeclared' }, ...COST_OPTIONS]}
+          t={t}
+          onChange={value => { onChange({ cost: value === '' ? undefined : value as GatewayModelProfile['cost'] }) }}
+        />
+        <SelectField
+          id={`${idPrefix}-speed`}
+          label={t('speed')}
+          value={speed}
+          disabled={disabled}
+          options={[{ value: '', key: 'speedUndeclared' }, ...SPEED_OPTIONS]}
+          t={t}
+          onChange={value => { onChange({ speed: value === '' ? undefined : value as GatewayModelProfile['speed'] }) }}
+        />
+      </div>
+      <label className={css.fieldLabel} htmlFor={`${idPrefix}-context`}>
+        <span className={css.fieldLabelText}>{t('contextWindow')}</span>
+        <input
+          id={`${idPrefix}-context`}
+          className={css.input}
+          type="number"
+          min={1}
+          step={1}
+          placeholder={t('contextWindowUndeclared')}
+          value={contextWindow ?? ''}
+          disabled={disabled}
+          onChange={event => {
+            const raw = event.target.value
+            onChange({ contextWindow: raw === '' ? undefined : Number(raw) })
+          }}
+        />
+      </label>
+      <CheckboxGroup
+        idPrefix={`${idPrefix}-modality`}
+        legend={t('modalities')}
+        options={[
+          { value: 'text', key: 'modalityText' },
+          { value: 'image', key: 'modalityImage' },
+        ]}
+        values={modalities}
+        disabled={disabled}
+        t={t}
+        onChange={values => { onChange({ inputModalities: values as GatewayModality[] }) }}
+      />
+      <CheckboxGroup
+        idPrefix={`${idPrefix}-nature`}
+        legend={t('natures')}
+        options={NATURE_OPTIONS}
+        values={natures}
+        disabled={disabled}
+        t={t}
+        onChange={values => { onChange({ natures: values as GatewayNature[] }) }}
+      />
+    </fieldset>
+  )
+}
+
+/** Props for a checkbox group. */
+interface CheckboxGroupProps {
+  idPrefix: string
+  legend: string
+  options: readonly { value: string, key: ModelGatewayLocaleKey }[]
+  values: readonly string[]
+  disabled: boolean
+  t: Translate
+  onChange: (values: string[]) => void
+}
+
+function CheckboxGroup(props: CheckboxGroupProps) {
+  const { idPrefix, legend, options, values, disabled, t, onChange } = props
+  return (
+    <fieldset className={css.checkboxGroup}>
+      <legend>{legend}</legend>
+      {options.map(option => (
+        <label className={css.checkboxLabel} key={option.value}>
+          <input
+            id={`${idPrefix}-${option.value}`}
+            type="checkbox"
+            checked={values.includes(option.value)}
+            disabled={disabled}
+            onChange={event => {
+              onChange(event.target.checked
+                ? [...values, option.value]
+                : values.filter(value => value !== option.value))
+            }}
+          />
+          <span>{t(option.key)}</span>
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
+/** Props for a create-route modal. */
 interface CreateRouteModalProps {
   zone: GatewayZone
   state: ModelGatewayCardState
   t: Translate
   onClose: () => void
-  onAdd: (seed: { zone: GatewayZone, category: GatewayCategory, provider?: string, model?: string, tier?: GatewayTier }) => void
+  onAdd: (seed: { zone: GatewayZone, provider?: string, model?: string }) => void
 }
 
 function CreateRouteModal(props: CreateRouteModalProps) {
@@ -426,10 +503,8 @@ function CreateRouteModal(props: CreateRouteModalProps) {
   const firstModels = firstProvider === '' ? [] : state.catalogModels.get(firstProvider) ?? []
   const firstModel = firstModels[0] ?? ''
   const [zone, setZone] = useState<GatewayZone>(initialZone)
-  const [category, setCategory] = useState<GatewayCategory>('simple')
   const [provider, setProvider] = useState<string>(firstProvider)
   const [model, setModel] = useState<string>(firstModel)
-  const [tier, setTier] = useState<GatewayTier>('pool')
   const id = useId()
   const modelOptions = state.catalogModels.get(provider)
     ?? [...new Set([...state.catalogModels.values()].flat())]
@@ -443,7 +518,7 @@ function CreateRouteModal(props: CreateRouteModalProps) {
       footer={(
         <div className={css.modalFooter}>
           <Button variant="ghost" onClick={onClose}>{t('close')}</Button>
-          <Button variant="primary" onClick={() => { onAdd({ zone, category, provider, model, tier }); onClose() }}>
+          <Button variant="primary" onClick={() => { onAdd({ zone, provider, model }); onClose() }}>
             {t('routeCreate')}
           </Button>
         </div>
@@ -458,15 +533,6 @@ function CreateRouteModal(props: CreateRouteModalProps) {
           options={ZONE_OPTIONS}
           t={t}
           onChange={value => { setZone(value as GatewayZone) }}
-        />
-        <SelectField
-          id={`${id}-category`}
-          label={t('routingCategory')}
-          value={category}
-          disabled={false}
-          options={CATEGORY_OPTIONS}
-          t={t}
-          onChange={value => { setCategory(value as GatewayCategory) }}
         />
         <CatalogSelectField
           id={`${id}-provider`}
@@ -490,15 +556,6 @@ function CreateRouteModal(props: CreateRouteModalProps) {
           status={state.catalogStatus}
           t={t}
           onChange={setModel}
-        />
-        <SelectField
-          id={`${id}-tier`}
-          label={t('routingTier')}
-          value={tier}
-          disabled={false}
-          options={TIER_OPTIONS}
-          t={t}
-          onChange={value => { setTier(value as GatewayTier) }}
         />
       </div>
     </Modal>
@@ -582,71 +639,6 @@ function SelectField(props: SelectFieldProps) {
           <option key={opt.value} value={opt.value}>{t(opt.key)}</option>
         ))}
       </select>
-    </label>
-  )
-}
-
-/** Props for a whole-number field with an optional unit hint. */
-interface NumberFieldProps {
-  label: string
-  hint: string
-  value: number
-  disabled: boolean
-  onChange: (value: number) => void
-}
-
-function NumberField(props: NumberFieldProps) {
-  return (
-    <label className={css.fieldLabel}>
-      <span className={css.fieldLabelText}>{props.label}</span>
-      <span className={css.fieldInputRow}>
-        <input
-          className={css.numberInput}
-          type="number"
-          min={0}
-          step={1}
-          value={props.value}
-          disabled={props.disabled}
-          onChange={event => {
-            const parsed = Number.parseInt(event.target.value, 10)
-            if (Number.isSafeInteger(parsed) && parsed >= 0) props.onChange(parsed)
-          }}
-        />
-        <span className={css.fieldUnit}>{props.hint}</span>
-      </span>
-    </label>
-  )
-}
-
-/** Props for a fractional share field with a hint. */
-interface ShareFieldProps {
-  label: string
-  hint: string
-  value: number
-  disabled: boolean
-  onChange: (value: number) => void
-}
-
-function ShareField(props: ShareFieldProps) {
-  return (
-    <label className={css.fieldLabel}>
-      <span className={css.fieldLabelText}>{props.label}</span>
-      <span className={css.fieldInputRow}>
-        <input
-          className={css.numberInput}
-          type="number"
-          min={0}
-          max={1}
-          step={0.01}
-          value={props.value}
-          disabled={props.disabled}
-          onChange={event => {
-            const parsed = Number.parseFloat(event.target.value)
-            if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= 1) props.onChange(parsed)
-          }}
-        />
-        <span className={css.fieldUnit}>{props.hint}</span>
-      </span>
     </label>
   )
 }

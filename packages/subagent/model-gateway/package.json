@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-model-gateway",
-  "description": "Pure-logic model-call gateway strategy engine: zone isolation, tier routing, escalation, and budget allocation",
+  "description": "Model-call gateway settings: zone-scoped route table ranked by shared six-dimension profiles",
   "version": "0.2.1-rc.3",
   "publishConfig": {
     "access": "public"
@@ -36,12 +36,14 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~"
+    "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-model-routing": "workspace:*"
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "workspace:~"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "workspace:~"
+    "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-model-routing": "workspace:*"
   }
 }

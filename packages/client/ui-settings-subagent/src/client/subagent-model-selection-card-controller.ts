@@ -14,12 +14,22 @@ export interface AllowedSubagentModel {
   model: string
 }
 
-/** Specialties, declared cost/speed, and automatic availability for one exact route. */
+/** Work natures a model may serve; mirrors the Host model-pool vocabulary. */
+export const MODEL_WORK_NATURES = ['code', 'test', 'research', 'discussion', 'sensitive', 'simple'] as const
+
+/** One work nature. */
+export type ModelWorkNature = typeof MODEL_WORK_NATURES[number]
+
+/** Work natures, declared cost/speed, and automatic availability for one exact route. */
 export interface ModelCapabilityTag {
   provider: string
   model: string
-  /** Declared specialties; routing matches flash, code, and reasoning case-insensitively. */
-  tags: string[]
+  /** Intelligence level 1–5; higher wins first. */
+  level: 1 | 2 | 3 | 4 | 5
+  /** Work natures this model serves; automatic routing filters on this list. */
+  natures: ModelWorkNature[]
+  /** Accepted input modalities; default text-only. */
+  inputModalities: ('text' | 'image')[]
   autoSelectable: boolean
   /** Explicit precedence among same-specialty candidates; higher wins, defaults to 0. */
   priority?: number | undefined
@@ -27,6 +37,10 @@ export interface ModelCapabilityTag {
   cost?: 'free' | 'low' | 'standard' | 'high' | undefined
   /** Declared relative speed tier; undeclared sorts after every declared tier. */
   speed?: 'fast' | 'balanced' | 'slow' | undefined
+  /** Declared context window; undeclared means the live directory value. */
+  contextWindow?: number | undefined
+  /** Concurrency pool a fan-out spreads across; undeclared uses the provider id. */
+  pool?: string | undefined
 }
 
 /** Aggregated seven-day requests and tokens for one exact route. */
@@ -67,7 +81,7 @@ export interface SubagentModelSelectionSettings {
   allowedModels: AllowedSubagentModel[]
   /** Whether automatic model assignment by task category is active. */
   autoSelect: boolean
-  /** Provider/model entries with capability tags that auto-selection resolves against. */
+  /** Provider/model entries with work-nature metadata that auto-selection resolves against. */
   modelCapabilities: ModelCapabilityTag[]
 }
 
@@ -118,18 +132,26 @@ export interface SubagentModelSelectionCardFace {
   toggleEnabled: () => void
   /** Stage one exact route as allowed or denied. */
   toggleModel: (key: string) => void
-  /** Stage whether automatic model selection by capability tags is active. */
+  /** Stage whether automatic model selection by work nature is active. */
   toggleAutoSelect: () => void
   /** Stage whether one allowed route is available for automatic selection. */
   toggleAutoSelectable: (key: string) => void
-  /** Replace the capability tags for one allowed route. */
-  setCapabilityTags: (key: string, tags: string) => void
+  /** Replace the work natures for one allowed route. */
+  setCapabilityNatures: (key: string, natures: readonly ModelWorkNature[]) => void
   /** Replace the routing priority for one allowed route. */
   setCapabilityPriority: (key: string, priority: string) => void
+  /** Replace the intelligence level (1–5) for one allowed route. */
+  setCapabilityLevel: (key: string, level: string) => void
+  /** Replace the declared context window; empty undeclares it. */
+  setCapabilityContextWindow: (key: string, contextWindow: string) => void
+  /** Replace the accepted input modalities. */
+  setCapabilityModalities: (key: string, modalities: readonly string[]) => void
   /** Replace the declared price tier; an empty value undeclares it. */
   setCapabilityCost: (key: string, cost: string) => void
   /** Replace the declared speed tier; an empty value undeclares it. */
   setCapabilitySpeed: (key: string, speed: string) => void
+  /** Replace the concurrency pool; an empty value undeclares it. */
+  setCapabilityPool: (key: string, pool: string) => void
   /** Retry the adapter directory. */
   retryCatalog: () => void
   /** Persist the switch, routes, and capability metadata as one revision-fenced mutation. */
@@ -203,8 +225,8 @@ function sameRoutes(left: readonly AllowedSubagentModel[], right: readonly Allow
 function sameCapabilities(left: readonly ModelCapabilityTag[], right: readonly ModelCapabilityTag[]): boolean {
   if (left.length !== right.length) return false
   const capabilityKey = (cap: ModelCapabilityTag): string =>
-    `${cap.provider}\0${cap.model}\0${cap.tags.join(',')}\0${cap.autoSelectable}`
-    + `\0${String(cap.priority)}\0${String(cap.cost)}\0${String(cap.speed)}`
+    `${cap.provider}\0${cap.model}\0${cap.natures.join(',')}\0${cap.autoSelectable}`
+    + `\0${String(cap.priority)}\0${String(cap.cost)}\0${String(cap.speed)}\0${String(cap.pool)}`
   const rightKeys = new Set(right.map(capabilityKey))
   return left.every(cap => rightKeys.has(capabilityKey(cap)))
 }
@@ -307,10 +329,14 @@ export class SubagentModelSelectionCardController {
       discard: () => { this.discard() },
       toggleAutoSelect: () => { this.toggleAutoSelect() },
       toggleAutoSelectable: (key) => { this.toggleAutoSelectable(key) },
-      setCapabilityTags: (key, tags) => { this.setCapabilityTags(key, tags) },
+      setCapabilityNatures: (key, natures) => { this.setCapabilityNatures(key, natures) },
       setCapabilityPriority: (key, priority) => { this.setCapabilityPriority(key, priority) },
+      setCapabilityLevel: (key, level) => { this.setCapabilityLevel(key, level) },
+      setCapabilityContextWindow: (key, contextWindow) => { this.setCapabilityContextWindow(key, contextWindow) },
+      setCapabilityModalities: (key, modalities) => { this.setCapabilityModalities(key, modalities) },
       setCapabilityCost: (key, cost) => { this.setCapabilityCost(key, cost) },
       setCapabilitySpeed: (key, speed) => { this.setCapabilitySpeed(key, speed) },
+      setCapabilityPool: (key, pool) => { this.setCapabilityPool(key, pool) },
     }
   }
 
@@ -341,7 +367,7 @@ export class SubagentModelSelectionCardController {
       this.draftModelCapabilities = new Map(
         snapshot.value?.modelCapabilities.map(capability => [
           subagentModelKey(capability),
-          { ...capability, tags: [...capability.tags] },
+          { ...capability, natures: [...capability.natures] },
         ]) ?? [],
       )
       this.draftRevision = snapshot.revision
@@ -391,8 +417,12 @@ export class SubagentModelSelectionCardController {
       ...current === undefined ? {} : current,
       provider: candidate.provider,
       model: candidate.model,
-      tags: [...current?.tags ?? []],
+      natures: [...current?.natures ?? []],
       autoSelectable: current?.autoSelectable ?? true,
+      // Legacy drafts predate the six dimensions; level 3 and text-only are the
+      // historical baseline.
+      level: current?.level ?? 3,
+      inputModalities: [...current?.inputModalities ?? ['text']],
     }))
     this.failed = false
     this.publish()
@@ -402,9 +432,8 @@ export class SubagentModelSelectionCardController {
     this.editCapability(key, capability => ({ ...capability, autoSelectable: !capability.autoSelectable }))
   }
 
-  private setCapabilityTags(key: string, tags: string): void {
-    const parsed = tags.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0)
-    this.editCapability(key, capability => ({ ...capability, tags: parsed }))
+  private setCapabilityNatures(key: string, natures: readonly ModelWorkNature[]): void {
+    this.editCapability(key, capability => ({ ...capability, natures: [...natures] }))
   }
 
   private setCapabilityPriority(key: string, priority: string): void {
@@ -418,8 +447,33 @@ export class SubagentModelSelectionCardController {
     this.editCapability(key, capability => ({ ...capability, cost: parseCapabilityCost(cost) }))
   }
 
+  private setCapabilityLevel(key: string, level: string): void {
+    if (!/^[1-5]$/.test(level)) return
+    this.editCapability(key, capability => ({ ...capability, level: Number(level) as ModelCapabilityTag['level'] }))
+  }
+
+  private setCapabilityContextWindow(key: string, contextWindow: string): void {
+    const trimmed = contextWindow.trim()
+    if (trimmed !== '' && !/^\d+$/.test(trimmed)) return
+    const parsed = trimmed === '' ? undefined : Number(trimmed)
+    if (parsed !== undefined && (!Number.isSafeInteger(parsed) || parsed <= 0)) return
+    this.editCapability(key, capability => ({ ...capability, contextWindow: parsed }))
+  }
+
+  private setCapabilityModalities(key: string, modalities: readonly string[]): void {
+    this.editCapability(key, capability => ({
+      ...capability,
+      inputModalities: modalities.filter(modality => modality === 'text' || modality === 'image'),
+    }))
+  }
+
   private setCapabilitySpeed(key: string, speed: string): void {
     this.editCapability(key, capability => ({ ...capability, speed: parseCapabilitySpeed(speed) }))
+  }
+
+  private setCapabilityPool(key: string, pool: string): void {
+    const parsed = pool.trim()
+    this.editCapability(key, capability => ({ ...capability, pool: parsed === '' ? undefined : parsed }))
   }
 
   private clearDraft(): void {
@@ -459,7 +513,7 @@ export class SubagentModelSelectionCardController {
   private currentCapabilities(): ModelCapabilityTag[] {
     return this.scope.getSnapshot().value?.modelCapabilities.map(capability => ({
       ...capability,
-      tags: [...capability.tags],
+      natures: [...capability.natures],
     })) ?? []
   }
 
@@ -467,7 +521,7 @@ export class SubagentModelSelectionCardController {
     if (this.draftModelCapabilities === undefined) return this.currentCapabilities()
     return [...this.draftModelCapabilities.values()].map(capability => ({
       ...capability,
-      tags: [...capability.tags],
+      natures: [...capability.natures],
     }))
   }
 
@@ -507,11 +561,12 @@ export class SubagentModelSelectionCardController {
         value: desiredCaps.map(cap => ({
           provider: cap.provider,
           model: cap.model,
-          tags: [...cap.tags],
+          natures: [...cap.natures],
           autoSelectable: cap.autoSelectable,
           ...cap.priority === undefined ? {} : { priority: cap.priority },
           ...cap.cost === undefined ? {} : { cost: cap.cost },
           ...cap.speed === undefined ? {} : { speed: cap.speed },
+          ...cap.pool === undefined ? {} : { pool: cap.pool },
         })),
       },
     ], this.draftRevision)

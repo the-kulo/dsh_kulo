@@ -30,11 +30,14 @@ const selectedCandidate: SubagentModelCandidate = {
   capability: {
     provider: 'lakala',
     model: 'TC-kimi-k3',
-    tags: ['code', 'reasoning'],
+    level: 3,
+    natures: ['code', 'research'],
+    inputModalities: ['text'],
     autoSelectable: true,
     priority: 5,
     cost: 'high',
     speed: 'balanced',
+    pool: 'poolA',
   } satisfies ModelCapabilityTag,
 }
 
@@ -46,7 +49,14 @@ const bareCandidate: SubagentModelCandidate = {
   modelName: 'K2',
   available: true,
   selected: true,
-  capability: { provider: 'kimi', model: 'k2', tags: ['flash'], autoSelectable: true },
+  capability: {
+    provider: 'kimi',
+    model: 'k2',
+    level: 3,
+    natures: ['simple'],
+    inputModalities: ['text'],
+    autoSelectable: true,
+  },
 }
 
 const usageOf = (requests: number, totalTokens: number): ModelUsageSummary => ({ requests, totalTokens })
@@ -77,10 +87,14 @@ function makeActions() {
     retryCatalog: vi.fn(),
     toggleAutoSelect: vi.fn(),
     toggleAutoSelectable: vi.fn(),
-    setCapabilityTags: vi.fn(),
+    setCapabilityNatures: vi.fn(),
     setCapabilityPriority: vi.fn(),
+    setCapabilityLevel: vi.fn(),
+    setCapabilityContextWindow: vi.fn(),
+    setCapabilityModalities: vi.fn(),
     setCapabilityCost: vi.fn(),
     setCapabilitySpeed: vi.fn(),
+    setCapabilityPool: vi.fn(),
   }
 }
 
@@ -104,6 +118,10 @@ describe('SubagentModelSelectionFields', () => {
     expect(screen.getByRole('spinbutton', { name: labelOf(selectedCandidate, en.subagentModelSelectionCapabilityPriority) })).toBeTruthy()
     expect(screen.getByRole('combobox', { name: labelOf(selectedCandidate, en.subagentModelSelectionCapabilityCost) })).toBeTruthy()
     expect(screen.getByRole('combobox', { name: labelOf(selectedCandidate, en.subagentModelSelectionCapabilitySpeed) })).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: labelOf(selectedCandidate, en.subagentModelSelectionCapabilityPool) })).toBeTruthy()
+    expect(screen.getByRole('checkbox', {
+      name: `${en.subagentModelSelectionNatureCode} ${selectedCandidate.provider}/${selectedCandidate.model}`,
+    })).toBeTruthy()
     expect(screen.getByText('42 requests · 123456 tokens')).toBeTruthy()
   })
 
@@ -138,18 +156,30 @@ describe('SubagentModelSelectionFields', () => {
     const speed = screen.getByRole('combobox', {
       name: labelOf(selectedCandidate, en.subagentModelSelectionCapabilitySpeed),
     }) as HTMLSelectElement
+    const pool = screen.getByRole('textbox', {
+      name: labelOf(selectedCandidate, en.subagentModelSelectionCapabilityPool),
+    }) as HTMLInputElement
+    const codeNature = screen.getByRole('checkbox', {
+      name: `${en.subagentModelSelectionNatureCode} ${selectedCandidate.provider}/${selectedCandidate.model}`,
+    }) as HTMLInputElement
     expect(priority.value).toBe('5')
     expect(cost.value).toBe('high')
     expect(speed.value).toBe('balanced')
+    expect(pool.value).toBe('poolA')
+    expect(codeNature.checked).toBe(true)
     fireEvent.change(priority, { target: { value: '-3' } })
     fireEvent.change(cost, { target: { value: 'free' } })
     fireEvent.change(speed, { target: { value: '' } })
+    fireEvent.change(pool, { target: { value: 'poolB' } })
+    fireEvent.click(codeNature)
     expect(actions.setCapabilityPriority).toHaveBeenCalledWith(selectedCandidate.key, '-3')
     expect(actions.setCapabilityCost).toHaveBeenCalledWith(selectedCandidate.key, 'free')
     expect(actions.setCapabilitySpeed).toHaveBeenCalledWith(selectedCandidate.key, '')
+    expect(actions.setCapabilityPool).toHaveBeenCalledWith(selectedCandidate.key, 'poolB')
+    expect(actions.setCapabilityNatures).toHaveBeenCalledWith(selectedCandidate.key, ['research'])
   })
 
-  it('leaves undeclared tiers empty and shows priority as zero', () => {
+  it('leaves undeclared tiers and the pool empty and shows priority as zero', () => {
     renderFields({ candidates: [bareCandidate], usage: new Map() })
     expect((screen.getByRole('spinbutton', {
       name: labelOf(bareCandidate, en.subagentModelSelectionCapabilityPriority),
@@ -160,5 +190,8 @@ describe('SubagentModelSelectionFields', () => {
     expect((screen.getByRole('combobox', {
       name: labelOf(bareCandidate, en.subagentModelSelectionCapabilitySpeed),
     }) as HTMLSelectElement).value).toBe('')
+    expect((screen.getByRole('textbox', {
+      name: labelOf(bareCandidate, en.subagentModelSelectionCapabilityPool),
+    }) as HTMLInputElement).value).toBe('')
   })
 })

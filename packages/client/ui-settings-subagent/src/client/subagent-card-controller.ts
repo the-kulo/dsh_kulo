@@ -16,10 +16,14 @@ export interface SubagentCardFace {
   retryCatalog: SubagentModelSelectionCardFace['retryCatalog']
   toggleAutoSelect: SubagentModelSelectionCardFace['toggleAutoSelect']
   toggleAutoSelectable: SubagentModelSelectionCardFace['toggleAutoSelectable']
-  setCapabilityTags: SubagentModelSelectionCardFace['setCapabilityTags']
+  setCapabilityNatures: SubagentModelSelectionCardFace['setCapabilityNatures']
   setCapabilityPriority: SubagentModelSelectionCardFace['setCapabilityPriority']
+  setCapabilityLevel: SubagentModelSelectionCardFace['setCapabilityLevel']
+  setCapabilityContextWindow: SubagentModelSelectionCardFace['setCapabilityContextWindow']
+  setCapabilityModalities: SubagentModelSelectionCardFace['setCapabilityModalities']
   setCapabilityCost: SubagentModelSelectionCardFace['setCapabilityCost']
   setCapabilitySpeed: SubagentModelSelectionCardFace['setCapabilitySpeed']
+  setCapabilityPool: SubagentModelSelectionCardFace['setCapabilityPool']
   /** Save valid drafts through their owning namespace controllers. */
   save: () => void
   /** Discard both drafts without changing persisted settings. */
@@ -67,10 +71,14 @@ export function subagentCardFace(
     retryCatalog: models.retryCatalog,
     toggleAutoSelect: models.toggleAutoSelect,
     toggleAutoSelectable: models.toggleAutoSelectable,
-    setCapabilityTags: models.setCapabilityTags,
+    setCapabilityNatures: models.setCapabilityNatures,
     setCapabilityPriority: models.setCapabilityPriority,
+    setCapabilityLevel: models.setCapabilityLevel,
+    setCapabilityContextWindow: models.setCapabilityContextWindow,
+    setCapabilityModalities: models.setCapabilityModalities,
     setCapabilityCost: models.setCapabilityCost,
     setCapabilitySpeed: models.setCapabilitySpeed,
+    setCapabilityPool: models.setCapabilityPool,
     save: () => {
       const limitState = limits.hooks.subagentLimitsCard.getSnapshot()
       const modelState = models.hooks.subagentModelSelectionCard.getSnapshot()

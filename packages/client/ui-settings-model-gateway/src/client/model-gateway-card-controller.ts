@@ -11,60 +11,63 @@ export const MODEL_GATEWAY_NS = 'model-gateway-settings'
 /** Zone values the routing table accepts. */
 export type GatewayZone = 'workspace' | 'quick-qa' | 'secure'
 
-/** Category values the routing table accepts. */
-export type GatewayCategory = 'sensitive' | 'test' | 'backend' | 'frontend' | 'sql' | 'release' | 'reasoning' | 'simple'
+/** Declared relative price tier. */
+export type GatewayCostTier = 'free' | 'low' | 'standard' | 'high'
 
-/** Tier values the routing table accepts. */
-export type GatewayTier = 'expert' | 'pool' | 'local'
+/** Declared relative speed tier. */
+export type GatewaySpeedTier = 'fast' | 'balanced' | 'slow'
 
-/** One editable zone × category → model routing entry. */
+/** Request modality a route accepts. */
+export type GatewayModality = 'text' | 'image'
+
+/** Work nature a route serves. */
+export type GatewayNature = 'code' | 'test' | 'research' | 'discussion' | 'sensitive' | 'simple'
+
+/** Intelligence level 1–5; higher wins first. */
+export type GatewayLevel = 1 | 2 | 3 | 4 | 5
+
+/** One editable zone → model routing entry. Order comes from the model profile. */
 export interface GatewayRouteEntry {
   /** Data-boundary zone this route governs. */
   zone: GatewayZone
-  /** Task category that drives this routing decision. */
-  category: GatewayCategory
   /** Registered LLM provider id. */
   provider: string
   /** Provider-owned exact model id. */
   model: string
-  /** Model tier of this route. */
-  tier: GatewayTier
 }
 
-/** Expert-tier daily quota and escalation limits. */
-export interface GatewayExpertQuota {
-  /** Maximum expert-model invocations per UTC day. */
-  dailyCallLimit: number
-  /** Maximum escalation steps for a single task. */
-  maxEscalationsPerTask: number
-  /** Maximum context-window token budget for one expert escalation round. */
-  contextBudgetTokens: number
-}
-
-/** Pool-tier daily token budget allocation. */
-export interface GatewayTokenBudget {
-  /** Total daily pool token budget. */
-  dailyTotal: number
-  /** Fraction allocated to routine execution. */
-  regularShare: number
-  /** Fraction allocated to complex review. */
-  reviewShare: number
-  /** Fraction reserved for spikes. */
-  reserveShare: number
+/** The six routing dimensions for one exact route, edited on this page. */
+export interface GatewayModelProfile {
+  /** Registered LLM provider id. */
+  provider: string
+  /** Provider-owned exact model id. */
+  model: string
+  /** Intelligence level 1–5; higher wins first. */
+  level: GatewayLevel
+  /** Declared relative price tier; undefined sorts last. */
+  cost?: GatewayCostTier | undefined
+  /** Declared relative speed tier; undefined sorts last. */
+  speed?: GatewaySpeedTier | undefined
+  /** Declared context window; undefined uses the live directory value. */
+  contextWindow?: number | undefined
+  /** Accepted input modalities. */
+  inputModalities: GatewayModality[]
+  /** Work natures this route serves. */
+  natures: GatewayNature[]
 }
 
 /** Settings document stored for the model gateway. */
 export interface ModelGatewaySettingsValue {
   /** Whether the gateway routing policy is active. */
   enabled: boolean
-  /** User-editable zone × category → model routing table. */
+  /** User-editable zone → model routing table. */
   routing: GatewayRouteEntry[]
+  /** Six-dimension profile per exact route. */
+  profiles?: GatewayModelProfile[]
   /** Deployment default routing table used while the user routing is empty. */
   defaultRouting?: GatewayRouteEntry[]
-  /** Expert-tier quota limits. */
-  expertQuota: GatewayExpertQuota
-  /** Pool-tier token budget allocation. */
-  tokenBudget: GatewayTokenBudget
+  /** Deployment default profiles used while the user profiles are empty. */
+  defaultProfiles?: GatewayModelProfile[]
 }
 
 /** State rendered by the staged gateway card. */
@@ -73,14 +76,10 @@ export interface ModelGatewayCardState extends SettingsFormShell {
   enabled: boolean
   /** Live routing table rows. */
   routing: readonly GatewayRouteEntry[]
-  /** Live expert quota. */
-  expertQuota: GatewayExpertQuota
-  /** Live token budget. */
-  tokenBudget: GatewayTokenBudget
+  /** Live six-dimension profiles. */
+  profiles: readonly GatewayModelProfile[]
   /** Whether a newer Host revision invalidated the current draft. */
   conflicted: boolean
-  /** Whether the token budget shares do not sum to 1. */
-  sharesInvalid: boolean
   /** Live provider ids for the routing provider/model candidate lists. */
   catalogProviders: readonly string[]
   /** Live model ids by provider for the routing candidate lists. */
@@ -103,49 +102,78 @@ export interface ModelGatewayCardFace {
   setRouteModel: (index: number, model: string) => void
   /** Stage the zone for one routing row. */
   setRouteZone: (index: number, zone: GatewayZone) => void
-  /** Stage the category for one routing row. */
-  setRouteCategory: (index: number, category: GatewayCategory) => void
-  /** Stage the tier for one routing row. */
-  setRouteTier: (index: number, tier: GatewayTier) => void
-  /** Append a new routing row, optionally pinned to a zone, category, provider, model, and tier. */
-  addRoute: (seed?: { zone?: GatewayZone, category?: GatewayCategory, provider?: string, model?: string, tier?: GatewayTier }) => void
+  /** Merge one field into a route's profile, creating the profile on first edit. */
+  setProfileField: (
+    provider: string,
+    model: string,
+    patch: Partial<Omit<GatewayModelProfile, 'provider' | 'model'>>,
+  ) => void
+  /** Append a new routing row, optionally pinned to a zone, provider, and model. */
+  addRoute: (seed?: { zone?: GatewayZone, provider?: string, model?: string }) => void
   /** Remove one routing row. */
   removeRoute: (index: number) => void
-  /** Stage one expert quota field. */
-  setExpertQuota: (field: keyof GatewayExpertQuota, value: number) => void
-  /** Stage one token budget field. */
-  setTokenBudget: (field: keyof GatewayTokenBudget, value: number) => void
   /** Persist all staged fields as one revision-fenced mutation. */
   save: () => void
   /** Drop every staged field. */
   discard: () => void
 }
 
-/** Zone options for the dropdown. */
+/** Zone options for the dropdown and the route topology lanes. */
 export const ZONE_OPTIONS: readonly { value: GatewayZone, key: ModelGatewayLocaleKey }[] = [
-  { value: 'workspace', key: 'zoneWorkspace' },
   { value: 'quick-qa', key: 'zoneQuickQa' },
+  { value: 'workspace', key: 'zoneWorkspace' },
   { value: 'secure', key: 'zoneSecure' },
 ]
 
-/** Category options for the dropdown. */
-export const CATEGORY_OPTIONS: readonly { value: GatewayCategory, key: ModelGatewayLocaleKey }[] = [
-  { value: 'sensitive', key: 'categorySensitive' },
-  { value: 'test', key: 'categoryTest' },
-  { value: 'backend', key: 'categoryBackend' },
-  { value: 'frontend', key: 'categoryFrontend' },
-  { value: 'sql', key: 'categorySql' },
-  { value: 'release', key: 'categoryRelease' },
-  { value: 'reasoning', key: 'categoryReasoning' },
-  { value: 'simple', key: 'categorySimple' },
+/** Cost tier options for the profile editor. */
+export const COST_OPTIONS: readonly { value: GatewayCostTier, key: ModelGatewayLocaleKey }[] = [
+  { value: 'free', key: 'costFree' },
+  { value: 'low', key: 'costLow' },
+  { value: 'standard', key: 'costStandard' },
+  { value: 'high', key: 'costHigh' },
 ]
 
-/** Tier options for the dropdown. */
-export const TIER_OPTIONS: readonly { value: GatewayTier, key: ModelGatewayLocaleKey }[] = [
-  { value: 'expert', key: 'tierExpert' },
-  { value: 'pool', key: 'tierPool' },
-  { value: 'local', key: 'tierLocal' },
+/** Speed tier options for the profile editor. */
+export const SPEED_OPTIONS: readonly { value: GatewaySpeedTier, key: ModelGatewayLocaleKey }[] = [
+  { value: 'fast', key: 'speedFast' },
+  { value: 'balanced', key: 'speedBalanced' },
+  { value: 'slow', key: 'speedSlow' },
 ]
+
+/** Intelligence level options for the profile editor. */
+export const LEVEL_OPTIONS: readonly { value: string, key: ModelGatewayLocaleKey }[] = [
+  { value: '1', key: 'level1' },
+  { value: '2', key: 'level2' },
+  { value: '3', key: 'level3' },
+  { value: '4', key: 'level4' },
+  { value: '5', key: 'level5' },
+]
+
+/** Work nature options for the profile editor. */
+export const NATURE_OPTIONS: readonly { value: GatewayNature, key: ModelGatewayLocaleKey }[] = [
+  { value: 'code', key: 'natureCode' },
+  { value: 'test', key: 'natureTest' },
+  { value: 'research', key: 'natureResearch' },
+  { value: 'discussion', key: 'natureDiscussion' },
+  { value: 'sensitive', key: 'natureSensitive' },
+  { value: 'simple', key: 'natureSimple' },
+]
+
+const COST_RANK: Readonly<Record<GatewayCostTier, number>> = { free: 0, low: 1, standard: 2, high: 3 }
+const SPEED_RANK: Readonly<Record<GatewaySpeedTier, number>> = { fast: 0, balanced: 1, slow: 2 }
+
+/** Comparator mirroring `@deepseek-ai/dsh-model-routing` for topology display. */
+export function compareProfiles(left: GatewayModelProfile, right: GatewayModelProfile): number {
+  const level = right.level - left.level
+  if (level !== 0) return level
+  const speed = (left.speed === undefined ? 3 : SPEED_RANK[left.speed]) - (right.speed === undefined ? 3 : SPEED_RANK[right.speed])
+  if (speed !== 0) return speed
+  const cost = (left.cost === undefined ? 4 : COST_RANK[left.cost]) - (right.cost === undefined ? 4 : COST_RANK[right.cost])
+  if (cost !== 0) return cost
+  return left.provider === right.provider
+    ? left.model < right.model ? -1 : left.model > right.model ? 1 : 0
+    : left.provider < right.provider ? -1 : 1
+}
 
 /** First catalog provider and its first model for a freshly added route, or empty when the directory is unavailable. */
 function catalogFirstRoute(
@@ -158,40 +186,42 @@ function catalogFirstRoute(
   return { provider, model: model ?? '' }
 }
 
+function routeKey(route: { provider: string, model: string }): string {
+  return `${route.provider} ${route.model}`
+}
+
+/** Default profile for a route the user has not edited yet. */
+function defaultProfile(provider: string, model: string): GatewayModelProfile {
+  return { provider, model, level: 3, inputModalities: ['text'], natures: [] }
+}
+
 function shallowEqualRouting(left: readonly GatewayRouteEntry[], right: readonly GatewayRouteEntry[]): boolean {
   if (left.length !== right.length) return false
   for (let i = 0; i < left.length; i++) {
     const l = left[i]!
     const r = right[i]!
-    if (l.zone !== r.zone || l.category !== r.category || l.provider !== r.provider || l.model !== r.model || l.tier !== r.tier) return false
+    if (l.zone !== r.zone || l.provider !== r.provider || l.model !== r.model) return false
   }
   return true
 }
 
-function shallowEqualQuota(left: GatewayExpertQuota, right: GatewayExpertQuota): boolean {
-  return left.dailyCallLimit === right.dailyCallLimit
-    && left.maxEscalationsPerTask === right.maxEscalationsPerTask
-    && left.contextBudgetTokens === right.contextBudgetTokens
-}
-
-function shallowEqualBudget(left: GatewayTokenBudget, right: GatewayTokenBudget): boolean {
-  return left.dailyTotal === right.dailyTotal
-    && left.regularShare === right.regularShare
-    && left.reviewShare === right.reviewShare
-    && left.reserveShare === right.reserveShare
-}
-
-function sharesSumTo1(budget: GatewayTokenBudget): boolean {
-  const sum = budget.regularShare + budget.reviewShare + budget.reserveShare
-  return Math.abs(sum - 1) < 1e-9
+function shallowEqualProfiles(left: readonly GatewayModelProfile[], right: readonly GatewayModelProfile[]): boolean {
+  if (left.length !== right.length) return false
+  for (let i = 0; i < left.length; i++) {
+    const l = left[i]!
+    const r = right[i]!
+    if (l.provider !== r.provider || l.model !== r.model || l.level !== r.level || l.cost !== r.cost
+      || l.speed !== r.speed || l.contextWindow !== r.contextWindow
+      || l.inputModalities.join() !== r.inputModalities.join() || l.natures.join() !== r.natures.join()) return false
+  }
+  return true
 }
 
 /** Bridges the model gateway configuration form onto a staged card. */
 export class ModelGatewayCardController {
   private draftEnabled: boolean | undefined
   private draftRouting: GatewayRouteEntry[] | undefined
-  private draftExpertQuota: GatewayExpertQuota | undefined
-  private draftTokenBudget: GatewayTokenBudget | undefined
+  private draftProfiles: GatewayModelProfile[] | undefined
   private draftRevision: number | undefined
   private saving = false
   private failed = false
@@ -199,6 +229,7 @@ export class ModelGatewayCardController {
   private disposed = false
   private saveGeneration = 0
   private routingEdited = false
+  private profilesEdited = false
   private readonly store: SnapshotStore<ModelGatewayCardState>
   private readonly unsubscribe: () => void
   private catalogProviders: readonly string[] = []
@@ -220,8 +251,7 @@ export class ModelGatewayCardController {
         && this.scope.getSnapshot().revision !== this.draftRevision) {
         if (this.currentEnabled() === this.enabled()
           && shallowEqualRouting(this.currentRouting(), this.desiredRouting())
-          && shallowEqualQuota(this.currentExpertQuota(), this.desiredExpertQuota())
-          && shallowEqualBudget(this.currentTokenBudget(), this.desiredTokenBudget())) this.clearDraft()
+          && shallowEqualProfiles(this.currentProfiles(), this.desiredProfiles())) this.clearDraft()
         else this.conflicted = true
       }
       this.publish()
@@ -275,12 +305,9 @@ export class ModelGatewayCardController {
       setRouteProvider: (index, provider) => { this.setRouteProvider(index, provider) },
       setRouteModel: (index, model) => { this.setRouteModel(index, model) },
       setRouteZone: (index, zone) => { this.setRouteZone(index, zone) },
-      setRouteCategory: (index, category) => { this.setRouteCategory(index, category) },
-      setRouteTier: (index, tier) => { this.setRouteTier(index, tier) },
+      setProfileField: (provider, model, patch) => { this.setProfileField(provider, model, patch) },
       addRoute: (seed) => { this.addRoute(seed) },
       removeRoute: (index) => { this.removeRoute(index) },
-      setExpertQuota: (field, value) => { this.setExpertQuota(field, value) },
-      setTokenBudget: (field, value) => { this.setTokenBudget(field, value) },
       save: () => { void this.save() },
       discard: () => { this.discard() },
     }
@@ -298,14 +325,12 @@ export class ModelGatewayCardController {
     return source.map(route => ({ ...route }))
   }
 
-  private currentExpertQuota(): GatewayExpertQuota {
-    const value = this.scope.getSnapshot().value?.expertQuota
-    return value !== undefined ? { ...value } : { dailyCallLimit: 20, maxEscalationsPerTask: 2, contextBudgetTokens: 200_000 }
-  }
-
-  private currentTokenBudget(): GatewayTokenBudget {
-    const value = this.scope.getSnapshot().value?.tokenBudget
-    return value !== undefined ? { ...value } : { dailyTotal: 200_000_000, regularShare: 0.7, reviewShare: 0.15, reserveShare: 0.15 }
+  private currentProfiles(): GatewayModelProfile[] {
+    const value = this.scope.getSnapshot().value
+    if (value === undefined) return []
+    const profiles = value.profiles ?? []
+    const source = profiles.length > 0 ? profiles : value.defaultProfiles ?? []
+    return source.map(profile => ({ ...profile, inputModalities: [...profile.inputModalities], natures: [...profile.natures] }))
   }
 
   private enabled(): boolean {
@@ -316,12 +341,8 @@ export class ModelGatewayCardController {
     return this.draftRouting ?? this.currentRouting()
   }
 
-  private desiredExpertQuota(): GatewayExpertQuota {
-    return this.draftExpertQuota ?? this.currentExpertQuota()
-  }
-
-  private desiredTokenBudget(): GatewayTokenBudget {
-    return this.draftTokenBudget ?? this.currentTokenBudget()
+  private desiredProfiles(): GatewayModelProfile[] {
+    return this.draftProfiles ?? this.currentProfiles()
   }
 
   private beginDraft(): void {
@@ -329,8 +350,7 @@ export class ModelGatewayCardController {
       const snapshot = this.scope.getSnapshot()
       this.draftEnabled = snapshot.value?.enabled ?? true
       this.draftRouting = this.currentRouting()
-      this.draftExpertQuota = snapshot.value !== undefined ? { ...snapshot.value.expertQuota } : this.currentExpertQuota()
-      this.draftTokenBudget = snapshot.value !== undefined ? { ...snapshot.value.tokenBudget } : this.currentTokenBudget()
+      this.draftProfiles = this.currentProfiles()
       this.draftRevision = snapshot.revision
     }
   }
@@ -350,8 +370,11 @@ export class ModelGatewayCardController {
     this.beginDraft()
     const routing = this.draftRouting!
     if (index < 0 || index >= routing.length) return
-    routing[index] = { ...routing[index]!, provider }
+    const previous = routing[index]!
+    routing[index] = { ...previous, provider }
     this.routingEdited = true
+    this.profilesEdited = true
+    this.renameProfile(previous.provider, previous.model, provider, previous.model)
     this.failed = false
     this.publish()
   }
@@ -362,8 +385,11 @@ export class ModelGatewayCardController {
     this.beginDraft()
     const routing = this.draftRouting!
     if (index < 0 || index >= routing.length) return
-    routing[index] = { ...routing[index]!, model }
+    const previous = routing[index]!
+    routing[index] = { ...previous, model }
     this.routingEdited = true
+    this.profilesEdited = true
+    this.renameProfile(previous.provider, previous.model, previous.provider, model)
     this.failed = false
     this.publish()
   }
@@ -380,49 +406,47 @@ export class ModelGatewayCardController {
     this.publish()
   }
 
-  private setRouteCategory(index: number, category: GatewayCategory): void {
+  private setProfileField(
+    provider: string,
+    model: string,
+    patch: Partial<Omit<GatewayModelProfile, 'provider' | 'model'>>,
+  ): void {
     const snapshot = this.scope.getSnapshot()
     if (this.disposed || snapshot.status !== 'ready' || !snapshot.writable || this.saving) return
     this.beginDraft()
-    const routing = this.draftRouting!
-    if (index < 0 || index >= routing.length) return
-    routing[index] = { ...routing[index]!, category }
-    this.routingEdited = true
+    const profiles = this.draftProfiles!
+    const index = profiles.findIndex(profile => profile.provider === provider && profile.model === model)
+    const base = index === -1 ? defaultProfile(provider, model) : profiles[index]!
+    const next: GatewayModelProfile = { ...base, ...patch }
+    if (index === -1) profiles.push(next)
+    else profiles[index] = next
+    this.profilesEdited = true
     this.failed = false
     this.publish()
   }
 
-  private setRouteTier(index: number, tier: GatewayTier): void {
-    const snapshot = this.scope.getSnapshot()
-    if (this.disposed || snapshot.status !== 'ready' || !snapshot.writable || this.saving) return
-    this.beginDraft()
-    const routing = this.draftRouting!
-    if (index < 0 || index >= routing.length) return
-    routing[index] = { ...routing[index]!, tier }
-    this.routingEdited = true
-    this.failed = false
-    this.publish()
+  /** Rename the profile that follows a route's provider/model change. */
+  private renameProfile(oldProvider: string, oldModel: string, provider: string, model: string): void {
+    const profiles = this.draftProfiles!
+    const index = profiles.findIndex(profile => profile.provider === oldProvider && profile.model === oldModel)
+    if (index === -1) return
+    profiles[index] = { ...profiles[index]!, provider, model }
   }
 
-  private addRoute(seed?: { zone?: GatewayZone, category?: GatewayCategory, provider?: string, model?: string, tier?: GatewayTier }): void {
+  private addRoute(seed?: { zone?: GatewayZone, provider?: string, model?: string }): void {
     const snapshot = this.scope.getSnapshot()
     if (this.disposed || snapshot.status !== 'ready' || !snapshot.writable || this.saving) return
     this.beginDraft()
     const first = catalogFirstRoute(this.catalogProviders, this.catalogModels)
-    const route: GatewayRouteEntry = {
-      zone: 'workspace',
-      category: 'simple',
-      provider: first.provider,
-      model: first.model,
-      tier: 'pool',
-    }
-    if (seed?.zone !== undefined) route.zone = seed.zone
-    if (seed?.category !== undefined) route.category = seed.category
-    if (seed?.provider !== undefined) route.provider = seed.provider
-    if (seed?.model !== undefined) route.model = seed.model
-    if (seed?.tier !== undefined) route.tier = seed.tier
+    const provider = seed?.provider !== undefined ? seed.provider : first.provider
+    const model = seed?.model !== undefined ? seed.model : first.model
+    const route: GatewayRouteEntry = { zone: seed?.zone ?? 'workspace', provider, model }
     this.draftRouting!.push(route)
+    if (this.draftProfiles!.every(profile => profile.provider !== provider || profile.model !== model)) {
+      this.draftProfiles!.push(defaultProfile(provider, model))
+    }
     this.routingEdited = true
+    this.profilesEdited = true
     this.failed = false
     this.publish()
   }
@@ -433,26 +457,13 @@ export class ModelGatewayCardController {
     this.beginDraft()
     const routing = this.draftRouting!
     if (index < 0 || index >= routing.length) return
-    routing.splice(index, 1)
+    const [removed] = routing.splice(index, 1)
+    if (removed !== undefined && !routing.some(route => routeKey(route) === routeKey(removed))) {
+      this.draftProfiles = this.draftProfiles!
+        .filter(profile => profile.provider !== removed.provider || profile.model !== removed.model)
+      this.profilesEdited = true
+    }
     this.routingEdited = true
-    this.failed = false
-    this.publish()
-  }
-
-  private setExpertQuota(field: keyof GatewayExpertQuota, value: number): void {
-    const snapshot = this.scope.getSnapshot()
-    if (this.disposed || snapshot.status !== 'ready' || !snapshot.writable || this.saving) return
-    this.beginDraft()
-    this.draftExpertQuota = { ...this.draftExpertQuota!, [field]: value }
-    this.failed = false
-    this.publish()
-  }
-
-  private setTokenBudget(field: keyof GatewayTokenBudget, value: number): void {
-    const snapshot = this.scope.getSnapshot()
-    if (this.disposed || snapshot.status !== 'ready' || !snapshot.writable || this.saving) return
-    this.beginDraft()
-    this.draftTokenBudget = { ...this.draftTokenBudget!, [field]: value }
     this.failed = false
     this.publish()
   }
@@ -460,10 +471,10 @@ export class ModelGatewayCardController {
   private clearDraft(): void {
     this.draftEnabled = undefined
     this.draftRouting = undefined
-    this.draftExpertQuota = undefined
-    this.draftTokenBudget = undefined
+    this.draftProfiles = undefined
     this.draftRevision = undefined
     this.routingEdited = false
+    this.profilesEdited = false
     this.failed = false
     this.conflicted = false
   }
@@ -478,15 +489,11 @@ export class ModelGatewayCardController {
     const snapshot = this.scope.getSnapshot()
     const desiredEnabled = this.enabled()
     const desiredRouting = this.desiredRouting()
-    const desiredExpertQuota = this.desiredExpertQuota()
-    const desiredTokenBudget = this.desiredTokenBudget()
-    const sharesInvalid = !sharesSumTo1(desiredTokenBudget)
+    const desiredProfiles = this.desiredProfiles()
     if (this.disposed || snapshot.status !== 'ready' || !snapshot.writable || this.saving
       || (this.currentEnabled() === desiredEnabled
         && shallowEqualRouting(this.currentRouting(), desiredRouting)
-        && shallowEqualQuota(this.currentExpertQuota(), desiredExpertQuota)
-        && shallowEqualBudget(this.currentTokenBudget(), desiredTokenBudget))
-      || sharesInvalid) return
+        && shallowEqualProfiles(this.currentProfiles(), desiredProfiles))) return
     if (this.draftRouting !== undefined && snapshot.revision !== this.draftRevision) {
       this.conflicted = true
       this.publish()
@@ -499,18 +506,26 @@ export class ModelGatewayCardController {
     this.publish()
     const ops: SettingsFormPathOp[] = [
       { op: 'set', path: ['enabled'], value: desiredEnabled },
-      { op: 'set', path: ['expertQuota'], value: { ...desiredExpertQuota } },
-      { op: 'set', path: ['tokenBudget'], value: { ...desiredTokenBudget } },
     ]
     if (this.routingEdited) {
       ops.push({ op: 'set', path: ['routing'], value: desiredRouting.map(route => ({ ...route })) })
+    }
+    if (this.profilesEdited) {
+      ops.push({
+        op: 'set',
+        path: ['profiles'],
+        value: desiredProfiles.map(profile => ({
+          ...profile,
+          inputModalities: [...profile.inputModalities],
+          natures: [...profile.natures],
+        })),
+      })
     }
     await this.scope.mutate(ops, this.draftRevision)
     if (generation !== this.saveGeneration) return
     const landed = this.currentEnabled() === desiredEnabled
       && shallowEqualRouting(this.currentRouting(), desiredRouting)
-      && shallowEqualQuota(this.currentExpertQuota(), desiredExpertQuota)
-      && shallowEqualBudget(this.currentTokenBudget(), desiredTokenBudget)
+      && shallowEqualProfiles(this.currentProfiles(), desiredProfiles)
     this.saving = false
     this.failed = !landed
     if (landed) this.clearDraft()
@@ -520,24 +535,24 @@ export class ModelGatewayCardController {
   private projection(): ModelGatewayCardState {
     const snapshot = this.scope.getSnapshot()
     const desiredRouting = this.desiredRouting()
-    const desiredExpertQuota = this.desiredExpertQuota()
-    const desiredTokenBudget = this.desiredTokenBudget()
+    const desiredProfiles = this.desiredProfiles()
     return {
       available: snapshot.status === 'ready',
       writable: snapshot.writable,
       dirty: this.currentEnabled() !== this.enabled()
         || !shallowEqualRouting(this.currentRouting(), desiredRouting)
-        || !shallowEqualQuota(this.currentExpertQuota(), desiredExpertQuota)
-        || !shallowEqualBudget(this.currentTokenBudget(), desiredTokenBudget),
-      invalid: !sharesSumTo1(desiredTokenBudget),
+        || !shallowEqualProfiles(this.currentProfiles(), desiredProfiles),
+      invalid: false,
       saving: this.saving,
       failed: this.failed,
       enabled: this.enabled(),
       routing: desiredRouting.map(route => ({ ...route })),
-      expertQuota: { ...desiredExpertQuota },
-      tokenBudget: { ...desiredTokenBudget },
+      profiles: desiredProfiles.map(profile => ({
+        ...profile,
+        inputModalities: [...profile.inputModalities],
+        natures: [...profile.natures],
+      })),
       conflicted: this.conflicted,
-      sharesInvalid: !sharesSumTo1(desiredTokenBudget),
       catalogProviders: this.catalogProviders,
       catalogModels: this.catalogModels,
       catalogStatus: this.catalogStatus,

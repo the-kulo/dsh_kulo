@@ -1,8 +1,7 @@
 /**
  * The Model gateway settings, browser half: registers a `settings.section`
- * for the gateway routing table, expert quota, and token budget over the
- * `model-gateway-settings` namespace. The staged controller holds edits
- * until the user saves, mirroring the Model Pool pattern.
+ * for the tiered failover routing table over the `model-gateway-settings`
+ * namespace. The staged controller holds edits until the user saves.
  */
 
 // Type-only: pulls the locale plugin's Context merge (ctx.locale).
@@ -22,8 +21,7 @@ import { en, zh, type ModelGatewayLocaleKey } from './locales.ts'
 export type { ModelGatewaySectionFace, ModelGatewaySectionProps } from './ModelGatewaySection.tsx'
 export type {
   ModelGatewayCardFace, ModelGatewayCardState,
-  GatewayRouteEntry, GatewayExpertQuota, GatewayTokenBudget,
-  GatewayZone, GatewayCategory, GatewayTier,
+  GatewayRouteEntry, GatewayZone, GatewayModelProfile, GatewayLevel,
 } from './model-gateway-card-controller.ts'
 export type { ModelGatewayLocaleKey } from './locales.ts'
 

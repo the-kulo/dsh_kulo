@@ -25,6 +25,9 @@
     },
     {
       "path": "../../subagent/model-gateway"
+    },
+    {
+      "path": "../../llm/model-routing"
     }
   ]
 }

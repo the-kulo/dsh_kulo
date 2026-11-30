@@ -43,6 +43,12 @@
     },
     {
       "path": "../subagent"
+    },
+    {
+      "path": "../../subprocess/subprocess"
+    },
+    {
+      "path": "../../llm/model-routing"
     }
   ]
 }

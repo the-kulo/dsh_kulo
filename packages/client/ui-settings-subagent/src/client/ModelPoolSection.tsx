@@ -1,4 +1,4 @@
-/** Settings section composing the subagent model pool outside the Plugins page. */
+/** Model Pool settings section. */
 
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { SettingsForm } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -7,13 +7,14 @@ import { SubagentModelSelectionFields } from './SubagentModelSelectionFields.tsx
 import type { SubagentModelSelectionCardFace, SubagentModelSelectionCardState } from './subagent-model-selection-card-controller.ts'
 import css from './ModelPoolSection.module.css'
 
-/** Registration-side face for the standalone Model Pool settings section. */
+/** Registration-side face for the Model Pool settings section. */
 export type ModelPoolSectionFace = Pick<SubagentModelSelectionCardFace,
   'hooks' | 'toggleEnabled' | 'toggleModel' | 'retryCatalog'
-  | 'toggleAutoSelect' | 'toggleAutoSelectable' | 'setCapabilityTags'
-  | 'setCapabilityPriority' | 'setCapabilityCost' | 'setCapabilitySpeed' | 'save' | 'discard'>
+  | 'toggleAutoSelect' | 'toggleAutoSelectable' | 'setCapabilityNatures'
+  | 'setCapabilityPriority' | 'setCapabilityLevel' | 'setCapabilityContextWindow' | 'setCapabilityModalities' | 'setCapabilityCost' | 'setCapabilitySpeed' | 'setCapabilityPool'
+  | 'save' | 'discard'>
 
-/** Framework-derived props for the standalone Model Pool settings section. */
+/** Framework-derived props for the Model Pool settings section. */
 export type ModelPoolSectionProps = PropsRuntime<'settings.section'>
   & PropsLocale<'settings.subagent'> & InjectFace<ModelPoolSectionFace>
 
@@ -54,8 +55,12 @@ export function ModelPoolSection(props: ModelPoolSectionProps) {
             <SubagentModelSelectionFields t={t} state={{ ...models, saving: state.saving }}
               toggleEnabled={props.toggleEnabled} toggleModel={props.toggleModel} retryCatalog={props.retryCatalog}
               toggleAutoSelect={props.toggleAutoSelect} toggleAutoSelectable={props.toggleAutoSelectable}
-              setCapabilityTags={props.setCapabilityTags} setCapabilityPriority={props.setCapabilityPriority}
-              setCapabilityCost={props.setCapabilityCost} setCapabilitySpeed={props.setCapabilitySpeed} />
+              setCapabilityNatures={props.setCapabilityNatures} setCapabilityPriority={props.setCapabilityPriority}
+              setCapabilityLevel={props.setCapabilityLevel}
+              setCapabilityContextWindow={props.setCapabilityContextWindow}
+              setCapabilityModalities={props.setCapabilityModalities}
+              setCapabilityCost={props.setCapabilityCost} setCapabilitySpeed={props.setCapabilitySpeed}
+              setCapabilityPool={props.setCapabilityPool} />
           </SettingsForm>
         )
         : <p className={css.unavailable}>{t('modelPoolUnavailable')}</p>}

@@ -347,3 +347,10 @@
   height: 12px;
   color: var(--dsw-alias-menu-icon);
 }
+
+/* The effort dial's own width, so the card never grows past the menu's max
+   while the rail keeps the GPT-style 248px span between its end stops. */
+.effortPane {
+  width: min(272px, calc(100vw - 64px));
+  padding: 8px 0 10px;
+}

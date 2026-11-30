@@ -19,6 +19,9 @@
     },
     {
       "path": "../../client/store"
+    },
+    {
+      "path": "../../llm/model-routing"
     }
   ]
 }

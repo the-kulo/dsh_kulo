@@ -41,7 +41,7 @@ function modelLine(
   const base = `${provider}/${model.id} — ${model.name}${model.description === undefined ? '' : `: ${model.description}`}`
   if (capability === undefined) return base
   const annotations: string[] = []
-  if (capability.tags.length > 0) annotations.push(`tags: ${capability.tags.join(', ')}`)
+  if (capability.natures.length > 0) annotations.push(`natures: ${capability.natures.join(', ')}`)
   if (capability.priority !== undefined) annotations.push(`priority: ${capability.priority}`)
   if (capability.cost !== undefined) annotations.push(`cost: ${capability.cost}`)
   if (capability.speed !== undefined) annotations.push(`speed: ${capability.speed}`)
@@ -127,7 +127,7 @@ export function registerListSubagentModels(
       'Inspect subagent models without changing the current Agent. No arguments: providers; '
       + '`provider`: allowed models; `provider` + `model`: that model and its reasoning efforts. '
       + 'Inspect options here before selecting a child provider and model; use returned ids for delegation. '
-      + 'Model lines append this Session\'s model-pool annotations — specialty tags, priority, '
+      + 'Model lines append this Session\'s model-pool annotations — work natures, priority, '
       + 'declared cost/speed tiers, and automatic-selection availability — to guide the choice.',
     parameters: {
       provider: {

@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.1-rc.3/skill-market-install-endpoint-rename/guide.md
+/:
+  en: 4a8c065a17d094a6
+  zh: c1817b794b5abaf9
+/the-skill-market-install-endpoint-is-renamed:
+  en: a3b4c1d41a3010e5
+  zh: e03f6bfefc1a431e
+/the-skill-market-install-endpoint-is-renamed/change:
+  en: 2b2be61e268aa455
+  zh: d46fb5a7d64acff5
+/the-skill-market-install-endpoint-is-renamed/migration:
+  en: 68d138ed95656c21
+  zh: 50d80408f9b772ec

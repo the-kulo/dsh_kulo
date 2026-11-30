@@ -22,18 +22,19 @@
 
 ### 共享底座（多模块依赖，归底座 agent 统一维护，其它模块只读）
 - `packages/client/ui-conversation/` —「对话/轨迹」页签注册机制
-- `packages/client/ui-workspace/` — 侧栏布局
+- `packages/client/ui-zone-shell/` — 侧栏 session-zone 区域外壳（zone 列表、共享行槽/动作、导航服务）
+- `packages/client/ui-session-list/` — 三个 zone 共享的推导、行组件与列表体（静态库）
 - `packages/subagent/tool-subagent/` — 子智能体模型选择
 - `packages/api/remotes/` — 模型网关路由（Lakala / Kimi 接入，默认 `k3.1-pro`）
 - `packages/client/ui-commands/` — `+` 菜单 / 命令面板
 - `packages/preset/` — Agent 预设注册与展示
 
 ### 1. 轻问答（Quick QA）
-- 文件：`packages/client/ui-quick-qa/`、`packages/bundle/web-app/presets/quick-qa.patch.yml`
-- 说明：无工具/无项目上下文的快速问答预设；左侧栏只读历史区；与工作区 50/50 分高、各自独立滚动。
+- 文件：`packages/client/ui-zone-quick-qa/`、`packages/bundle/web-app/presets/quick-qa.patch.yml`
+- 说明：标准全量工具组合、仅关闭运行时上下文、不进任何工作区的快速问答预设；左侧栏只读历史区；与工作区 50/50 分高、各自独立滚动。
 
 ### 2. 会话管理
-- 文件：`packages/client/ui-workspace/`（含 `session-actions/DeleteSession.tsx`）、`packages/api/session-controller/`、`packages/workspace/workspace/`
+- 文件：`packages/client/ui-zone-shell/`（含 `session-actions/`）、`packages/client/ui-zone-workspace/`、`packages/api/session-controller/`、`packages/workspace/workspace/`
 - 说明：会话删除（UI + Host 删除接口）；侧栏工作区浏览区布局。
 
 ### 3. 工作方式页签
@@ -59,6 +60,15 @@
 ### 8. 模型接入与命令系统
 - 文件：`packages/client/ui-commands/`、`packages/api/remotes/`、`packages/preset/`、`packages/core/`
 - 说明：Lakala / Kimi 模型网关接入；默认模型 `k3.1-pro`；`+` 菜单改造。
+
+### 9. 自动关机（Auto Shutdown）
+- 文件：`packages/experimental/auto-shutdown/`、`packages/client/ui-settings-auto-shutdown/`
+- 说明：所有会话与后台任务全局静默满 `idleMs` 后自动关机。主入口是「设置 → 通用 → 自动关机」，全局持久化并即时生效；`/shutdown arm|disarm|status` 写同一份配置，仅作调试。`dryRun` 默认开。Host 仍是实验性包，需在 profile 的 `cordis.patch.yml` 里以 `auto-shutdown` 为 id 显式挂载；未挂载时设置卡片隐藏。
+
+### 10. 技能仓库（Skill Market）
+- 文件：`packages/util/skill-market-index/`、`packages/skill/skill-market/`、`packages/client/ui-settings-skills/`、`packages/api/remotes/`（Remote 组装与事件白名单）、`packages/bundle/base|web-app/`（组合行）
+- 说明：设置里新增「技能」页。索引格式 1（`format: 1` + `skills[]`，每个技能列 `files[].{path,url}`）由 `skill-market-index` 校验；Host 服务 `ctx.skillMarket` 读取设置的 volatile `indexes` 字段（可增删仓库 URL）、按索引搜索、把技能下载到用户级 `~/.dsh/skills/<name>/` 并维护 `~/.dsh/skill-market/installed.json` 清单；只有清单里的技能可被卸载或改调用开关（重写 SKILL.md frontmatter 的 `disable-model-invocation` / `user-invocable`）。已安装目录交给既有 `skill-filesystem` 发现，注册表去重与 watcher 失效不变。Remote 命名空间 `skillMarket`，事件 `skill-market/changed`。
+- 作用域要点：「全部可见技能」必须经 `agentPresets.acquireScope(defaultId)` 读**默认预设**的作用域——web 组合把全局 `skill-filesystem` 行禁用，文件系统提供方只挂在预设层；用宿主全局层读会一个技能都看不到（`minimal`/`secure` 预设本身不挂 `skill-filesystem`，那类会话没有任何技能）。页面标题下会显示实际使用的预设与目录。
 
 ## 已移除的功能
 - **每日工作日报**：已删除全部代码与引用（`daily-report/` 等），build 通过。

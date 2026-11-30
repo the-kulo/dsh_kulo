@@ -6,7 +6,6 @@ import type { LocalizedText } from '@deepseek-ai/dsh-package-manifest'
 import {
   IconChevronDownOutlineRegular,
   IconSearchOutlineRegular,
-  Menu,
   StateDot,
   Tag,
 } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -107,17 +106,9 @@ function matches(row: PluginInventoryEntry | AgentPresetRow, normalizedQuery: st
     .some(value => value?.toLocaleLowerCase().includes(normalizedQuery))
 }
 
-/** The roster row shown when the preset switcher has no explicit choice. */
+/** The roster row shown for the built-in preset. */
 function fallbackPreset(presets: readonly AgentPresetGroup[]): AgentPresetGroup | undefined {
   return presets.find(preset => preset.isDefault) ?? presets[0]
-}
-
-/** The switcher's display label for one preset. */
-function presetLabel(preset: AgentPresetGroup, t: Translate, presetName: (preset: AgentPresetGroup) => string): string {
-  const name = presetName(preset)
-  if (preset.broken !== undefined) return t('presetOptionBroken', { name })
-  if (preset.isDefault) return t('presetOptionDefault', { name })
-  return name
 }
 
 /** One expandable plugin card; the caller owns the trailing status content. */
@@ -257,8 +248,6 @@ export function PluginInventorySettingsTab(
   const [request, setRequest] = useState(0)
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<string | null>(null)
-  const [chosenPreset, setChosenPreset] = useState<string | null>(null)
-  const [switcherOpen, setSwitcherOpen] = useState(false)
   const [presetOpen, setPresetOpen] = useState<boolean | null>(null)
   const [globalOpen, setGlobalOpen] = useState<boolean | null>(null)
   const [state, setState] = useState<ViewState>({ status: 'loading' })
@@ -276,7 +265,7 @@ export function PluginInventorySettingsTab(
   const searching = normalizedQuery.length > 0
   const snapshot = state.status === 'ready' ? state.snapshot : undefined
   const presets = snapshot?.agentPresets ?? []
-  const selected = presets.find(preset => preset.id === chosenPreset) ?? fallbackPreset(presets)
+  const selected = fallbackPreset(presets)
 
   /** Presets that actually enable a module, keyed by module name. */
   const enabledIn = useMemo(() => {
@@ -309,8 +298,6 @@ export function PluginInventorySettingsTab(
   const otherPresetMatches = searching
     ? presets.filter(preset => preset !== selected && preset.rows.some(rowMatch))
     : []
-  const otherMatchCount = otherPresetMatches
-    .reduce((total, preset) => total + preset.rows.filter(rowMatch).length, 0)
 
   // The preset group starts open and the larger global plane folded; a search opens both for as long as it lasts.
   const presetEffectiveOpen = searching || (presetOpen ?? true)
@@ -488,33 +475,6 @@ export function PluginInventorySettingsTab(
                   <IconChevronDownOutlineRegular className={css.chevron} size={12} aria-hidden="true" />
                   <span className={css.groupTitle}>{t('presetTitle')}</span>
                 </button>
-                <div className={css.headerEnd}>
-                  <Menu
-                    open={switcherOpen}
-                    onClose={() => { setSwitcherOpen(false) }}
-                    items={presets.map(preset => ({ id: preset.id, label: presetLabel(preset, t, presetName) }))}
-                    selectedId={selected.id}
-                    onSelect={(id) => {
-                      setSwitcherOpen(false)
-                      setChosenPreset(id)
-                    }}
-                    align="end"
-                    portal
-                    anchor={(
-                      <button
-                        type="button"
-                        className={css.switcher}
-                        aria-haspopup="menu"
-                        aria-expanded={switcherOpen}
-                        aria-label={t('switcherLabel')}
-                        onClick={() => { setSwitcherOpen(value => !value) }}
-                      >
-                        <span className={css.switcherLabel}>{presetLabel(selected, t, presetName)}</span>
-                        <IconChevronDownOutlineRegular className={css.chevron} aria-hidden="true" />
-                      </button>
-                    )}
-                  />
-                </div>
               </div>
               <p className={css.groupSub}>{t('presetSubtitle')}</p>
               {presetEffectiveOpen ? (
@@ -526,21 +486,6 @@ export function PluginInventorySettingsTab(
                     <ul className={css.cards}>
                       {selectedRows.map((row, index) => presetRowCard(selected, row, index))}
                     </ul>
-                  ) : null}
-                  {otherMatchCount > 0 ? (
-                    <p className={css.hint}>
-                      {t('matchesInOtherPresets', { count: String(otherMatchCount) })}
-                      {otherPresetMatches.map(preset => (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          className={css.jumpLink}
-                          onClick={() => { setChosenPreset(preset.id) }}
-                        >
-                          {presetName(preset)}
-                        </button>
-                      ))}
-                    </p>
                   ) : null}
                 </div>
               ) : null}

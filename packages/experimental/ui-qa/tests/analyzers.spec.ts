@@ -104,6 +104,14 @@ describe('interaction rules', () => {
     expect(rules(analyzeSnapshot(snapshot({ elements: [button] }), context))).toContain('interaction.smallTarget')
   })
 
+  it('applies the touch minimum only on a narrow viewport', () => {
+    const row = element({ tag: 'button', selector: 'button.row', interactive: true, rect: { x: 0, y: 0, width: 260, height: 36 } })
+    const wide = analyzeSnapshot(snapshot({ elements: [row] }), context)
+    expect(rules(wide)).not.toContain('interaction.smallTarget')
+    const narrow = analyzeSnapshot(snapshot({ viewport: { width: 390, height: 844 }, elements: [row] }), context)
+    expect(rules(narrow)).toContain('interaction.smallTarget')
+  })
+
   it('reports suppressed focus outlines once', () => {
     const button = element({ tag: 'button', interactive: true })
     const findings = analyzeSnapshot(snapshot({ elements: [button], outlineSuppressedSelectors: ['button:focus'] }), context)
@@ -122,6 +130,30 @@ describe('responsive rules', () => {
 
   it('flags a missing viewport declaration', () => {
     expect(rules(analyzeSnapshot(snapshot({ hasViewportMeta: false }), context))).toContain('responsive.missingViewportMeta')
+  })
+
+  it('flags controls a non-scrolling panel clips out of reach', () => {
+    const nav = element({
+      tag: 'button',
+      selector: 'button.nav.skills',
+      name: 'Skills',
+      interactive: true,
+      rect: { x: 387, y: 60, width: 108, height: 40 },
+    })
+    const findings = analyzeSnapshot(snapshot({ viewport: { width: 390, height: 844 }, scrollWidth: 390, elements: [nav] }), context)
+    expect(findings.find(item => item.rule === 'responsive.offscreenContent')?.detail).toContain('button.nav.skills')
+  })
+
+  it('stays quiet when the document scrolls to the content', () => {
+    const nav = element({
+      tag: 'button',
+      selector: 'button.nav.skills',
+      name: 'Skills',
+      interactive: true,
+      rect: { x: 387, y: 60, width: 108, height: 40 },
+    })
+    const findings = analyzeSnapshot(snapshot({ viewport: { width: 390, height: 844 }, scrollWidth: 1020, elements: [nav] }), context)
+    expect(rules(findings)).not.toContain('responsive.offscreenContent')
   })
 })
 

@@ -133,6 +133,8 @@ function collectUiSnapshot() {
     if (['a', 'button', 'input', 'select', 'textarea', 'summary'].indexOf(tag) !== -1) return true
     var role = element.getAttribute('role')
     if (role !== null && interactiveRoles[role.toLowerCase()] === true) return true
+    // A heading carries tabindex for focus management, not to become a target.
+    if (/^h[1-6]$/.test(tag)) return false
     return element.hasAttribute('tabindex') || element.hasAttribute('onclick')
   }
 

@@ -240,17 +240,19 @@ const RULES: readonly Rule[] = [
     id: 'interaction.smallTarget',
     category: 'interaction',
     run: (snapshot, ctx) => {
+      // A touch client needs the larger target; a pointer tolerates WCAG AA's 24px.
+      const minimum = snapshot.viewport.width < 640 ? 44 : 24
       const out: Finding[] = []
       for (const element of snapshot.elements) {
         if (!element.interactive || !isRendered(element)) continue
-        if (element.rect.width >= 44 && element.rect.height >= 44) continue
+        if (element.rect.width >= minimum && element.rect.height >= minimum) continue
         const inlineLink = element.tag === 'a' && (element.styles['display'] ?? '') === 'inline'
         out.push(finding(
           'interaction.smallTarget',
           'interaction',
           inlineLink ? 'nit' : 'minor',
           `Small target ${element.rect.width}x${element.rect.height}px`,
-          'Targets under 44x44px are hard to hit with a finger or an imprecise mouse, which reads as an unpolished product.',
+          `Targets under ${minimum}x${minimum}px are hard to hit, which reads as an unpolished product.`,
           ctx,
           element.selector,
         ))
@@ -290,6 +292,30 @@ const RULES: readonly Rule[] = [
         'minor',
         'No viewport meta tag',
         'Without a viewport declaration a phone renders the page at desktop width and scales it down, making text and targets tiny.',
+        ctx,
+      )]
+    },
+  },
+  {
+    id: 'responsive.offscreenContent',
+    category: 'responsive',
+    run: (snapshot, ctx) => {
+      // A panel can clip its own content while the document stays narrow, so
+      // scrollWidth reports no overflow and the controls become unreachable.
+      if (snapshot.scrollWidth > snapshot.viewport.width + 1) return []
+      const offscreen = snapshot.elements
+        .filter(element => element.interactive && isRendered(element))
+        .filter(element => element.name !== undefined || readableText(element) !== undefined)
+        .filter(element => element.rect.x + element.rect.width > snapshot.viewport.width + 4)
+        .slice(0, 5)
+      if (offscreen.length === 0) return []
+      return [finding(
+        'responsive.offscreenContent',
+        'responsive',
+        'minor',
+        `${offscreen.length} reachable controls are clipped at the viewport edge`,
+        'The page does not scroll to them and the panel clips them, so they cannot be operated. Offending elements: '
+          + offscreen.map(element => element.selector).join(', ') + '.',
         ctx,
       )]
     },

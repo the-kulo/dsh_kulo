@@ -62,5 +62,7 @@ describe.skipIf(!enabled)('ui-qa end to end', () => {
     const snapshot = report.steps.find(step => step.snapshot !== undefined)?.snapshot
     expect(snapshot?.elements.some(element => element.attrs['id'] === 'email')).toBe(true)
     expect(report.findings.map(item => item.rule)).toContain('forms.placeholderOnlyLabel')
+    // tabindex on a heading is focus management, not a pointer target.
+    expect(report.findings.filter(item => item.rule === 'interaction.smallTarget' && item.element === 'h1')).toHaveLength(0)
   }, 180_000)
 })

@@ -1,7 +1,14 @@
-/** Axis scaling for the usage charts: readable steps and k/M/B labels. */
+/** Axis scaling and series palette for the usage charts. */
 
 import { describe, expect, it } from 'vitest'
-import { formatAxisValue, niceAxis } from '../src/client/chartShared.ts'
+import { LINE_COLORS, formatAxisValue, niceAxis } from '../src/client/chartShared.ts'
+
+describe('LINE_COLORS', () => {
+  it('resolves every rank through a theme alias so light and dark stay readable', () => {
+    expect(LINE_COLORS.length).toBeGreaterThan(1)
+    for (const color of LINE_COLORS) expect(color).toMatch(/^var\(--dsw-/)
+  })
+})
 
 describe('niceAxis', () => {
   it('picks a step from the data magnitude instead of an arbitrary division', () => {

@@ -1,4 +1,4 @@
-/* Created-task cards follow the file-card treatment in docs/ui-radius.md. */
+/* Created-task cards follow the file-card treatment. */
 
 .card {
   --card-fill: var(--dsw-static-neutral-50);

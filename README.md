@@ -137,7 +137,6 @@ One agent maintains each customized module. The shared base packages — `packag
 - Never commit credentials. `.env` and `.npmrc` stay outside version control, and model keys live in `~/.dsh/profiles/web/cordis.patch.yml` on the machine, not in the repository.
 - `cordis.yml` permits `!!js` (never `!js`) under plugin `config` and entry `disabled`; other metadata stays literal.
 - Never move, overwrite, or delete a committed Session format generation. SQLite schemas use a monotonic `SCHEMA_VERSION`.
-- Record an externally perceptible breaking change with the `dsh-create-upgrade-guide` skill.
 
 Public APIs are pre-stable; update every consumer when one changes.
 

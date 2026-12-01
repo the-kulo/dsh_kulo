@@ -137,7 +137,6 @@ pnpm --filter @deepseek-ai/dsh-<pkg> run bundle
 - 绝不提交凭据。`.env` 与 `.npmrc` 不纳入版本控制，模型 key 放在机器上的 `~/.dsh/profiles/web/cordis.patch.yml`，不放进仓库。
 - `cordis.yml` 在插件 `config` 与条目 `disabled` 下允许 `!!js`（绝不允许 `!js`）；其它元数据保持字面量。
 - 绝不移动、覆盖或删除已提交的 Session 格式代次。SQLite schema 使用单调递增的 `SCHEMA_VERSION`。
-- 出现外部可感知的破坏性变更时，用 `dsh-create-upgrade-guide` 技能记录。
 
 公共 API 处于 pre-stable 阶段；变更时更新全部消费方。
 

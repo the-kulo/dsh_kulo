@@ -102,10 +102,7 @@ never bypass test failures or the product sandbox.
 
 Public APIs are pre-stable; update every consumer. Never move, overwrite, or
 delete committed Session format generations; predecessors imply neither fallback
-nor downgrade support. SQLite uses monotonic `SCHEMA_VERSION`. Record each
-externally perceptible breaking change immediately with the
-[dsh-create-upgrade-guide](.agents/skills/dsh-create-upgrade-guide/SKILL.md)
-skill.
+nor downgrade support. SQLite uses monotonic `SCHEMA_VERSION`.
 
 **Application launch.** Only `dsh` profiles launch supported Node apps; package
 bins, demos, and public SDK argv escapes are forbidden.

@@ -161,10 +161,21 @@ function collectUiSnapshot() {
   var headings = []
   var outlineSuppressed = []
   var all = Array.from(document.querySelectorAll('*'))
-  var limit = Math.min(all.length, maxElements)
+  // Unpainted nodes carry no observable UI: head metadata, display:none
+  // subtrees, and SVG sprite definitions all measure zero. Counting them
+  // against the element budget pushes the real interface out of the snapshot.
+  var painted = []
+  for (var scan = 0; scan < all.length; scan += 1) {
+    var candidate = all[scan]
+    if (candidate === undefined) continue
+    var box = candidate.getBoundingClientRect()
+    if (box.width <= 0 && box.height <= 0) continue
+    painted.push(candidate)
+  }
+  var limit = Math.min(painted.length, maxElements)
 
   for (var index = 0; index < limit; index += 1) {
-    var element = all[index]
+    var element = painted[index]
     if (element === undefined) continue
     var style = getComputedStyle(element)
     var rect = element.getBoundingClientRect()

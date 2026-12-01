@@ -1,7 +1,7 @@
 """Locate and execute the bundled dsh CLI shipped with the Python SDK runtime.
 
-Two runtime carriers coexist under ``runtime/``, both injected by the repo's
-``scripts/build-exe-for-python-sdk.ts`` build (neither is checked into git):
+Two runtime carriers coexist under ``runtime/``, both injected by the build
+that produces this package (neither is checked into git):
 
 - **exe (production)**: single-file Node executables named
   ``deepseek-harness-sdk-runtime-<platform>-<arch>`` for Linux/macOS and an
@@ -38,11 +38,9 @@ _PLATFORM_TAGS = {"linux": "linux", "darwin": "macos", "win32": "win"}
 _ARCH_TAGS = {"x86_64": "x64", "amd64": "x64", "arm64": "arm64", "aarch64": "arm64"}
 
 _EXE_ACQUISITION_HINT = (
-    "Two ways to get the executable: run `scripts/build-exe-for-python-sdk.ts` (via tsx) in a "
-    "deepseek-harness checkout, or install the matching `deepseek-harness-runtime-bin` platform "
-    "wheel retained by the `build-exe-for-python-sdk` CI workflow. For local development "
-    "against a repo source build, explicitly select the dev-only node carrier with "
-    f"{RUNTIME_MODE_ENV_VAR}=node (or resolve_bundled_launch_args('node'))."
+    "Install the matching `deepseek-harness-runtime-bin` platform wheel to get the executable. "
+    "For local development against a repo source build, explicitly select the dev-only node "
+    f"carrier with {RUNTIME_MODE_ENV_VAR}=node (or resolve_bundled_launch_args('node'))."
 )
 
 
@@ -140,9 +138,9 @@ def _node_launch_args() -> tuple[str, str]:
     if not bin_js.is_file():
         raise FileNotFoundError(
             f"the dev-only node runtime closure is missing at {node_root} "
-            f"(no {bin_js}); run `scripts/build-exe-for-python-sdk.ts` in a deepseek-harness "
-            "checkout, which builds and copies the deploy closure here. The node carrier "
-            "is for repo-local development only — production uses the single-file exe."
+            f"(no {bin_js}); build the deploy closure in a deepseek-harness checkout and "
+            "copy it here. The node carrier is for repo-local development only — "
+            "production uses the single-file exe."
         )
     node = shutil.which("node")
     if node is None:

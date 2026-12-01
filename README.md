@@ -8,7 +8,7 @@ description: "The kulo personal fork of DeepSeek Harness: the upstream baseline,
 
 ## Summary
 
-This repository is a personal fork of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`), an open-source agent harness with an everything-is-a-plugin architecture. The fork adds personal workflow modules on the upstream `v0.2.1-rc.3` baseline and prunes the checkout to source, configuration, and agent constraints. You build and run the harness from this checkout with `pnpm`. The upstream test suite, documentation website, and gate scripts are absent, so this page states only what is present. The module-by-module maintenance notes live in [PERSONAL_MODULES.md](PERSONAL_MODULES.md).
+This repository is a personal fork of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`), an open-source agent harness with an everything-is-a-plugin architecture. The fork adds personal workflow modules on the upstream `v0.2.1-rc.3` baseline and prunes the checkout to source, configuration, and agent constraints. You build and run the harness from this checkout with `pnpm`. The upstream test suite, documentation sources, and gate scripts are absent; `website/` keeps only VitePress build outputs, so this page states only what is present. The module-by-module maintenance notes live in [PERSONAL_MODULES.md](PERSONAL_MODULES.md).
 
 ## Table of Contents
 
@@ -31,7 +31,7 @@ The upstream project is [deepseek-ai/deepseek-harness](https://github.com/deepse
 Two kinds of change separate this checkout from upstream:
 
 - **Added personal workflow modules.** Quick answers, session deletion, work-mode history tabs, a subagent model pool, token usage statistics, a multi-model discussion room, and an agent team are described under [Customized modules](#customized-modules).
-- **Pruned repository.** Tests, `test-support`, the `docs/` tree, the documentation website, benchmarks, CI workflows, Agent Notes, package READMEs, and non-build scripts are removed. The slim line and the full-version line are kept as the archive tags `archive/kulo-slim` and `archive/personal-cordis-workspace`.
+- **Pruned repository.** Tests, `test-support`, the `docs/` tree, the documentation sources (only `website/` build outputs remain), benchmarks, CI workflows, Agent Notes, package READMEs, and non-build scripts are removed. The slim line and the full-version line are kept as the archive tags `archive/kulo-slim` and `archive/personal-cordis-workspace`.
 
 Local branches: `master` tracks `origin/master` at the baseline commit, `feature` tracks `kulo/feature`, and `stable` and `verify` track their `kulo` counterparts. This branch's history is unrelated to `origin/master`; do not diff, merge, or rebase against it without re-establishing a base.
 
@@ -169,6 +169,6 @@ Public APIs are pre-stable; update every consumer when one changes.
 <details>
 <summary>Working context</summary>
 
-The upstream `README.md` was removed by the slim commit `9b60399a0a`; this pair restores a landing page for the fork. [PERSONAL_MODULES.md](PERSONAL_MODULES.md) still names the branches `kulo-slim` and `feat/personal-cordis-workspace`, which now exist only as archive tags, and it places the quick-answer UI in `packages/client/ui-quick-qa/`, a package that is not in this tree.
+The upstream `README.md` was removed by the slim commit `9b60399a0a`; this pair restores a landing page for the fork. [PERSONAL_MODULES.md](PERSONAL_MODULES.md) still names the branches `kulo-slim` and `feat/personal-cordis-workspace`, which now exist only as archive tags, places the quick-answer UI in `packages/client/ui-quick-qa/`, a package that is not in this tree, and lists `website/` among the removed trees while its VitePress build outputs stay tracked.
 
 </details>

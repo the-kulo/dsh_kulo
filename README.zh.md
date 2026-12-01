@@ -8,7 +8,7 @@ description: "kulo 的 DeepSeek Harness 个人定制版：上游基线、精简�
 
 ## 摘要
 
-本仓库是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）的个人定制 fork。dsh 是由 DeepSeek AI 开发的开源 agent harness，采用「一切皆插件」的架构。本 fork 在上游 `v0.2.1-rc.3` 基线之上新增一组面向个人工作流的模块，并把仓库精简为源码、配置与 agent 约束。你可以用 `pnpm` 从本仓库直接构建并运行它。上游的测试套件、文档网站与门禁脚本在此仓库中不存在，因此本页只陈述实际存在的内容。逐模块的维护记录见 [PERSONAL_MODULES.md](PERSONAL_MODULES.md)。
+本仓库是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）的个人定制 fork。dsh 是由 DeepSeek AI 开发的开源 agent harness，采用「一切皆插件」的架构。本 fork 在上游 `v0.2.1-rc.3` 基线之上新增一组面向个人工作流的模块，并把仓库精简为源码、配置与 agent 约束。你可以用 `pnpm` 从本仓库直接构建并运行它。上游的测试套件、文档源与门禁脚本在此仓库中不存在；`website/` 只保留 VitePress 构建产物，因此本页只陈述实际存在的内容。逐模块的维护记录见 [PERSONAL_MODULES.md](PERSONAL_MODULES.md)。
 
 ## 目录
 
@@ -31,7 +31,7 @@ description: "kulo 的 DeepSeek Harness 个人定制版：上游基线、精简�
 相对上游，本仓库有两类改动：
 
 - **新增个人工作流模块。** 轻问答、会话删除、工作方式历史页签、子智能体模型池、Token 用量统计、多模型讨论室与智能体团队，见[定制模块](#定制模块)。
-- **精简仓库。** 测试、`test-support`、`docs/` 目录、文档网站、benchmarks、CI 工作流、Agent Notes、包级 README 以及非构建脚本均已删除。精简线和完整版线分别保留为存档标签 `archive/kulo-slim` 与 `archive/personal-cordis-workspace`。
+- **精简仓库。** 测试、`test-support`、`docs/` 目录、文档源（只保留 `website/` 构建产物）、benchmarks、CI 工作流、Agent Notes、包级 README 以及非构建脚本均已删除。精简线和完整版线分别保留为存档标签 `archive/kulo-slim` 与 `archive/personal-cordis-workspace`。
 
 本地分支：`master` 跟踪处于基线提交的 `origin/master`，`feature` 跟踪 `kulo/feature`，`stable` 与 `verify` 分别跟踪它们在 `kulo` 上的对应分支。本分支的历史与 `origin/master` 无关；在未重新建立基线之前，不要对它执行 diff、merge 或 rebase。
 

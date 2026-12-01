@@ -219,7 +219,7 @@ function collectUiSnapshot() {
     if (tag === 'img') {
       images.push({
         selector: describe(element),
-        alt: element.getAttribute('alt') || undefined,
+        alt: element.getAttribute('alt') ?? undefined,
         src: element.currentSrc || element.src || undefined,
         naturalWidth: element.naturalWidth,
         naturalHeight: element.naturalHeight,

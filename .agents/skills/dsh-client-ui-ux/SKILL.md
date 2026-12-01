@@ -5,7 +5,7 @@ description: Design and review DeepSeek Harness client UI changes — visual tok
 
 # DeepSeek Harness Client UI/UX
 
-This skill is guidance, not a complete checklist. It covers judgment calls that lint, typecheck, and the i18n gate cannot make: where feedback appears, what gets reused, and how surfaces behave at window edges and across platforms. Copy quality itself follows [dsh-prose-standard](../dsh-prose-standard/SKILL.md); locale ownership follows the locale-owned copy decision; styling ownership and token rules live in the client package rules and the ui-primitives component catalog — this skill adds judgment on top of those rules, not a second copy of them.
+This skill is guidance, not a complete checklist. It covers judgment calls that lint, typecheck, and the i18n gate cannot make: where feedback appears, what gets reused, and how surfaces behave at window edges and across platforms. Copy quality itself follows [dsh-prose-standard](../dsh-prose-standard/SKILL.md); locale ownership follows the locale-owned copy decision; styling ownership and token rules live in the client package rules and the `ui-primitives` package — this skill adds judgment on top of those rules, not a second copy of them.
 
 ## Architecture prerequisites
 

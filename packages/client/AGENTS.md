@@ -153,7 +153,7 @@ Bringing up a new `packages/client/<name>` plugin package (ui-zone-shell is a co
 
 ## New component checklist
 
-1. **Check the ui-primitives catalog before writing a control.** A plugin cannot import another plugin's component, so `ui-primitives` is the only place a control can be shared; the catalog states when to reuse, when to promote, and when your own package is the right home.
+1. **Check `ui-primitives` before writing a control.** A plugin cannot import another plugin's component, so `ui-primitives` is the only place a control can be shared; reuse a primitive that already fits, promote a control into it when a second package needs it, and otherwise keep the control in your own package.
 
 2. Compose through `register`: add the slot to `SlotMap`, declare it in its parent entry's `children`, and register your component. A component or assembly designed for reuse may instead use a Component Factory; one-off components need not become Factories. See the slot rules above.
 3. Type ordinary props from the five shares (`PropsRuntime` & `PropsRenderSlots` & `PropsRenderFactories` & `PropsStore` & inject face), and use the derived `Factory*PropsOf` aliases for Factory Components. Shared or remount-surviving state goes in a declared store; component-private state stays local.

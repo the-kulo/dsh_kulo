@@ -27,12 +27,15 @@ export const PADDING_BOTTOM = 30
 /** Number of individually drawn series; lower ranks fold into one remainder series. */
 export const MAX_SERIES = 4
 
-/** Series palette, indexed by rank; the last entry colors the remainder series. */
+/**
+ * Series palette, indexed by rank; the last entry colors the remainder series.
+ * Every entry is a theme alias, so the ramp keeps its contrast in light and dark.
+ */
 export const LINE_COLORS = [
   'var(--dsw-alias-state-business-primary)',
   'var(--dsw-alias-state-success-primary)',
   'var(--dsw-alias-state-warn-primary)',
-  '#8b5cf6',
+  'var(--dsw-alias-state-effort-max)',
   'var(--dsw-alias-label-tertiary)',
 ]
 

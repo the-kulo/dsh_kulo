@@ -19,6 +19,12 @@ import type { UsageSummary, UsageSummaryRequest } from './types.ts'
 
 export type * from './types.ts'
 
+/**
+ * Minimum milliseconds between full session-log scans. The cache is a derived
+ * read model, so a summary served inside this window is at most that stale.
+ */
+const REFRESH_INTERVAL_MS = 30_000
+
 declare module '@deepseek-ai/cordis' {
   interface Context {
     /** Host owner of cross-Session token usage summaries. */
@@ -32,6 +38,7 @@ export class UsageDashboard extends TypertRemoteService {
 
   private table?: KvTable<SessionId, UsageCacheRecord>
   private refreshChain: Promise<void> = Promise.resolve()
+  private lastRefreshAt = 0
 
   /** @param ctx - Host context carrying persistence, cache storage, and Typert. */
   constructor(ctx: Context) {
@@ -51,12 +58,33 @@ export class UsageDashboard extends TypertRemoteService {
    */
   @Remote('summary')
   async summary(request: UsageSummaryRequest): Promise<UsageSummary> {
-    summarizeUsage([], request.from, request.to)
-    const refresh = this.refreshChain.then(() => this.refresh())
-    this.refreshChain = refresh.catch(() => {})
-    await refresh
+    await this.refreshIfNeeded()
     const records = [...this.requireTable().entries()].map(([, record]) => record)
     return summarizeUsage(cachedUsageRows(records), request.from, request.to, records.some(record => record.incomplete))
+  }
+
+  /**
+   * Refresh the per-Session cache at most once per {@link REFRESH_INTERVAL_MS}.
+   * The window opens when a scan starts, so concurrent summaries share it.
+   * @returns the scan to await, or a settled promise while the cache is fresh.
+   */
+  private refreshIfNeeded(): Promise<void> {
+    if (Date.now() - this.lastRefreshAt < REFRESH_INTERVAL_MS) return Promise.resolve()
+    const refresh = this.refreshChain.then(async () => {
+      this.lastRefreshAt = Date.now()
+      try {
+        await this.refresh()
+      } catch (error) {
+        // A failed scan must not suppress the next attempt for a whole window.
+        this.lastRefreshAt = 0
+        throw error
+      }
+    })
+    this.refreshChain = refresh.catch((error: unknown) => {
+      // The caller still observes the rejection; the chain stays usable so the next summary retries.
+      this.ctx.logger.warn(`usage dashboard: refresh failed: ${error instanceof Error ? error.message : String(error)}`)
+    })
+    return refresh
   }
 
   private async refresh(): Promise<void> {

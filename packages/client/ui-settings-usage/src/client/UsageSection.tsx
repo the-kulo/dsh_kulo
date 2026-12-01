@@ -161,8 +161,9 @@ export function UsageSection({ summary, t }: UsageSectionProps): React.ReactElem
   }
 
   function handleQuery(): void {
+    // Filters narrow the snapshot already on the client; only a reload re-reads
+    // the Host cache, so applying them stays instant.
     setApplied(draft)
-    setRevision(value => value + 1)
   }
 
   function retry(): void {

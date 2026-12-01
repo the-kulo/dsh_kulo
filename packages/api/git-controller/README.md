@@ -69,6 +69,17 @@ message and the caller receives a thrown `Error`.
 - `maxCommits` (default 20): maximum number of recent commits returned in each
   status view. Must be a positive safe integer; fails loud at construction.
 
+## Model Experience
+
+The model reaches this package through the `git` Remote namespace that
+`cordis_inspect` serves: `status` is the read path, the rest are model-invoked
+commands, and `watch` streams status changes into a Client view rather than into
+a prompt. `maxCommits` (default 20) bounds the commit half of each status view, so
+one view's prompt cost tracks the working-tree file list plus at most that many
+commit summaries. The package adds no session events and no prompt text of its
+own, and it creates or invalidates no KV-cache entry; its results reach a prompt
+only when a caller renders them.
+
 ## Known Limitations and Deferred Work
 
 - The `watch` stream does not filter duplicate status views: two rapid

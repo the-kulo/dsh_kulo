@@ -114,7 +114,7 @@ pnpm run dev:desktop                 # build, then launch Desktop
 
 ## 测试与验证
 
-上游测试套件与 `packages/test-support` 已删除，`pnpm run test` 未定义。当前仍保留 23 个 spec 文件，`vitest` 由 `apps/web` 声明。
+上游测试套件与 `packages/test-support` 已删除，`pnpm run test` 未定义。当前仍保留 38 个 spec 文件，`vitest` 由 `apps/web` 声明。要在容器镜像里驱动真实 Web 界面而不是在宿主机上跑，见 [UI QA container README](packages/experimental/ui-qa/container/README.md)。
 
 运行覆盖改动的最小检查：
 

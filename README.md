@@ -114,7 +114,7 @@ These modules are the reason this fork exists. Each one has a dedicated maintain
 
 ## Tests and verification
 
-The upstream test suite and `packages/test-support` are removed, and `pnpm run test` is not defined. Twenty-three spec files remain, and `vitest` is declared by `apps/web`.
+The upstream test suite and `packages/test-support` are removed, and `pnpm run test` is not defined. Thirty-eight spec files remain, and `vitest` is declared by `apps/web`. To drive the real Web GUI inside a container image instead of on the host, see the [UI QA container README](packages/experimental/ui-qa/container/README.md).
 
 Run the narrowest check that covers the change:
 

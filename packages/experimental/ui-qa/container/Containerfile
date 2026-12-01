@@ -1,0 +1,62 @@
+# Image for the UI QA agent: the repository toolchain plus headless Chromium.
+#
+# Build from the repository root:
+#   podman build -f packages/experimental/ui-qa/container/Containerfile \
+#     --ignorefile packages/experimental/ui-qa/container/.containerignore \
+#     -t dsh-uiqa .
+#
+# docker.io is unreachable on some networks; override the base image with
+# --build-arg NODE_IMAGE=<registry>/library/node:24-bookworm. The package
+# registry is overridable the same way.
+ARG NODE_IMAGE=docker.m.daocloud.io/library/node:24-bookworm
+FROM ${NODE_IMAGE}
+
+ARG NPM_REGISTRY=https://registry.npmjs.org
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    CHROME_PATH=/usr/local/bin/dsh-chromium \
+    LEFTHOOK=0
+
+# Chromium and the CJK/Liberation fonts its screenshots render; the toolchain
+# builds the repository's native addon and node-pty.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      chromium \
+      fonts-liberation \
+      fonts-noto-cjk \
+      ca-certificates \
+      curl \
+      git \
+      python3 \
+      make \
+      g++ \
+ && rm -rf /var/lib/apt/lists/*
+
+# The container's /dev/shm is small and its unprivileged user namespace is not
+# always available, so the driver launches Chromium through this wrapper.
+RUN printf '%s\n' \
+      '#!/bin/sh' \
+      'exec /usr/bin/chromium --no-sandbox --disable-dev-shm-usage "$@"' \
+      > /usr/local/bin/dsh-chromium \
+ && chmod +x /usr/local/bin/dsh-chromium
+
+# pnpm is pinned by package.json. The registry answers slowly when many
+# connections share the link, and Node otherwise tries the unreachable IPv6
+# registry address first, so the install runs single-threaded DNS in IPv4 order
+# with a small request budget and a long fetch timeout.
+RUN npm config set registry "$NPM_REGISTRY" \
+ && npm install -g pnpm@11.28.5 \
+ && pnpm config set registry "$NPM_REGISTRY" \
+ && pnpm config set network-concurrency 4 \
+ && pnpm config set fetch-retries 3 \
+ && pnpm config set fetch-timeout 600000 \
+ && pnpm config set fetch-retry-mintimeout 10000 \
+ && pnpm config set fetch-retry-maxtimeout 60000
+
+WORKDIR /src/dsh
+COPY . .
+
+RUN NODE_OPTIONS=--dns-result-order=ipv4first pnpm install --frozen-lockfile
+RUN pnpm run build:artifacts
+
+CMD ["bash"]

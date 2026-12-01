@@ -11,6 +11,7 @@ import { runQa } from '../src/runner.ts'
 
 const enabled = process.env['UIQA_E2E'] === '1'
 const fixture = fileURLToPath(new URL('../fixtures/defective.html', import.meta.url))
+const spriteFixture = fileURLToPath(new URL('../fixtures/sprite-shell.html', import.meta.url))
 const directories: string[] = []
 
 afterEach(() => {
@@ -52,5 +53,14 @@ describe.skipIf(!enabled)('ui-qa end to end', () => {
     const filled = report.steps.at(-1)
     expect(filled?.snapshot?.elements.find(element => element.attrs['id'] === 'email')?.attrs['value']).toBeUndefined()
     expect(filled?.findings.length).toBeGreaterThan(0)
+  }, 180_000)
+
+  it('observes the interface behind a large SVG sprite', async () => {
+    const outputDir = mkdtempSync(join(tmpdir(), 'ui-qa-e2e-'))
+    directories.push(outputDir)
+    const report = await runQa({ url: spriteFixture, outputDir })
+    const snapshot = report.steps.find(step => step.snapshot !== undefined)?.snapshot
+    expect(snapshot?.elements.some(element => element.attrs['id'] === 'email')).toBe(true)
+    expect(report.findings.map(item => item.rule)).toContain('forms.placeholderOnlyLabel')
   }, 180_000)
 })

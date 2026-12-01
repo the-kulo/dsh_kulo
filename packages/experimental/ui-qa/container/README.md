@@ -48,3 +48,6 @@ the first argument, or copy them out with `podman cp`.
   this fork: the client aggregate resolves `vitest` and the fork-added
   `dsh-client-ui-session-list` through a warm `lib/`, and the aggregate also
   includes test files that do not type-check. Build on a host instead.
+- The image builds the host `flock` addon (`pnpm run build:native-system`) but
+  not the static-musl `landlock-run` launcher, which needs `musl-gcc`; sandbox
+  confinement that requires Landlock is therefore unavailable in the image.

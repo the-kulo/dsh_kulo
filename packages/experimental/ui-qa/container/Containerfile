@@ -67,6 +67,11 @@ COPY . .
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store,id=dsh-pnpm-store \
     NODE_OPTIONS=--dns-result-order=ipv4first pnpm install --frozen-lockfile
 
+# Session persistence takes its lease through the POSIX flock addon, which is a
+# compiled binary rather than an installed package; build the host addon the way
+# the repository's own artifact build does. Without it, session creation rejects.
+RUN pnpm run build:native-system
+
 # The Web GUI is served from the checkout's built dist; fail loudly when the
 # context carried source without artifacts.
 RUN test -f apps/web/dist/index.html

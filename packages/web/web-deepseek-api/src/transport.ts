@@ -4,7 +4,6 @@
  * check, the dispatch call, and the cancellation helpers deliberately repeat
  * `dsh-web-search-deepseek`, so neither plugin depends on the other; the
  * `jscpd:ignore` regions mark those repeats
- * ([rationale](../../../../.agents/notes/implemented/feature/2026-10-15-deepseek-search-fetch-api.md)).
  * @module @deepseek-ai/dsh-web-deepseek-api/transport
  */
 import type { Context } from '@deepseek-ai/cordis'

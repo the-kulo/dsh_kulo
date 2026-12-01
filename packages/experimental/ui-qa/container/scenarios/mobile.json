@@ -1,0 +1,19 @@
+{
+  "name": "Mobile walk",
+  "steps": [
+    { "action": "wait", "ms": 1500 },
+    { "action": "snapshot", "label": "20-mobile-landing-notice" },
+    { "action": "clickText", "text": "Continue" },
+    { "action": "wait", "ms": 900 },
+    { "action": "snapshot", "label": "21-mobile-get-started" },
+    { "action": "clickText", "text": "Close" },
+    { "action": "wait", "ms": 900 },
+    { "action": "snapshot", "label": "22-mobile-landing" },
+    { "action": "clickText", "text": "Settings" },
+    { "action": "wait", "ms": 1600 },
+    { "action": "snapshot", "label": "23-mobile-settings" },
+    { "action": "clickText", "text": "Plugins" },
+    { "action": "wait", "ms": 1400 },
+    { "action": "snapshot", "label": "24-mobile-plugins" }
+  ]
+}

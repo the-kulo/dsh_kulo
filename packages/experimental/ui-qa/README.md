@@ -13,8 +13,9 @@ author intended; this layer asks what a first-time user actually experiences.
 2. At each `snapshot` step, captures a screenshot and a computed-style and
    layout snapshot of the page.
 3. Applies deterministic rules that encode human-factors checks (contrast,
-   target size, focus visibility, placeholder-only labels, overflow, font and
-   control consistency, spacing rhythm, heading order).
+   target size, focus visibility, placeholder-only labels, overflow and controls
+   clipped out of reach, font and control consistency, spacing rhythm, heading
+   order).
 4. Optionally sends each screenshot to a multimodal model that judges it against
    the same rubric a person would use.
 5. Deduplicates across steps and writes `report.json` plus `report.md`.
@@ -36,7 +37,8 @@ node --import tsx/esm packages/experimental/ui-qa/src/cli.ts \
 The fixture is a deliberately flawed page. A run over it reports low-contrast
 text, three competing primary buttons, a placeholder-only input, a suppressed
 focus outline, a broken image, horizontal overflow, mixed font families, skipped
-heading levels, off-grid padding, and sub-44px targets.
+heading levels, off-grid padding, and targets below the 44px touch minimum (24px
+on a wide viewport).
 
 ## Scenario format
 
@@ -105,6 +107,9 @@ node apps/web/node_modules/vitest/vitest.mjs run packages/experimental/ui-qa/tes
 UIQA_E2E=1 node apps/web/node_modules/vitest/vitest.mjs run packages/experimental/ui-qa/tests/e2e.spec.ts
 ```
 
+To run the agent and the dsh Web GUI inside a container image instead, see
+[container/README.md](container/README.md).
+
 ## Model Experience
 
 By default the package is invisible to a Session: it adds no prompt sections,
@@ -128,6 +133,9 @@ viewport size; a very large viewport raises the per-request image bytes.
   Contrast follows WCAG AA thresholds; font-count, spacing-rhythm, and
   primary-action rules are approximations. Margins are excluded from the
   rhythm rule because user-agent defaults dominate them.
+- **A split button counts as two primary actions.** The primary-action rule
+  compares rendered buttons, so a main action with an attached menu anchor reads
+  as two competing primaries.
 - **The vision judge is uncalibrated.** No labeled set compares its findings
   with human reviewers yet, so precision and recall are unknown. Treat its
   output as leads, not verdicts.

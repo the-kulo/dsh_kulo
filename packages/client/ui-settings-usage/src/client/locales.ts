@@ -1,5 +1,14 @@
 /** Locale bundles for the token usage Settings dashboard. */
 
+import type {} from '@deepseek-ai/dsh-client-ui-slots'
+
+declare module '@deepseek-ai/dsh-client-ui-slots' {
+  interface LocaleNamespaceMap {
+    /** Token usage dashboard copy. */
+    'settings.usage': UsageLocaleKey
+  }
+}
+
 export type UsageLocaleKey =
   | 'locale' | 'title' | 'date' | 'allHistory' | 'today'
   | 'loadFailed' | 'retry' | 'emptyTitle' | 'emptyDescription' | 'incomplete'

@@ -8,18 +8,11 @@ import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-client-ui-settings-usage/remote'
 import { UsageSection } from './UsageSection.tsx'
 import type { UsageSectionInjected } from './UsageSection.tsx'
-import { en, zh, type UsageLocaleKey } from './locales.ts'
+import { en, zh } from './locales.ts'
 
 export type { UsageSectionInjected, UsageSectionProps } from './UsageSection.tsx'
 export type { UsageLocaleKey } from './locales.ts'
 export type { UsageSummary, UsageSummaryRequest } from '../types.ts'
-
-declare module '@deepseek-ai/dsh-client-ui-slots' {
-  interface LocaleNamespaceMap {
-    /** Token usage dashboard copy. */
-    'settings.usage': UsageLocaleKey
-  }
-}
 
 const NS = 'settings.usage'
 

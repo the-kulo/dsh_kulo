@@ -8,6 +8,7 @@ import type { UsageDaySummary, UsageSummary } from '../src/types.ts'
 import { shanghaiDay } from '../src/usage.ts'
 import { shiftDay } from '../src/client/usageAggregate.ts'
 import { UsageSection, type UsageSectionProps } from '../src/client/UsageSection.tsx'
+import type {} from '../src/client/index.ts'
 import { en, type UsageLocaleKey } from '../src/client/locales.ts'
 
 const t: TranslateNS<'settings.usage'> = (key, params) => {
@@ -46,7 +47,8 @@ function snapshot(): UsageSummary {
 
 function renderSection() {
   const summary = vi.fn(async () => snapshot())
-  render(<UsageSection summary={summary} t={t} as UsageSectionProps />)
+  // UsageSectionProps also carries the slot runtime the Settings renderer supplies; this spec drives the section directly.
+  render(<UsageSection {...({ summary, t } as UsageSectionProps)} />)
   return { summary }
 }
 
@@ -77,7 +79,7 @@ describe('UsageSection filters', () => {
     const summary = vi.fn()
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValue(snapshot())
-    render(<UsageSection summary={summary} t={t} as UsageSectionProps />)
+    render(<UsageSection {...({ summary, t } as UsageSectionProps)} />)
     fireEvent.click(await screen.findByRole('button', { name: en.retry }))
     expect(await outputValue()).toBe('300')
     expect(summary).toHaveBeenCalledTimes(2)

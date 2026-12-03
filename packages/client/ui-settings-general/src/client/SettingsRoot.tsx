@@ -21,9 +21,10 @@ import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import {
   ConnectionIndicator, Tooltip, useModalLayer,
-  IconAgentPresetOutlineMedium, IconArchiveOutlineMedium, IconBranchOutlineMedium, IconCloseOutlineRegular,
-  IconCordisPluginOutlineMedium, IconDataOutlineMedium, IconGaugeOutlineMedium, IconGlobeOutlineMedium,
-  IconSettingsOutlineMedium, IconSkillOutlineMedium, IconUserOutlineMedium, IconUsersOutlineMedium,
+  IconAgentPresetOutlineMedium, IconApiOutlineMedium, IconArchiveOutlineMedium, IconBranchOutlineMedium,
+  IconCloseOutlineRegular, IconCordisPluginOutlineMedium, IconDataOutlineMedium, IconGaugeOutlineMedium,
+  IconGlobeOutlineMedium, IconSettingsOutlineMedium, IconSkillOutlineMedium, IconUserOutlineMedium,
+  IconUsersOutlineMedium,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ConnectionIndicatorState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SettingsRootComponentProps, SettingsSectionRow } from './shell-contract.ts'
@@ -77,6 +78,7 @@ function navIcon(id: string) {
   if (id === 'models') return <IconDataOutlineMedium className={css.navIcon} size={16} />
   if (id === 'plugins') return <IconCordisPluginOutlineMedium className={css.navIcon} size={16} />
   if (id === 'skills') return <IconSkillOutlineMedium className={css.navIcon} size={16} />
+  if (id === 'mcp') return <IconApiOutlineMedium className={css.navIcon} size={16} />
   if (id === 'usage') return <IconGaugeOutlineMedium className={css.navIcon} size={16} />
   if (id === 'git') return <IconBranchOutlineMedium className={css.navIcon} size={16} />
   if (id === 'subagent-model-pool') return <IconUsersOutlineMedium className={css.navIcon} size={16} />

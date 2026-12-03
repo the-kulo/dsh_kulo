@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MCP",
+    "description": "连接 MCP 服务器，并查看它们在每个会话中注册的工具。"
+  }
+}

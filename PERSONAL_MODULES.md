@@ -70,6 +70,12 @@
 - 说明：设置里新增「技能」页。索引格式 1（`format: 1` + `skills[]`，每个技能列 `files[].{path,url}`）由 `skill-market-index` 校验；Host 服务 `ctx.skillMarket` 读取设置的 volatile `indexes` 字段（可增删仓库 URL）、按索引搜索、把技能下载到用户级 `~/.dsh/skills/<name>/` 并维护 `~/.dsh/skill-market/installed.json` 清单；只有清单里的技能可被卸载或改调用开关（重写 SKILL.md frontmatter 的 `disable-model-invocation` / `user-invocable`）。已安装目录交给既有 `skill-filesystem` 发现，注册表去重与 watcher 失效不变。Remote 命名空间 `skillMarket`，事件 `skill-market/changed`。
 - 作用域要点：「全部可见技能」必须经 `agentPresets.acquireScope(defaultId)` 读**默认预设**的作用域——web 组合把全局 `skill-filesystem` 行禁用，文件系统提供方只挂在预设层；用宿主全局层读会一个技能都看不到（`minimal`/`secure` 预设本身不挂 `skill-filesystem`，那类会话没有任何技能）。页面标题下会显示实际使用的预设与目录。
 
+### 11. MCP 服务器设置页（MCP Settings）
+- 文件：`packages/mcp/mcp-settings/`（Host 服务）、`packages/client/ui-settings-mcp/`（设置页）、`packages/api/remotes/`（Remote 组装 + `mcp/changed` 事件白名单）、`packages/bundle/base|web-app/`（组合行）、`packages/client/ui-settings-general/`（导航图标）
+- 说明：设置里新增「MCP」页（导航顺序在「技能」与「Token 用量」之间）。Host 服务 `ctx.mcpSettings`（Typert 命名空间 `mcp`）读取设置的 volatile `servers` 字段，为每个 `enabled` 条目在**全局层**挂一个 `@deepseek-ai/dsh-mcp-client` 实例（`failOnStartupError: false`，沿用其重连策略）；`loader/volatile-update` 触发 reconcile，按声明 canonical 身份 diff，未变条目保持连接。Remote 方法 `servers()`（声明 + 状态 + 已注册工具）/ `setServers()`。状态由「是否已注册工具」推断：connected / disconnected / disabled / failed（挂载被拒，如重名）。`tools/change` → `mcp/changed`，页面订阅后实时刷新。
+- 作用域：**全局**，所有会话可见（与 cordis.yml 直挂 mcp-client 一致）。名称/传输方式在编辑对话框里不可改（决定工具命名空间与配置形状），要改只能删了重加。
+- 注意：Host 组合行是启动期加载的，新增页面需**重启 dsh web** 才会出现（客户端 bundle 可由 client-hmr 推送，但新行要重启）。
+
 ## 已移除的功能
 - **每日工作日报**：已删除全部代码与引用（`daily-report/` 等），build 通过。
 

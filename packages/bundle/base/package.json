@@ -67,6 +67,7 @@
     "@deepseek-ai/dsh-model-gateway": "workspace:*",
     "@deepseek-ai/dsh-model-gateway-runtime": "workspace:*",
     "@deepseek-ai/dsh-mcp-resources": "workspace:*",
+    "@deepseek-ai/dsh-mcp-settings": "workspace:*",
     "@deepseek-ai/dsh-permission-presets": "workspace:*",
     "@deepseek-ai/dsh-plan-mode": "workspace:*",
     "@deepseek-ai/dsh-pwsh-sandbox": "workspace:*",

@@ -309,6 +309,11 @@
     - id: tool-skill
       name: '@deepseek-ai/dsh-tool-skill'
 
+    # MCP servers: the Host service that mounts one mcp-client instance per
+    # enabled entry from the Settings `servers` list.
+    - id: mcp-settings
+      name: '@deepseek-ai/dsh-mcp-settings'
+
     - id: commands
       name: '@deepseek-ai/dsh-commands'
 

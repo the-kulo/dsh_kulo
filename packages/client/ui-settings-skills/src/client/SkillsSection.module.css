@@ -15,6 +15,9 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
+  /* Match the settings header's action inset (50px) instead of the options
+     column's 24px, so the section action lines up under 打开配置文件. */
+  margin-right: 22px;
 }
 
 .headerBody {

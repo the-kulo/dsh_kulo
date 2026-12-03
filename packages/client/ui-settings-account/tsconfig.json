@@ -39,6 +39,9 @@
       "path": "../../credentials/deepseek-account"
     },
     {
+      "path": "../../credentials/dreamina-account"
+    },
+    {
       "path": "../ui-settings-models"
     },
     {

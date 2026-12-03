@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-client-ui-settings-skills",
-  "description": "Settings skills page: configure skill repositories, browse and install their skills, and manage invocation policies",
+  "description": "Settings skills page: configure skill repositories, browse and install their skills, and create, edit, or remove skill documents",
   "version": "0.2.1-rc.3",
   "publishConfig": {
     "access": "public"

@@ -108,7 +108,7 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.configForms.whileServed([SUBAGENT_MODEL_SELECTION_NS], () => ctx.slots.inject('settings.section', () => ctx.slots.register({
     name: 'settings.section',
     id: 'subagent-model-pool',
-    order: 40,
+    order: 15,
     label: () => t('modelPoolNav'),
     locale: NS,
     inject: () => modelsFace,

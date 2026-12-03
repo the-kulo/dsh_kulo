@@ -123,10 +123,11 @@
       config:
         zones:
           secureDir: !!js "process.env.DSH_SECURE_ZONE_DIR ?? '~/.dsh/zones/secure'"
-          # Quick answers run the hidden quick-qa preset: the standard
-          # composition with runtime context suppressed, instead of the default
-          # composition. The zone still owns its directory, model route, and
-          # retention below, and keeps the Session out of every Workspace.
+          # Quick answers run the hidden quick-qa preset: a light composition
+          # (shell, file, and web tools only) that suppresses runtime context,
+          # instead of the default composition. The zone still owns its
+          # directory, model route, and retention below, and keeps the Session
+          # out of every Workspace.
           quickQaPreset: quick-qa
           # Quick-answer history: keep a closed quick-qa Session for 7 days
           # after its last activity, then remove it automatically.
@@ -163,6 +164,12 @@
 
     - id: account-controller
       name: '@deepseek-ai/dsh-api-account-controller'
+
+    # Reads the signed-in 即梦 account and credit balance through the user's
+    # local dreamina-canvas CLI; the account card reports an unavailable view
+    # when the CLI is absent or unsigned.
+    - id: dreamina-account
+      name: '@deepseek-ai/dsh-dreamina-account'
 
     - id: settings-controller
       name: '@deepseek-ai/dsh-api-settings-controller'

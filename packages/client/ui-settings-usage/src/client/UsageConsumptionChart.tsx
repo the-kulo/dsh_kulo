@@ -161,10 +161,9 @@ export function UsageConsumptionChart({
               })}
               {periods.map((p, pi) => {
                 if (!labelIndices.has(pi)) return null
-                const anchor = pi === 0 ? 'start' : pi === periods.length - 1 ? 'end' : 'middle'
                 const x = PADDING_LEFT + (pi + 0.5) * step
                 return <text key={`xl-${pi}`} className={css.trendAxisLabel} x={x}
-                  y={VIEW_HEIGHT - 8} textAnchor={anchor}>{formatAxisDate(p.period)}</text>
+                  y={VIEW_HEIGHT - 8} textAnchor="middle">{formatAxisDate(p.period)}</text>
               })}
               {periods.map((period, pi) => {
                 let cumulative = 0

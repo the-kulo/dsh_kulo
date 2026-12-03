@@ -2,6 +2,8 @@
 import { Context } from '@deepseek-ai/cordis'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { isRunningAccountTask } from '@deepseek-ai/dsh-deepseek-account'
+import type { DreaminaAccountService } from '@deepseek-ai/dsh-dreamina-account'
+import type { DreaminaAccountView } from '@deepseek-ai/dsh-dreamina-account/types'
 import type {} from '@deepseek-ai/dsh-agent'
 import type { AccountBonusBatch, AccountBonusOrderId, AccountClientMetadata, AccountDetails, AccountUserId } from '@deepseek-ai/dsh-deepseek-account/types'
 import type { AccountView, SignInAttemptId } from './types.ts'
@@ -88,6 +90,18 @@ export class AccountController extends TypertRemoteService {
    */
   @Remote
   signOut(client: AccountClientMetadata): Promise<AccountView> { return this.ctx.deepseekAccount.signOut(client) }
+  /**
+   * Read the signed-in 即梦 account through the user's local `dreamina-canvas` CLI.
+   * @returns the account view, or an `unavailable` view naming why not.
+   */
+  @Remote
+  getDreaminaAccount(): Promise<DreaminaAccountView> {
+    const service = this.ctx.get('dreaminaAccount') as DreaminaAccountService | undefined
+    if (service === undefined) {
+      return Promise.resolve({ status: 'unavailable', reason: 'disabled', message: null })
+    }
+    return service.getAccount()
+  }
   /**
    * Subscribe to credential expiry without replaying prior notifications.
    * @param signal - stream lifetime.

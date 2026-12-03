@@ -147,7 +147,7 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({
     name: 'settings.section',
     id: 'git',
-    order: 30,
+    order: 50,
     label: () => tSettings('nav'),
     locale: SETTINGS_NS,
     inject: gitSectionInjected,

@@ -21,8 +21,9 @@ import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import {
   ConnectionIndicator, Tooltip, useModalLayer,
-  IconAgentPresetOutlineMedium, IconArchiveOutlineMedium, IconCloseOutlineRegular, IconDataOutlineMedium,
-  IconPersonalizationOutlineMedium, IconSettingsOutlineMedium, IconUserOutlineMedium,
+  IconAgentPresetOutlineMedium, IconArchiveOutlineMedium, IconBranchOutlineMedium, IconCloseOutlineRegular,
+  IconCordisPluginOutlineMedium, IconDataOutlineMedium, IconGaugeOutlineMedium, IconGlobeOutlineMedium,
+  IconSettingsOutlineMedium, IconSkillOutlineMedium, IconUserOutlineMedium, IconUsersOutlineMedium,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ConnectionIndicatorState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SettingsRootComponentProps, SettingsSectionRow } from './shell-contract.ts'
@@ -72,9 +73,15 @@ function ContentScaler({ children }: { readonly children: ReactNode }): React.Re
 /** Nav glyph by section id; unknown ids fall back to the settings gear. */
 function navIcon(id: string) {
   if (id === 'account') return <IconUserOutlineMedium className={css.navIcon} size={16} />
+  if (id === 'general') return <IconSettingsOutlineMedium className={css.navIcon} size={16} />
   if (id === 'models') return <IconDataOutlineMedium className={css.navIcon} size={16} />
+  if (id === 'plugins') return <IconCordisPluginOutlineMedium className={css.navIcon} size={16} />
+  if (id === 'skills') return <IconSkillOutlineMedium className={css.navIcon} size={16} />
+  if (id === 'usage') return <IconGaugeOutlineMedium className={css.navIcon} size={16} />
+  if (id === 'git') return <IconBranchOutlineMedium className={css.navIcon} size={16} />
+  if (id === 'subagent-model-pool') return <IconUsersOutlineMedium className={css.navIcon} size={16} />
+  if (id === 'model-gateway') return <IconGlobeOutlineMedium className={css.navIcon} size={16} />
   if (id === 'agent-presets') return <IconAgentPresetOutlineMedium className={css.navIcon} size={16} />
-  if (id === 'plugins') return <IconPersonalizationOutlineMedium className={css.navIcon} size={16} />
   if (id === 'archived-sessions') return <IconArchiveOutlineMedium className={css.navIcon} size={16} />
   return <IconSettingsOutlineMedium className={css.navIcon} size={16} />
 }

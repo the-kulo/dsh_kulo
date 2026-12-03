@@ -44,7 +44,7 @@ import { ConversationSession, ConversationSessionHeader } from './skeleton/Conve
 import { InputBar } from './skeleton/InputBar.tsx'
 import { todoDockEntry } from './skeleton/TodoPanel.tsx'
 import { installStopShortcut } from './stop-shortcut.ts'
-import { TRAJECTORY_VIEW_ID, resolveActiveView } from './view-selection.ts'
+import { DEFAULT_VIEW_ID, TRAJECTORY_VIEW_ID, resolveActiveView } from './view-selection.ts'
 import { createViewPins } from './view-pins.ts'
 import { en, NS, zh, type ConversationKey } from './locales.ts'
 import { CONVERSATION_SETTINGS_NAMESPACE, type ConversationSettings } from '../submission-settings.ts'
@@ -218,9 +218,27 @@ export function apply(ctx: Context, config: Config = Config({})): void {
     }
     return tabs
   }
+  // The composer belongs to the Chat View. One source per Session carries the
+  // active View id to the content Factory, so a non-Chat View (the trajectory
+  // inspector) hides the composer seat instead of offering a reply.
+  const absentActiveView = createSnapshotStore<string>(DEFAULT_VIEW_ID)
+  const activeViews = new Map<SessionId, ReturnType<typeof createSnapshotStore<string>>>()
+  const activeViewFor = (
+    sessionId: SessionId,
+    preferred: string,
+  ): ReturnType<typeof createSnapshotStore<string>> => {
+    let source = activeViews.get(sessionId)
+    if (source === undefined) {
+      source = createSnapshotStore<string>(preferred)
+      activeViews.set(sessionId, source)
+    }
+    return source
+  }
   const activateView = (sessionId: SessionId, preferred: string | null): void => {
     const active = resolveActiveView(viewTabs(), preferred)
-    if (active !== undefined) uiConversation.binding(sessionId).activate(active.id)
+    if (active === undefined) return
+    uiConversation.binding(sessionId).activate(active.id)
+    activeViewFor(sessionId, active.id).set(active.id)
   }
   const restoreView = (sessionId: SessionId): void => {
     activateView(sessionId, readConversationViewPreference(sessionId))
@@ -237,7 +255,10 @@ export function apply(ctx: Context, config: Config = Config({})): void {
     if (trackedBindings.has(binding)) return
     trackedBindings.add(binding)
     bindings.add(binding)
-    binding.ctx.effect(() => () => { bindings.delete(binding) }, 'ui-conversation: active Provider binding')
+    binding.ctx.effect(() => () => {
+      bindings.delete(binding)
+      activeViews.delete(binding.sessionId)
+    }, 'ui-conversation: active Provider binding')
   }
   const refreshViews = (): void => {
     const current = conversationViews.getSnapshot()
@@ -359,6 +380,12 @@ export function apply(ctx: Context, config: Config = Config({})): void {
     inject: (sessionId: SessionId | undefined): ConversationInjected => ({
       hooks: {
         composerBlock: sessionId === undefined ? ABSENT_BLOCK : composerBlocks.storeFor(sessionId),
+        activeView: sessionId === undefined
+          ? absentActiveView
+          : activeViewFor(
+            sessionId,
+            resolveActiveView(viewTabs(), readConversationViewPreference(sessionId))?.id ?? DEFAULT_VIEW_ID,
+          ),
       },
       selectWorkspace: workspaceId => workspaceNavigation.openWorkspace(workspaceId, (nextId) => {
         if (sessionId !== undefined && nextId !== sessionId) {

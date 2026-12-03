@@ -57,3 +57,58 @@
 - 从 `a30467e608` 回取 4 个缺失文件 + 依赖（`scripts/build-python-release.py`、`scripts/fixtures/` 23 文件），已提交为 `2803d6c549` / `35d61ee7be` / `cc899d270f`。
 - Python SDK：8 失败 + 2 收集错误 → 6 失败 + 0 错误 / 10 跳过。
 - `ui-settings-usage` 红门禁：目标会话已修（非本轮）。
+
+## 已修复（2026-12-02，Token 用量页）
+
+- **柱状图与横坐标不对齐**：`UsageConsumptionChart.tsx` / `UsageTrendChart.tsx` 的首尾 x 轴标签用 `textAnchor=start/end` 锚在条形中心，导致视觉上偏移半个字宽。改为一律 `middle`（对齐条形/数据点中心）。已用隔离实例（复制 `DSH_HOME` + 强制 en）截图核对：W45–W49 与条形逐一对齐。
+- **统计很慢**：`packages/client/ui-settings-usage/src/index.ts`。实测全量重读 396 个会话日志（91MB / 107k 事件）≈ **6.9s**；一次含 60 个陈旧会话的刷新 ≈ **2.9s**（并发 8 仅 1.4×，瓶颈是逐文件解压+JSON 解析）。改动：
+  - `summary()` 缓存非空时**立即返回缓存**，刷新放后台（cold cache 仍等待首扫）；
+  - `refresh()` 改为**有界并发（8）** + **逐会话失败隔离**（一个坏会话不拖垮整轮）；
+  - `refreshIfNeeded()` 失败也**消耗刷新窗口**，避免每个 summary 都重扫。
+  - 验证：`tsc -b` exit 0；`packages/client` 13 文件 / 69 用例全过；`build:web` exit 0；`ui-settings-usage` bundle 已重建。
+  - ⚠️ Host 侧改动需**重启 dsh web** 才生效（3080 正在运行，未重启）。
+
+## 已修复（2026-12-02，设置左侧导航）
+
+- **排序**：按主题分组，调整各 `settings.section` 注册项的 `order`：
+  账号(-10) → 通用(0) → 模型(10) → 模型池(15) → 模型网关(20) → 内置插件(30) → 技能(35) → Token 用量(40) → Git(50)。
+  涉及 `ui-settings-subagent` / `ui-settings-model-gateway` / `ui-settings-plugins` / `ui-settings-skills` / `ui-settings-usage` / `ui-git`。
+  随后按用户要求改为**按导航标签的渲染宽度升序**（canvas `measureText`）；用户反馈“从小到大不好看”，
+  已**改回按 `order` 的 curated 顺序**（`账号` 置顶）：
+  账号 → 通用设置 → 模型 → 模型池 → 模型网关 → 内置插件 → 技能 → Token 用量 → Git。
+- **改名**：`ui-settings-account` 的导航标签 `账号与余额` → **`账号`**（`src/client/locales.ts` 的 `nav`，
+  以及 `quotaDescription`、`locales/onboarding.ts` 两处 “设置 → 账号与余额” 文案同步改为 “设置 → 账号”）。
+- **图标**：`ui-settings-general/src/client/SettingsRoot.tsx` 的 `navIcon` 之前只认 5 个 id，其余全部落到设置齿轮（截图里 Skills/Token usage/Git/Model Pool/Model gateway 全是齿轮）。现每个 id 一个语义图标：
+  账号 User、通用 Settings、模型 Data、模型池 Users、模型网关 Globe、内置插件 CordisPlugin、技能 Skill、Token 用量 Gauge、Git Branch。
+- 验证：`build.ts --scope check` 2 passed；`packages/client` 69 用例全过；7 个包 bundle 已重建；隔离实例截图核对（端口 61689，复制 DSH_HOME + 强制 en）——9 行顺序与图标逐一对上。
+- 说明：客户端改动经 `client-hmr`（500ms 轮询 `lib/client.js`）推送，**不用重启 dsh web**。
+
+## 已修复（2026-12-02，侧栏三个 zone 工具行与 header 的「+」错位）
+
+- 现象（用户截图）：zone header 行的「+」与下方工具行（搜索/视图选项/添加…）右缘不齐，工具行整体偏右 4–8px。轻问答 / 工作区 / 安全区三个 zone 都犯。
+- 根因：三个 zone 的 `.sectionHeader` 都用 `margin-right: -4px` 让工具行 bleed 到 zone 边缘，而 accordion header 有 `padding: 0 4px`，其「+」按钮右缘在内容盒右缘，两者差 8px。
+- 改动：
+  - `ui-zone-secure` / `ui-zone-quick-qa`：`.sectionHeader` `margin-right: -4px → 4px`。
+  - `ui-zone-workspace`：`.root:not(.rail) .sectionHeader` 是**死规则**（workspace zone 不渲染自己的 `.root`，祖先是 AccordionSection 的 root），其 `margin-right/margin-top` 从未生效；已把这两个值并入基础 `.sectionHeader`。
+- 验证：`build.ts --scope check` 2 passed；`packages/client` 69 用例全过；三个包 bundle 重建；隔离实例截图逐像素测量——
+  安全区工具行末位图标 249–258 对齐「+」247–260；工作区 247–260 与「+」完全重合；轻问答 248–259 对齐「+」247–260。
+
+## 已修复（2026-12-03，非对话 View 仍显示输入框）
+
+- 现象（用户截图）：切到「轨迹」View 时，底部对话输入框仍然显示。用户要求：只有对话（Chat View）才有输入框。
+- 改动（`ui-conversation`）：
+  - `apply.ts`：每个 Session 一个 active-View 源（`activeViewFor`），在 `activateView`（所有切 View 的唯一入口）里更新；binding 释放时删除；
+    工厂 inject 新增 `hooks.activeView`（无 Session 时用稳定默认源 = `DEFAULT_VIEW_ID`）。
+  - `contract/slots.ts`：`ConversationInjected.hooks` 增加 `activeView: ObservableSnapshot<string>`。
+  - `ConversationContent.tsx`：`useActiveView` 读当前 View，写 `data-conversation-view` 到 composer seat。
+  - `ConversationRoot.module.css`：`.composerSeat[data-conversation-view]:not([data-conversation-view='chat']) { display: none }`
+    （seat 保持挂载，草稿 textarea DOM 不丢；`display:none` 让 `--dsh-composer-height` 归零）。
+- 验证：`tsc -b packages/client/ui-conversation` exit 0；`build.ts --scope check` 2 passed；`packages/client` 69 用例全过；bundle 已重建；
+  隔离实例（复制 `DSH_HOME` + zh + 独立端口）截图：对话 tab 有输入框 → 点「轨迹」后消失 → 点回「对话」又出现（三张截图哈希互不相同，逐张目视确认）。
+
+## 构建顺序坑：client bundle 吃 `lib/types`
+
+- `packages/client/*/tsdown.config.ts` 的入口是 **`lib/types/index.js`**（Host 编译产物），不是 `src`。
+- 所以**只跑 `tsdown --env.DSH_BUILD_FACE client`（或 `pnpm --filter <pkg> run bundle`）而不先刷新 `lib/types`，会把旧产物重新打包**——2026-12-02 18:08 就是这样让设置导航图标退回齿轮的。
+- 正确做法：改完 client 源码先跑 Host 编译（`tsc -b tsconfig.host.json`，或 `pnpm exec tsx scripts/build.ts --scope artifacts` 走完整顺序），再跑 client bundle。
+- 另：`build.ts --scope artifacts` 最后一步 `pnpm run build:web` 在本机会因 esbuild `%TEMP%` ACL 失败并**清空 `apps/web/dist`**；需按 `SUMMARY.md` 第 6 节用工作区本地 `TEMP/TMP` 单独重建 `build:web`。

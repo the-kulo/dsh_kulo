@@ -39,6 +39,13 @@ export function isSkillName(name: string): boolean {
 /** Origin bucket for a skill contribution. The value is prompt-visible metadata, not precedence by itself. */
 export type SkillSource = 'project-dsh' | 'project-agents' | 'runtime' | 'user-dsh' | 'user-agents' | 'custom' | 'bundled' | (string & {})
 
+/**
+ * How a file-backed provider stores one skill body. `directory` is a bundle whose
+ * `SKILL.md` sits beside its resources; `file` is one Markdown document in a
+ * shared root. Providers that do not distinguish omit the field.
+ */
+export type SkillLayout = 'directory' | 'file'
+
 /** Optional provider-specific base used by loaded skill bodies to resolve relative resources. */
 export type SkillResourceBase =
   | { readonly kind: 'directory'; readonly path: string }
@@ -69,6 +76,8 @@ export interface SkillSummary {
   readonly source: SkillSource
   /** Provider that owns this skill body. */
   readonly provider: string
+  /** Storage shape when the provider distinguishes a bundle directory from a single file. */
+  readonly layout?: SkillLayout
   /** Provider-specific base for relative resources. */
   readonly resourceBase?: SkillResourceBase
 }
@@ -516,6 +525,16 @@ export class SkillRegistry extends Service {
     return definition
   }
 
+  /**
+   * Drop every cached catalog and notify observers, without a provider
+   * registration change. Hosts that write provider-owned skill files through
+   * another path call this to publish the new catalog immediately instead of
+   * waiting for the provider's own watcher.
+   */
+  refresh(): void {
+    this.invalidateCache()
+  }
+
   private async collect(options: SkillViewOptions): Promise<CollectResult> {
     throwIfAborted(options.signal)
     let attempt = 1
@@ -776,6 +795,7 @@ function toSummary(skill: SkillDefinition | SkillCandidate): SkillSummary {
     invocation,
     source,
     provider,
+    ...skill.layout === undefined ? {} : { layout: skill.layout },
     ...resourceBase !== undefined ? { resourceBase } : {},
   }
 }

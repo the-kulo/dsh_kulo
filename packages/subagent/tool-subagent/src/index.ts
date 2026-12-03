@@ -32,6 +32,7 @@ import {
 import type { AllowedModelRoute, DelegationModelRequest, TaskClassifier } from './model-selection.ts'
 import { registerListSubagentModels } from './list-models.ts'
 import { registerOrchestrateTool } from './orchestrate-tool.ts'
+import { dreaminaDelegationDirective, resolveDreaminaModel } from './dreamina-model.ts'
 import { SubagentPresetSelection, type PresetSelectionConfig, type PresetSelectionRequest } from './preset-selection.ts'
 import {
   subagentModelSelectionProjectionDefinition,
@@ -67,6 +68,14 @@ export interface Config extends PresetSelectionConfig {
    */
   modelDiscovery?: boolean
   /**
+   * Expose an optional `dreamina_model` field carrying the 即梦 generation model
+   * for this delegation. The id is resolved against the live catalog through the
+   * `dreaminaAccount` service before the child starts, and the resolved canonical
+   * id rides along as a model-visible delegation directive. Requires that
+   * service; a delegation that names a model without it fails loud.
+   */
+  dreaminaModelSelection?: boolean
+  /**
    * Agent options applied to every child; omitted fields use child-loop defaults.
    */
   agentOptions?: AgentOptions
@@ -88,6 +97,7 @@ export const Config: z<Config> = z.object({
   toolName: z.string().default('subagent'),
   modelSelection: z.boolean().default(false),
   modelDiscovery: z.boolean().default(false),
+  dreaminaModelSelection: z.boolean().default(false),
   // Prevent Schemastery from materializing omitted agentOptions as `{}`.
   agentOptions: z.object({
     provider: z.string(),
@@ -166,6 +176,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   const toolName = config.toolName ?? 'subagent'
 
   const modelSelectionEnabled = config.modelSelection === true
+  const dreaminaModelSelectionEnabled = config.dreaminaModelSelection === true
   const subagentModelSelectionProjectionHandle = await ctx.sessionProjections.register(subagentModelSelectionProjectionDefinition)
 
   const assertSubagentProviderConfiguration = (subagentProvider: SubagentProvider): void => {
@@ -224,6 +235,9 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
             ? ' The child reports results with `send_message`; use `send_message` to steer it while running or continue its conversation after it finishes.'
             : ' The completion notice includes its final answer. This backend does not accept follow-up messages.')
           + (modelSelectionEnabled ? selectionDescription : '')
+          + (dreaminaModelSelectionEnabled
+            ? ' Supply `dreamina_model` to pin the 即梦 generation model for this delegation; the id is resolved against the live catalog before the child starts.'
+            : '')
           + (modelSelectionEnabled && subagentProvider.inheritsParentContext
             ? ' Changing the route can prevent provider-side reuse of the inherited conversation prefix.'
             : ''),
@@ -263,6 +277,12 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
               description: 'Model-specific reasoning effort id.',
             },
           } : {},
+          ...dreaminaModelSelectionEnabled ? {
+            dreamina_model: {
+              type: 'string' as const,
+              description: '即梦 generation model id for this delegation (canonical id or catalog alias). Omit to let the child apply its own defaults.',
+            },
+          } : {},
         },
         output: {
           schema: {
@@ -285,6 +305,10 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
 
           const modelSelectionPolicy = subagentModelSelectionPolicy(subagentModelSelectionProjectionHandle, parent.session)
           const agentPreset = presets.resolve(args as PresetSelectionRequest)
+          const dreaminaModel = await resolveDreaminaModel(
+            runtimeCtx,
+            (args as { dreamina_model?: unknown }).dreamina_model,
+          )
           const modelRequest = args as DelegationModelRequest
           const parentOptions = parentAgentOptionsForDelegation(parent)
           const automaticPolicy = hasDelegationModelRequest(modelRequest) || modelSelectionPolicy?.autoSelect !== true
@@ -366,7 +390,12 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
           const maxDepth = runtimeCtx.subagents.resolveMaxDepth(config.maxDepth)
           const request = {
             ...args.cwd === undefined ? {} : { cwd: args.cwd },
-            prompt: [{ type: 'text', text: args.prompt }] as ContentBlock[],
+            prompt: [{
+              type: 'text',
+              text: dreaminaModel === undefined
+                ? args.prompt
+                : `${args.prompt}\n\n${dreaminaDelegationDirective(dreaminaModel)}`,
+            }] as ContentBlock[],
             parent,
             ...agentPreset === undefined ? {} : { agentPreset },
             ...requestedChildAgentOptions !== undefined ? { agentOptions: requestedChildAgentOptions } : {},

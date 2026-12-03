@@ -748,6 +748,7 @@ async function discoverRoot(root: SkillRoot, ctx: Context, provider: string): Pr
       provider,
       source: root.source,
       rank: root.rank,
+      layout: entry.type === 'directory' ? 'directory' : 'file',
       locator,
       resourceBase: { kind: 'directory', path: locator.directory },
       path: parsed.path,

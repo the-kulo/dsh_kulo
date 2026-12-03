@@ -21,9 +21,41 @@ export type * from './types.ts'
 
 /**
  * Minimum milliseconds between full session-log scans. The cache is a derived
- * read model, so a summary served inside this window is at most that stale.
+ * read model, so a summary served inside this window is at most that stale;
+ * the open dashboard polls at the same cadence, so its figures settle within
+ * one window after a request reports usage.
  */
-const REFRESH_INTERVAL_MS = 30_000
+const REFRESH_INTERVAL_MS = 5_000
+
+/**
+ * Session logs refreshed concurrently per scan. Each refresh re-parses one log,
+ * so a bounded fan-out keeps a cold scan to a fraction of its serial time
+ * without saturating the disk.
+ */
+const REFRESH_CONCURRENCY = 8
+
+/**
+ * Run `task` over `items` with at most `limit` in flight, preserving input
+ * order only for the dispatch cursor; every item runs exactly once.
+ * @param limit - maximum concurrent tasks.
+ * @param items - work to distribute.
+ * @param task - one item's async work.
+ */
+async function mapLimited<T>(
+  limit: number,
+  items: readonly T[],
+  task: (item: T) => Promise<void>,
+): Promise<void> {
+  let cursor = 0
+  const workers = Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, async () => {
+    while (cursor < items.length) {
+      const item = items[cursor]
+      cursor += 1
+      if (item !== undefined) await task(item)
+    }
+  })
+  await Promise.all(workers)
+}
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -58,27 +90,31 @@ export class UsageDashboard extends TypertRemoteService {
    */
   @Remote('summary')
   async summary(request: UsageSummaryRequest): Promise<UsageSummary> {
-    await this.refreshIfNeeded()
-    const records = [...this.requireTable().entries()].map(([, record]) => record)
+    const table = this.requireTable()
+    if ([...table.keys()].length === 0) {
+      // A cold cache has nothing to show; the first read pays the scan.
+      await this.refreshIfNeeded()
+    } else {
+      // Otherwise serve the durable cache at once and catch up in the
+      // background, so opening the dashboard never waits on a full scan.
+      void this.refreshIfNeeded().catch(() => {})
+    }
+    const records = [...table.entries()].map(([, record]) => record)
     return summarizeUsage(cachedUsageRows(records), request.from, request.to, records.some(record => record.incomplete))
   }
 
   /**
    * Refresh the per-Session cache at most once per {@link REFRESH_INTERVAL_MS}.
-   * The window opens when a scan starts, so concurrent summaries share it.
+   * The window opens when a scan starts, so concurrent summaries share it; a
+   * failed scan still consumes the window, so one bad Session cannot make
+   * every summary rescan the corpus.
    * @returns the scan to await, or a settled promise while the cache is fresh.
    */
   private refreshIfNeeded(): Promise<void> {
     if (Date.now() - this.lastRefreshAt < REFRESH_INTERVAL_MS) return Promise.resolve()
     const refresh = this.refreshChain.then(async () => {
       this.lastRefreshAt = Date.now()
-      try {
-        await this.refresh()
-      } catch (error) {
-        // A failed scan must not suppress the next attempt for a whole window.
-        this.lastRefreshAt = 0
-        throw error
-      }
+      await this.refresh()
     })
     this.refreshChain = refresh.catch((error: unknown) => {
       // The caller still observes the rejection; the chain stays usable so the next summary retries.
@@ -89,8 +125,15 @@ export class UsageDashboard extends TypertRemoteService {
 
   private async refresh(): Promise<void> {
     const snapshots = await this.ctx.sessionPersistence.list()
-    for (const snapshot of snapshots) await this.refreshSession(snapshot)
     const live = new Set<SessionId>(snapshots.map(snapshot => snapshot.header.id))
+    await mapLimited(REFRESH_CONCURRENCY, snapshots, async (snapshot) => {
+      try {
+        await this.refreshSession(snapshot)
+      } catch (error: unknown) {
+        // One unreadable or racing Session must not abandon the whole scan.
+        this.ctx.logger.warn(`usage dashboard: refresh session "${snapshot.header.id}" failed: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    })
     const table = this.requireTable()
     const deleted = [...table.keys()].filter(id => !live.has(id))
     if (deleted.length > 0) await table.deleteMany(deleted)

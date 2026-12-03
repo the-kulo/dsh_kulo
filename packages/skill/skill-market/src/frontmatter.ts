@@ -4,8 +4,8 @@
  * service accepts is a file the provider loads.
  */
 import { isSkillName, type SkillInvocationPolicy } from '@deepseek-ai/dsh-skill'
-import { parse as parseYaml } from 'yaml'
-import type { InvocationChange } from './types.ts'
+import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
+import type { InvocationChange, SkillDocumentChange } from './types.ts'
 
 /** The frontmatter block of one skill document. */
 export interface SkillFrontmatter {
@@ -112,6 +112,64 @@ export function withInvocation(text: string, change: InvocationChange): string {
   return `${head.endsWith('\n') || head.length === 0 ? head : `${head}\n`}${suffix}${body}`
 }
 
+/** One skill document split into its frontmatter data and its Markdown body. */
+export interface SplitSkillDocument {
+  readonly data: Record<string, unknown>
+  readonly body: string
+}
+
+/**
+ * Split one skill document into its frontmatter data and body.
+ * @param text - the whole SKILL.md text.
+ * @returns the parsed frontmatter and the body after the closing `---`, or undefined without a frontmatter block.
+ */
+export function splitSkillDocument(text: string): SplitSkillDocument | undefined {
+  const frontmatter = readFrontmatter(text)
+  if (frontmatter === undefined) return undefined
+  const closingNewline = text.indexOf('\n', frontmatter.yamlEnd)
+  return { data: frontmatter.data, body: text.slice(closingNewline < 0 ? text.length : closingNewline + 1) }
+}
+
+/**
+ * Render one skill document from frontmatter data and a body.
+ * @param data - frontmatter fields, serialized as YAML.
+ * @param body - Markdown body without frontmatter; trailing whitespace is normalized.
+ * @returns the complete SKILL.md text.
+ */
+export function renderSkillDocument(data: Record<string, unknown>, body: string): string {
+  const yamlText = stringifyYaml(data, { lineWidth: 0 }).trimEnd()
+  const normalized = body.replace(/\s+$/u, '')
+  return `---\n${yamlText}\n---\n${normalized === '' ? '' : `\n${normalized}\n`}`
+}
+
+/**
+ * Apply one editable change to a skill document, preserving every other frontmatter field.
+ * @param text - the whole SKILL.md text.
+ * @param change - the fields to change; omission keeps the current value.
+ * @returns the rewritten document.
+ * @throws {Error} when the document has no frontmatter block to edit.
+ */
+export function applyDocumentChange(text: string, change: SkillDocumentChange): string {
+  const split = splitSkillDocument(text)
+  if (split === undefined) throw new Error('skill document has no frontmatter block')
+  const data: Record<string, unknown> = { ...split.data }
+  if (change.description !== undefined) data.description = change.description
+  if (change.whenToUse !== undefined) {
+    if (change.whenToUse === '') delete data.whenToUse
+    else data.whenToUse = change.whenToUse
+  }
+  if (change.invocation !== undefined) applyInvocation(data, change.invocation)
+  return renderSkillDocument(data, change.content ?? split.body)
+}
+
+/** Write one invocation policy onto frontmatter data, replacing the previous keys. */
+function applyInvocation(data: Record<string, unknown>, invocation: SkillInvocationPolicy): void {
+  delete data['disable-model-invocation']
+  delete data['user-invocable']
+  if (!invocation.modelInvocable) data['disable-model-invocation'] = true
+  if (!invocation.userInvocable) data['user-invocable'] = false
+}
+
 /** Parse the invocation policy exactly as the filesystem provider does. */
 export function parseInvocationPolicy(data: Record<string, unknown>): SkillInvocationPolicy {
   rejectLegacyKey(data, 'disableModelInvocation')
@@ -150,7 +208,8 @@ function frontmatterBoolean(data: Record<string, unknown>, key: string): boolean
   throw new TypeError(`frontmatter field "${key}" must be a boolean`)
 }
 
-function stringField(data: Record<string, unknown>, key: string): string | undefined {
+/** Read one non-empty string frontmatter field. */
+export function stringField(data: Record<string, unknown>, key: string): string | undefined {
   const value = data[key]
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }

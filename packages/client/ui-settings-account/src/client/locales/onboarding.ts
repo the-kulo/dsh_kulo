@@ -33,7 +33,7 @@ export const onboardingZh = {
   onboardingSkipDescription: '你可以随时前往 设置 → 通用设置 中调整工作过程、性能与用量展示方式或开启代码工作工具。',
   onboardingKeepSetting: '继续设置',
   onboardingNoCreditTitle: '暂时跳过充值？',
-  onboardingNoCreditDescription: '没有可用额度时，DeepSeek Harness 将无法开始新的任务。你可以稍后前往 设置 → 账号与余额 进行充值。',
+  onboardingNoCreditDescription: '没有可用额度时，DeepSeek Harness 将无法开始新的任务。你可以稍后前往 设置 → 账号 进行充值。',
   onboardingUnderstood: '我知道了',
   onboardingGoTopUp: '前往充值',
   onboardingSaveFailed: '未能保存设置，请重试。',

@@ -58,7 +58,7 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.configForms.whileServed([MODEL_GATEWAY_NS], () => ctx.slots.inject('settings.section', () => ctx.slots.register({
     name: 'settings.section',
     id: 'model-gateway',
-    order: 45,
+    order: 20,
     label: () => t('gatewayNav'),
     locale: NS,
     inject: () => face,

@@ -18,6 +18,9 @@
       "path": "../../credentials/deepseek-account"
     },
     {
+      "path": "../../credentials/dreamina-account"
+    },
+    {
       "path": "../../typert/protocol"
     },
     {

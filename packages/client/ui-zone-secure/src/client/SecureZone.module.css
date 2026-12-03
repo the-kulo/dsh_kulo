@@ -16,7 +16,9 @@
   gap: 4px;
   height: 36px;
   margin-top: 2px;
-  margin-right: -4px;
+  /* Inset to the accordion header's content box, so the trailing action sits
+     under the header's New-conversation button instead of past the zone edge. */
+  margin-right: 4px;
   padding-left: 0;
   box-sizing: border-box;
   border-radius: var(--dsw-radius-md);

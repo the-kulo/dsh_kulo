@@ -189,10 +189,9 @@ export function UsageTrendChart({
               })}
               {periods.map((period, index) => {
                 if (!labelIndices.has(index)) return null
-                const anchor = index === 0 ? 'start' : index === periods.length - 1 ? 'end' : 'middle'
                 return <text key={`xl-${index}`} className={css.trendAxisLabel}
                   x={PADDING_LEFT + index * xStep} y={VIEW_HEIGHT - 8}
-                  textAnchor={anchor}>{formatAxisDate(period.period)}</text>
+                  textAnchor="middle">{formatAxisDate(period.period)}</text>
               })}
               {linePaths.map((path, index) => {
                 const line = lines[index]!

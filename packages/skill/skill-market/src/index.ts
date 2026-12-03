@@ -1,25 +1,26 @@
 /**
- * Host reader and installer of configured skill market indexes.
+ * Host reader, installer, and editor of configured skill market indexes.
  *
  * This package owns the Service Provider role of the skill-repository seam: it
  * reads the index URLs Settings configures, lists their skills, downloads one
- * skill's files into the user skill root, and keeps a manifest that limits
- * removal and invocation edits to skills it installed. The filesystem skill
- * provider discovers the installed directories; this service never registers a
- * second catalog.
+ * skill's files into the user skill root, keeps a manifest of those installs,
+ * and creates, reads, rewrites, and removes the skill documents Settings
+ * manages. The filesystem skill provider discovers the installed directories;
+ * this service never registers a second catalog.
  *
  * @module @deepseek-ai/dsh-skill-market
  */
 
-import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { lstat, mkdir, mkdtemp, readFile, rename, rmdir, rm, writeFile } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
 import type { Context, Volatile } from '@deepseek-ai/cordis'
 // Type-only: the Loader's Fiber.entry and `loader/volatile-update` augmentations.
 import type {} from '@deepseek-ai/cordis-plugin-loader'
 import z from '@deepseek-ai/schemastery'
 import { writeFileAtomic, withFileLock } from '@deepseek-ai/dsh-atomic-write'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
-import type { SkillSummary } from '@deepseek-ai/dsh-skill'
+import { isSkillName } from '@deepseek-ai/dsh-skill'
+import type { SkillDefinition, SkillInvocationPolicy, SkillSummary, SkillViewOptions } from '@deepseek-ai/dsh-skill'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry/types'
 import type { SkillIndex, SkillIndexEntry } from '@deepseek-ai/dsh-skill-market-index'
 import { SkillIndexError, parseSkillIndex } from '@deepseek-ai/dsh-skill-market-index'
@@ -27,11 +28,14 @@ import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typer
 import { MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
 import { normalizeIndexUrl } from './index-url.ts'
 import { readManifest, writeManifest, type ManagedRecord } from './manifest.ts'
-import { parseInvocationPolicy, readFrontmatter, validateSkillDocument, withInvocation } from './frontmatter.ts'
+import {
+  applyDocumentChange, parseInvocationPolicy, readFrontmatter, renderSkillDocument, splitSkillDocument,
+  stringField, validateSkillDocument, withInvocation,
+} from './frontmatter.ts'
 import { MAX_LIMIT, selectSkills } from './search.ts'
 import type {
-  InvocationChange, ManagedSkill, SkillCatalogScope, SkillIndexSummary, SkillInstallation, SkillListingEntry,
-  SkillMarketSkills, SkillQuery, SkillSearchResult,
+  InvocationChange, ManagedSkill, SkillCatalogScope, SkillCreateInput, SkillDocument, SkillDocumentChange,
+  SkillIndexSummary, SkillInstallation, SkillListingEntry, SkillMarketSkills, SkillQuery, SkillSearchResult,
 } from './types.ts'
 
 export type * from './types.ts'
@@ -57,6 +61,8 @@ export interface Config {
   installMaxFileBytes: number
   /** Largest total size of one installed skill in bytes. */
   installMaxTotalBytes: number
+  /** Largest accepted skill document in bytes for a create or update. */
+  documentMaxBytes: number
   /** Install root; defaults to `$DSH_HOME/skills`, the filesystem provider's user root. */
   installDir?: string
   /** Directory of the installation manifest and staging areas; defaults to `$DSH_HOME/skill-market`. */
@@ -101,6 +107,7 @@ export default class SkillMarket extends TypertRemoteService {
     cacheTtlMs: z.natural().default(600000),
     installMaxFileBytes: z.natural().min(1).default(4 * 1024 * 1024),
     installMaxTotalBytes: z.natural().min(1).default(16 * 1024 * 1024),
+    documentMaxBytes: z.natural().min(1).default(1024 * 1024),
     installDir: z.string(),
     stateDir: z.string(),
   })
@@ -252,24 +259,148 @@ export default class SkillMarket extends TypertRemoteService {
   }
 
   /**
-   * Remove one managed installation from the install root.
+   * Remove one writable skill: its document and, for a bundle, its directory.
+   * A skill this service installed also loses its manifest record.
    * @param name - the skill's kebab-case name.
-   * @throws {RemoteError} `skill-market/not-managed` or `skill-market/install-failed`.
+   * @throws {RemoteError} `skill-market/unknown-skill`, `skill-market/not-writable`,
+   *   or `skill-market/document-failed`.
    */
   @Remote
-  async uninstall(name: string): Promise<void> {
+  async deleteSkill(name: string): Promise<void> {
+    const document = await this.readSkill(name)
+    if (!document.writable || document.path === undefined) {
+      throw new RemoteError('skill-market/not-writable', `${name} cannot be removed`, { name })
+    }
+    const directory = dirname(document.path)
+    const path = document.path
     await this.mutateManifest(async (records) => {
-      if (!records.some(candidate => candidate.name === name)) {
-        throw new RemoteError('skill-market/not-managed', `${name} was not installed from a skill index`, { name })
-      }
+      const managed = records.some(record => record.name === name)
       try {
-        await rm(join(this.installDir, name), { recursive: true, force: true })
+        if (document.layout === 'directory') {
+          await rm(directory, { recursive: true, force: true })
+        } else {
+          await rm(path, { force: true })
+          await removeEmptySkillDir(directory, this.installDir)
+        }
       } catch (error) {
-        throw new RemoteError('skill-market/install-failed', `Could not remove ${name}: ${messageOf(error)}`, { name, reason: 'remove' }, { cause: error })
+        throw new RemoteError('skill-market/document-failed', `Could not remove ${name}: ${messageOf(error)}`, { name, reason: 'remove' }, { cause: error })
       }
+      this.ctx.skills.refresh()
       this.changed()
-      return records.filter(candidate => candidate.name !== name)
+      return managed ? records.filter(record => record.name !== name) : records
     })
+  }
+
+  /**
+   * Read one visible skill's editable document.
+   * @param name - the skill's kebab-case name.
+   * @returns the document, marked writable when Settings may rewrite it.
+   * @throws {RemoteError} `skill-market/unknown-skill` or `skill-market/document-failed`.
+   */
+  @Remote
+  async readSkill(name: string): Promise<SkillDocument> {
+    const definition = await this.visibleSkill(name)
+    const writable = isWritableSkill(definition)
+    let description = definition.description
+    let whenToUse = definition.whenToUse
+    let invocation = definition.invocation
+    let content = definition.content
+    if (writable && definition.path !== undefined) {
+      let text: string
+      try {
+        text = await readFile(definition.path, 'utf8')
+      } catch (error) {
+        throw new RemoteError('skill-market/document-failed', `Could not read ${name}: ${messageOf(error)}`, { name, reason: 'read' }, { cause: error })
+      }
+      const split = splitSkillDocument(text)
+      if (split !== undefined) {
+        description = stringField(split.data, 'description') ?? description
+        whenToUse = stringField(split.data, 'whenToUse')
+        invocation = parseInvocationPolicy(split.data)
+        content = split.body.trim()
+      }
+    }
+    return {
+      name: definition.name,
+      description,
+      ...whenToUse === undefined ? {} : { whenToUse },
+      invocation,
+      content,
+      source: definition.source,
+      provider: definition.provider,
+      ...definition.layout === undefined ? {} : { layout: definition.layout },
+      ...definition.path === undefined ? {} : { path: definition.path },
+      writable,
+    }
+  }
+
+  /**
+   * Create one skill in the install root from its document fields.
+   * @param input - the new skill's name, routing fields, invocation, and body.
+   * @returns the created document as the registry now exposes it.
+   * @throws {RemoteError} `skill-market/invalid-document`, `skill-market/already-installed`,
+   *   or `skill-market/document-failed`.
+   */
+  @Remote
+  async createSkill(input: SkillCreateInput): Promise<SkillDocument> {
+    const invocation = input.invocation ?? { modelInvocable: true, userInvocable: true }
+    const text = renderSkillDocument(
+      frontmatterData(input.name, input.description, input.whenToUse, invocation),
+      input.content,
+    )
+    validateCreatedDocument(input.name, input.description, text, this.config.documentMaxBytes)
+    const target = join(this.installDir, input.name)
+    if (await exists(target)) {
+      throw new RemoteError('skill-market/already-installed', `A skill named ${input.name} is already installed`, { name: input.name })
+    }
+    try {
+      await writeFileAtomic(join(target, 'SKILL.md'), text, { mode: 0o600, dirMode: 0o700 })
+    } catch (error) {
+      throw new RemoteError('skill-market/document-failed', `Could not create ${input.name}: ${messageOf(error)}`, { name: input.name, reason: 'write' }, { cause: error })
+    }
+    this.ctx.skills.refresh()
+    this.changed()
+    return await this.readSkill(input.name)
+  }
+
+  /**
+   * Rewrite one writable skill's editable fields.
+   * @param name - the skill's kebab-case name.
+   * @param change - the fields to change; omission keeps the current value.
+   * @throws {RemoteError} `skill-market/unknown-skill`, `skill-market/not-writable`,
+   *   `skill-market/invalid-document`, or `skill-market/document-failed`.
+   */
+  @Remote
+  async updateSkill(name: string, change: SkillDocumentChange): Promise<void> {
+    const document = await this.readSkill(name)
+    if (!document.writable || document.path === undefined) {
+      throw new RemoteError('skill-market/not-writable', `${name} cannot be edited`, { name })
+    }
+    if (change.description !== undefined && change.description.trim().length === 0) {
+      throw new RemoteError('skill-market/invalid-document', `${name} requires a description`, { name, field: 'description', reason: 'empty' })
+    }
+    let raw: string
+    try {
+      raw = await readFile(document.path, 'utf8')
+    } catch (error) {
+      throw new RemoteError('skill-market/document-failed', `Could not read ${name}: ${messageOf(error)}`, { name, reason: 'read' }, { cause: error })
+    }
+    let text: string
+    try {
+      text = applyDocumentChange(raw, change)
+    } catch (error) {
+      throw new RemoteError('skill-market/document-failed', `Could not edit ${name}: ${messageOf(error)}`, { name, reason: 'frontmatter' }, { cause: error })
+    }
+    if (Buffer.byteLength(text, 'utf8') > this.config.documentMaxBytes) {
+      throw new RemoteError('skill-market/invalid-document', `${name} exceeds ${String(this.config.documentMaxBytes)} bytes`, { name, field: 'document', reason: 'too-large' })
+    }
+    try {
+      await writeFileAtomic(document.path, text, { mode: 0o600 })
+    } catch (error) {
+      throw new RemoteError('skill-market/document-failed', `Could not write ${name}: ${messageOf(error)}`, { name, reason: 'write' }, { cause: error })
+    }
+    this.ctx.skills.refresh()
+    this.changed()
   }
 
   /**
@@ -320,7 +451,11 @@ export default class SkillMarket extends TypertRemoteService {
     const catalog = await this.visibleSkills()
     return {
       managed,
-      visible: catalog.skills.map(skill => ({ ...skill, managed: managedNames.has(skill.name) })),
+      visible: catalog.skills.map(skill => ({
+        ...skill,
+        managed: managedNames.has(skill.name),
+        writable: isWritableSkill(skill),
+      })),
       scope: catalog.scope,
     }
   }
@@ -330,12 +465,30 @@ export default class SkillMarket extends TypertRemoteService {
     const presets = this.ctx.get('agentPresets')
     const preset = presets?.defaultId
     const cwd = this.ctx.get('workingDirectory')?.defaultDirectory
+    const skills = await this.withLookup(options => this.ctx.skills.list(options))
+    return { skills, scope: { ...preset === undefined ? {} : { preset }, ...cwd === undefined ? {} : { cwd } } }
+  }
+
+  /** Load one skill the default preset's scope exposes, or throw the unknown-skill failure. */
+  private async visibleSkill(name: string): Promise<SkillDefinition> {
+    if (!isSkillName(name)) {
+      throw new RemoteError('skill-market/unknown-skill', `${JSON.stringify(name)} is not a valid skill name`, { name })
+    }
+    const definition = await this.withLookup(options => this.ctx.skills.get(name, options))
+    if (definition === undefined) {
+      throw new RemoteError('skill-market/unknown-skill', `No visible skill is named ${name}`, { name })
+    }
+    return definition
+  }
+
+  /** Run one registry read through the default preset's scope and working directory. */
+  private async withLookup<T>(run: (options: SkillViewOptions) => Promise<T>): Promise<T> {
+    const presets = this.ctx.get('agentPresets')
+    const preset = presets?.defaultId
+    const cwd = this.ctx.get('workingDirectory')?.defaultDirectory
     const lease = presets === undefined ? undefined : await presets.acquireScope(preset)
     try {
-      return {
-        skills: await this.ctx.skills.list({ cwd, scope: lease?.key }),
-        scope: { ...preset === undefined ? {} : { preset }, ...cwd === undefined ? {} : { cwd } },
-      }
+      return await run({ cwd, scope: lease?.key })
     } finally {
       await lease?.[Symbol.asyncDispose]()
     }
@@ -574,5 +727,52 @@ async function exists(path: string): Promise<boolean> {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
     throw error
+  }
+}
+
+/** Whether Settings may rewrite or remove one visible skill. */
+function isWritableSkill(skill: SkillSummary): boolean {
+  if (skill.provider === 'runtime' || skill.source === 'bundled') return false
+  return skill.path !== undefined
+}
+
+/** Build the frontmatter data of a created skill. */
+function frontmatterData(
+  name: string,
+  description: string,
+  whenToUse: string | undefined,
+  invocation: SkillInvocationPolicy,
+): Record<string, unknown> {
+  return {
+    name,
+    description,
+    ...whenToUse === undefined || whenToUse === '' ? {} : { whenToUse },
+    ...invocation.modelInvocable ? {} : { 'disable-model-invocation': true },
+    ...invocation.userInvocable ? {} : { 'user-invocable': false },
+  }
+}
+
+/** Reject a created document that violates the skill grammar. */
+function validateCreatedDocument(name: string, description: string, text: string, maxBytes: number): void {
+  if (!isSkillName(name)) {
+    throw new RemoteError('skill-market/invalid-document', `invalid skill name ${JSON.stringify(name)}`, { name, field: 'name', reason: 'grammar' })
+  }
+  if (description.trim().length === 0) {
+    throw new RemoteError('skill-market/invalid-document', `${name} requires a description`, { name, field: 'description', reason: 'empty' })
+  }
+  if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+    throw new RemoteError('skill-market/invalid-document', `${name} exceeds ${String(maxBytes)} bytes`, { name, field: 'document', reason: 'too-large' })
+  }
+}
+
+/** Remove a skill directory this delete emptied; a shared root or a non-empty directory stays. */
+async function removeEmptySkillDir(directory: string, installDir: string): Promise<void> {
+  if (directory === installDir) return
+  try {
+    await rmdir(directory)
+  } catch (error) {
+    // ENOTEMPTY/EEXIST: other files share the directory. ENOENT: a concurrent delete won.
+    const code = (error as NodeJS.ErrnoException).code
+    if (code !== 'ENOENT' && code !== 'ENOTEMPTY' && code !== 'EEXIST') throw error
   }
 }

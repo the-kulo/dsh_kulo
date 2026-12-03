@@ -1,21 +1,24 @@
 /**
  * Settings skills page: repositories, discover-and-install, managed installations,
- * and the registry's visible catalog.
+ * the registry's visible catalog, and creating, editing, or removing skill documents.
  * @module @deepseek-ai/dsh-client-ui-settings-skills/client/SkillsSection
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { LocalizedText } from '@deepseek-ai/dsh-package-manifest'
 import type {
-  InvocationChange, ManagedSkill, SkillIndexSummary, SkillListingEntry, SkillMarketSkills, SkillQuery,
-  SkillSearchResult,
+  InvocationChange, ManagedSkill, SkillCreateInput, SkillDocument, SkillDocumentChange, SkillIndexSummary,
+  SkillListingEntry, SkillMarketSkills, SkillQuery, SkillSearchResult, VisibleSkill,
 } from '@deepseek-ai/dsh-skill-market/types'
 import {
-  Button, IconGlobeOutlineRegular, IconRefreshOutlineRegular, IconSearchOutlineRegular, IconSkillOutlineRegular,
-  IconTrashOutlineRegular, Input, Switch, Tag,
+  Button, IconEditOutlineRegular, IconGlobeOutlineRegular, IconPlusOutlineRegular, IconRefreshOutlineRegular,
+  IconSearchOutlineRegular, IconSkillOutlineRegular, IconTrashOutlineRegular, Input, Modal, Switch, Tag,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SkillsLocaleKey } from './locales.ts'
+import {
+  blankSkillValues, SkillEditorDialog, skillCreateInput, skillDocumentChange, skillValuesOf, type SkillEditorValues,
+} from './SkillEditorDialog.tsx'
 import css from './SkillsSection.module.css'
 
 /** Remote face injected by the Client plugin. */
@@ -28,8 +31,14 @@ export interface SkillsSectionInjected {
   readonly search: (url: string, query: SkillQuery) => Promise<SkillSearchResult>
   /** Install one listed skill into the user skill root. */
   readonly install: (url: string, name: string) => Promise<void>
-  /** Remove one managed installation. */
-  readonly uninstall: (name: string) => Promise<void>
+  /** Remove one writable skill, managed or not. */
+  readonly deleteSkill: (name: string) => Promise<void>
+  /** Create one skill in the user skill root. */
+  readonly createSkill: (input: SkillCreateInput) => Promise<SkillDocument>
+  /** Read one skill's editable document. */
+  readonly readSkill: (name: string) => Promise<SkillDocument>
+  /** Rewrite one skill's editable fields. */
+  readonly updateSkill: (name: string, change: SkillDocumentChange) => Promise<void>
   /** Change one managed skill's invocation policy. */
   readonly setInvocation: (name: string, change: InvocationChange) => Promise<void>
   /** Read the managed installations and the visible catalog. */
@@ -77,9 +86,16 @@ function sourceKey(source: string): SkillsLocaleKey {
   }
 }
 
+/** The skill editor dialog's open state: closed, creating, or rewriting one skill. */
+type EditorState =
+  | { readonly kind: 'closed' }
+  | { readonly kind: 'create'; readonly values: SkillEditorValues }
+  | { readonly kind: 'edit'; readonly values: SkillEditorValues }
+
 /** Render the skills Settings section. */
 export function SkillsSection({
-  t, indexes, setIndexes, search, install, uninstall, setInvocation, skills, subscribe, resolveText,
+  t, indexes, setIndexes, search, install, setInvocation, skills, subscribe, resolveText,
+  deleteSkill, createSkill, readSkill, updateSkill,
 }: SkillsSectionProps): React.ReactElement {
   const [revision, setRevision] = useState(0)
   const [catalog, setCatalog] = useState<SkillMarketSkills | null>(null)
@@ -87,8 +103,13 @@ export function SkillsSection({
   const [rows, setRows] = useState<readonly DiscoverRow[]>([])
   const [draft, setDraft] = useState('')
   const [query, setQuery] = useState('')
+  const [visibleQuery, setVisibleQuery] = useState('')
   const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set<string>())
   const [failure, setFailure] = useState<string | null>(null)
+  const [editor, setEditor] = useState<EditorState>({ kind: 'closed' })
+  const [editorFailure, setEditorFailure] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<VisibleSkill | null>(null)
+  const [deleteFailure, setDeleteFailure] = useState<string | null>(null)
 
   useEffect(() => subscribe(() => { setRevision(value => value + 1) }), [subscribe])
 
@@ -162,8 +183,29 @@ export function SkillsSection({
     })
   }, [])
 
+  /** Run one mutating read that must report its own failure and keep its result. */
+  const loadBusy = useCallback(<T,>(key: string, action: () => Promise<T>): Promise<T> => {
+    setBusy(previous => new Set(previous).add(key))
+    return action().then((value) => {
+      setRevision(previous => previous + 1)
+      return value
+    }).finally(() => {
+      setBusy(previous => {
+        const next = new Set(previous)
+        next.delete(key)
+        return next
+      })
+    })
+  }, [])
+
   const managed = useMemo(() => catalog?.managed ?? [], [catalog])
   const visible = useMemo(() => catalog?.visible ?? [], [catalog])
+  const shown = useMemo(() => {
+    const text = visibleQuery.trim().toLowerCase()
+    if (text === '') return visible
+    return visible.filter(skill =>
+      skill.name.toLowerCase().includes(text) || skill.description.toLowerCase().includes(text))
+  }, [visible, visibleQuery])
   const installedNames = useMemo(
     () => new Set(managed.map((skill) => skill.name)),
     [managed],
@@ -192,7 +234,7 @@ export function SkillsSection({
 
   function uninstallOne(skill: ManagedSkill): void {
     void markBusy(`uninstall:${skill.name}`, async () => {
-      await uninstall(skill.name)
+      await deleteSkill(skill.name)
     })
   }
 
@@ -200,6 +242,53 @@ export function SkillsSection({
     void markBusy(`invocation:${skill.name}`, async () => {
       await setInvocation(skill.name, change)
     })
+  }
+
+  function openCreate(): void {
+    setEditorFailure(null)
+    setEditor({ kind: 'create', values: blankSkillValues() })
+  }
+
+  async function openEdit(skill: VisibleSkill): Promise<void> {
+    try {
+      const document = await loadBusy(`read:${skill.name}`, () => readSkill(skill.name))
+      setEditorFailure(null)
+      setEditor({ kind: 'edit', values: skillValuesOf(document) })
+    } catch (error) {
+      setFailure(messageOf(error))
+    }
+  }
+
+  async function submitEditor(values: SkillEditorValues): Promise<void> {
+    if (editor.kind === 'closed') return
+    const key = editor.kind === 'edit' ? `update:${values.name}` : 'create'
+    try {
+      if (editor.kind === 'edit') {
+        await loadBusy(key, async () => { await updateSkill(values.name, skillDocumentChange(values)) })
+      } else {
+        await loadBusy(key, () => createSkill(skillCreateInput(values)))
+      }
+      setEditor({ kind: 'closed' })
+      setEditorFailure(null)
+    } catch (error) {
+      setEditorFailure(messageOf(error))
+    }
+  }
+
+  function askDelete(skill: VisibleSkill): void {
+    setDeleteFailure(null)
+    setDeleting(skill)
+  }
+
+  async function confirmDelete(): Promise<void> {
+    if (deleting === null) return
+    try {
+      await loadBusy(`delete:${deleting.name}`, async () => { await deleteSkill(deleting.name) })
+      setDeleting(null)
+      setDeleteFailure(null)
+    } catch (error) {
+      setDeleteFailure(messageOf(error))
+    }
   }
 
   return (
@@ -341,17 +430,36 @@ export function SkillsSection({
       </section>
 
       <section className={css.card}>
-        <h3 className={css.cardTitle}>{t('visibleTitle')}</h3>
+        <div className={css.cardHeader}>
+          <h3 className={css.cardTitle}>{t('visibleTitle')}</h3>
+          <Button
+            size="sm"
+            variant="outline"
+            icon={<IconPlusOutlineRegular size={16} />}
+            disabled={busy.has('create')}
+            onClick={openCreate}
+          >
+            {t('createSkill')}
+          </Button>
+        </div>
         <p className={css.count}>
-          {t('skillCount', { count: visible.length })}
+          {t('skillCount', { count: shown.length })}
           {' · '}
           {catalog?.scope?.preset === undefined
             ? t('scopeDirectory', { cwd: catalog?.scope?.cwd ?? '' })
             : t('scopeLine', { preset: catalog.scope.preset, cwd: catalog.scope.cwd ?? '' })}
         </p>
-        {visible.length === 0
-          ? <p className={css.empty}>{t('visibleEmpty')}</p>
-          : visible.map((skill) => (
+        <Input
+          icon={<IconSearchOutlineRegular size={16} />}
+          className={css.filterInput as string}
+          value={visibleQuery}
+          aria-label={t('filterVisible')}
+          placeholder={t('filterVisible')}
+          onChange={(event) => { setVisibleQuery(event.target.value) }}
+        />
+        {shown.length === 0
+          ? <p className={css.empty}>{visible.length === 0 ? t('visibleEmpty') : t('emptyVisibleFilter')}</p>
+          : shown.map((skill) => (
             <div className={css.row} key={skill.name}>
               <span className={css.rowIcon}><IconSkillOutlineRegular size={16} /></span>
               <div className={css.rowBody}>
@@ -368,9 +476,67 @@ export function SkillsSection({
                   {skill.provider}
                 </span>
               </div>
+              {skill.writable ? (
+                <div className={css.rowActions}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    icon={<IconEditOutlineRegular size={16} />}
+                    disabled={busy.has(`read:${skill.name}`) || busy.has(`update:${skill.name}`)}
+                    onClick={() => { void openEdit(skill) }}
+                  >
+                    {t('editSkill')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    icon={<IconTrashOutlineRegular size={16} />}
+                    disabled={busy.has(`delete:${skill.name}`)}
+                    onClick={() => { askDelete(skill) }}
+                  >
+                    {t('deleteSkill')}
+                  </Button>
+                </div>
+              ) : null}
             </div>
           ))}
       </section>
+
+      {editor.kind === 'closed' ? null : (
+        <SkillEditorDialog
+          key={editor.kind === 'edit' ? editor.values.name : 'new'}
+          editing={editor.kind === 'edit'}
+          values={editor.values}
+          busy={busy.has(editor.kind === 'edit' ? `update:${editor.values.name}` : 'create')}
+          failure={editorFailure}
+          t={t}
+          onClose={() => { setEditor({ kind: 'closed' }); setEditorFailure(null) }}
+          onSubmit={(values) => { void submitEditor(values) }}
+        />
+      )}
+
+      {deleting === null ? null : (
+        <Modal
+          open
+          onClose={() => { setDeleting(null); setDeleteFailure(null) }}
+          title={t('deleteTitle', { name: deleting.name })}
+          closeLabel={t('close')}
+          className={css.dialog as string}
+          footer={(
+            <>
+              <Button variant="outline" disabled={busy.has(`delete:${deleting.name}`)} onClick={() => { setDeleting(null); setDeleteFailure(null) }}>
+                {t('cancel')}
+              </Button>
+              <Button variant="primary" disabled={busy.has(`delete:${deleting.name}`)} onClick={() => { void confirmDelete() }}>
+                {t('deleteConfirm')}
+              </Button>
+            </>
+          )}
+        >
+          <p className={css.dialogText}>{t('deleteDescription', { name: deleting.name })}</p>
+          {deleteFailure === null ? null : <p className={css.dialogError} role="alert">{deleteFailure}</p>}
+        </Modal>
+      )}
     </section>
   )
 }

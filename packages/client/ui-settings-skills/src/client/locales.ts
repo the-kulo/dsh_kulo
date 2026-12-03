@@ -6,9 +6,18 @@ export type SkillsLocaleKey =
   | 'discoverTitle' | 'searchPlaceholder' | 'install' | 'installing' | 'installed' | 'installFailed'
   | 'emptyDiscover' | 'emptyIndexes'
   | 'managedTitle' | 'managedEmpty' | 'visibleTitle' | 'visibleEmpty' | 'skillCount'
+  | 'filterVisible' | 'emptyVisibleFilter'
   | 'scopeLine' | 'scopeDirectory'
   | 'modelInvocable' | 'userInvocable' | 'source' | 'filesCount'
   | 'uninstall' | 'uninstallFailed' | 'invocationFailed'
+  | 'createSkill' | 'editSkill' | 'deleteSkill'
+  | 'createTitle' | 'editTitle' | 'createDescription' | 'editDescription'
+  | 'nameLabel' | 'namePlaceholder' | 'nameHint'
+  | 'descriptionLabel' | 'descriptionPlaceholder'
+  | 'whenToUseLabel' | 'whenToUsePlaceholder'
+  | 'contentLabel' | 'contentPlaceholder'
+  | 'save' | 'cancel' | 'close'
+  | 'deleteTitle' | 'deleteDescription' | 'deleteConfirm'
   | 'loading' | 'loadFailed' | 'retry'
   | 'sourceProjectDsh' | 'sourceProjectAgents' | 'sourceUserDsh' | 'sourceUserAgents'
   | 'sourceBundled' | 'sourceCustom' | 'sourceRuntime' | 'sourceOther'
@@ -16,7 +25,7 @@ export type SkillsLocaleKey =
 /** English strings for every skills Settings locale key. */
 export const en: Record<SkillsLocaleKey, string> = {
   title: 'Skills',
-  description: 'Configure skill repositories, browse their skills, and manage what is installed.',
+  description: 'Configure skill repositories, browse their skills, and create, edit, or remove skill documents.',
   reposTitle: 'Repositories',
   addPlaceholder: 'Index URL, such as https://example.com/skills.json',
   add: 'Add',
@@ -36,6 +45,8 @@ export const en: Record<SkillsLocaleKey, string> = {
   managedEmpty: 'No skill has been installed from a repository yet.',
   visibleTitle: 'All visible skills',
   visibleEmpty: 'The skill registry reports no skills right now.',
+  filterVisible: 'Filter visible skills',
+  emptyVisibleFilter: 'No visible skill matches this filter.',
   skillCount: '{count} skills',
   scopeLine: 'Preset {preset} · {cwd}',
   scopeDirectory: '{cwd}',
@@ -46,6 +57,28 @@ export const en: Record<SkillsLocaleKey, string> = {
   uninstall: 'Uninstall',
   uninstallFailed: 'The skill could not be removed.',
   invocationFailed: 'The invocation policy could not be changed.',
+  createSkill: 'New skill',
+  editSkill: 'Edit',
+  deleteSkill: 'Delete',
+  createTitle: 'New skill',
+  editTitle: 'Edit skill',
+  createDescription: 'Write a skill into your user skill directory.',
+  editDescription: 'Rewrite this skill\'s routing fields and instructions.',
+  nameLabel: 'Name',
+  namePlaceholder: 'kebab-case-name',
+  nameHint: 'Lowercase letters, digits, and dashes.',
+  descriptionLabel: 'Description',
+  descriptionPlaceholder: 'When should the model use this skill?',
+  whenToUseLabel: 'When to use',
+  whenToUsePlaceholder: 'Optional extra routing guidance',
+  contentLabel: 'Instructions',
+  contentPlaceholder: 'Markdown instructions the model follows',
+  save: 'Save',
+  cancel: 'Cancel',
+  close: 'Close',
+  deleteTitle: 'Delete {name}',
+  deleteDescription: 'This removes the skill and its files from disk. This cannot be undone.',
+  deleteConfirm: 'Delete',
   loading: 'Loading…',
   loadFailed: 'Skills could not be loaded.',
   retry: 'Retry',
@@ -62,7 +95,7 @@ export const en: Record<SkillsLocaleKey, string> = {
 /** Simplified Chinese strings for every skills Settings locale key. */
 export const zh: Record<SkillsLocaleKey, string> = {
   title: '技能',
-  description: '配置技能仓库、浏览其中的技能，并管理已安装的内容。',
+  description: '配置技能仓库、浏览其中的技能，并新建、编辑或删除技能。',
   reposTitle: '技能仓库',
   addPlaceholder: '索引 URL，例如 https://example.com/skills.json',
   add: '添加',
@@ -82,6 +115,8 @@ export const zh: Record<SkillsLocaleKey, string> = {
   managedEmpty: '还没有从仓库安装过技能。',
   visibleTitle: '全部可见技能',
   visibleEmpty: '技能注册表当前没有报告任何技能。',
+  filterVisible: '筛选可见技能',
+  emptyVisibleFilter: '没有匹配该筛选条件的可见技能。',
   skillCount: '{count} 个技能',
   scopeLine: '预设 {preset} · 目录 {cwd}',
   scopeDirectory: '{cwd}',
@@ -92,6 +127,28 @@ export const zh: Record<SkillsLocaleKey, string> = {
   uninstall: '卸载',
   uninstallFailed: '无法移除该技能。',
   invocationFailed: '无法修改调用策略。',
+  createSkill: '新建技能',
+  editSkill: '编辑',
+  deleteSkill: '删除',
+  createTitle: '新建技能',
+  editTitle: '编辑技能',
+  createDescription: '将技能写入你的用户技能目录。',
+  editDescription: '重写该技能的路由字段与说明正文。',
+  nameLabel: '名称',
+  namePlaceholder: 'kebab-case-名称',
+  nameHint: '小写字母、数字和短横线。',
+  descriptionLabel: '描述',
+  descriptionPlaceholder: '模型应在何时使用该技能？',
+  whenToUseLabel: '使用时机',
+  whenToUsePlaceholder: '可选的额外路由指引',
+  contentLabel: '说明正文',
+  contentPlaceholder: '模型遵循的 Markdown 说明',
+  save: '保存',
+  cancel: '取消',
+  close: '关闭',
+  deleteTitle: '删除 {name}',
+  deleteDescription: '这会将该技能及其文件从磁盘移除，且无法撤销。',
+  deleteConfirm: '删除',
   loading: '加载中…',
   loadFailed: '无法加载技能。',
   retry: '重试',

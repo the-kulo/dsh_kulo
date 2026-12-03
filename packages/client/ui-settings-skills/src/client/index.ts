@@ -8,7 +8,7 @@ import type { RemoteResult } from '@deepseek-ai/dsh-api-remotes/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
-import type { InvocationChange, SkillQuery } from '@deepseek-ai/dsh-skill-market/types'
+import type { InvocationChange, SkillCreateInput, SkillDocumentChange, SkillQuery } from '@deepseek-ai/dsh-skill-market/types'
 import { SkillsSection } from './SkillsSection.tsx'
 import type { SkillsSectionInjected } from './SkillsSection.tsx'
 import { en, zh, type SkillsLocaleKey } from './locales.ts'
@@ -48,14 +48,17 @@ export function apply(ctx: ClientContext): void {
     setIndexes: (urls) => value(remote.setIndexes([...urls])),
     search: (url: string, query: SkillQuery) => value(remote.search(url, query)),
     install: (url: string, name: string) => value(remote.installSkill(url, name)).then(() => undefined),
-    uninstall: (name: string) => value(remote.uninstall(name)),
     setInvocation: (name: string, change: InvocationChange) => value(remote.setInvocation(name, change)),
     skills: () => value(remote.skills()),
+    createSkill: (input: SkillCreateInput) => value(remote.createSkill(input)),
+    readSkill: (name: string) => value(remote.readSkill(name)),
+    updateSkill: (name: string, change: SkillDocumentChange) => value(remote.updateSkill(name, change)),
+    deleteSkill: (name: string) => value(remote.deleteSkill(name)),
     subscribe: (listener) => ctx.remote.$on('skill-market/changed', listener),
     resolveText: (text) => ctx.locale.resolveText(text),
   })
   const t = ctx.locale.bind(NS)
   ctx.slots.inject('settings.section', () => ctx.slots.register({
-    name: 'settings.section', id: 'skills', order: 17, label: () => t('title'), locale: NS, inject: injected,
+    name: 'settings.section', id: 'skills', order: 35, label: () => t('title'), locale: NS, inject: injected,
   }, SkillsSection))
 }

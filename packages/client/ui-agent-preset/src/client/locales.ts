@@ -25,7 +25,7 @@ export const en: Record<AgentPresetSettingsKey, string> = {
     'Customize DSH through conversation. Let the agent write plugins that add features or UI, or combine tools and prompts to create your own mode.',
   presetQuickQaName: 'Quick answers',
   presetQuickQaDescription:
-    'Answer everyday questions without tools or project context. Replies stay fast and small.',
+    'Everyday questions with web, shell, and file tools only: no skills, delegation, plans, or scheduled work. Replies stay fast and small.',
   presetSecureName: 'Secure zone',
   presetSecureDescription:
     'Confidential conversations answered only by the self-deployed local model. No external tools and no data leaves this deployment.',
@@ -42,7 +42,7 @@ export const zh: Record<AgentPresetSettingsKey, string> = {
   presetCordisName: '创造模式',
   presetCordisDescription: '用对话定制 DSH：让 Agent 编写插件，添加新功能或界面；也能组合工具和提示词，创建自己的模式。',
   presetQuickQaName: '轻问答',
-  presetQuickQaDescription: '不需要工具或项目上下文，直接回答日常问题，回复更快、更省。',
+  presetQuickQaDescription: '只用网页、终端与文件工具回答日常问题；不加载技能、委派、计划与定时任务，回复更快、更省。',
   presetSecureName: '安全区',
   presetSecureDescription: '涉密对话只由自部署本地模型回答，不提供外部工具，数据不会离开本部署。',
 }

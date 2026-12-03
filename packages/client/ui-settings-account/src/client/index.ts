@@ -13,6 +13,7 @@ import type {} from '@deepseek-ai/dsh-api-remote-access/client'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type { AccountView, AccountDetails } from '@deepseek-ai/dsh-deepseek-account/types'
 import type { OnboardingChange } from './onboarding-contract.ts'
+import type { DreaminaSnapshot } from './dreamina-snapshot.ts'
 import type { PlatformBridge } from './PlatformOverlay.tsx'
 import { BONUS_ACK_RETRY_DELAY_MS, BONUS_ACK_RETRY_MAX_DELAY_MS } from '../onboarding-settings.ts'
 import { authorizeUrlWithTheme } from './authorize-url.ts'
@@ -58,6 +59,34 @@ export function apply(ctx: Context): void {
   const publish = (value: AccountSnapshot) => { snapshot = value; for (const listener of listeners) listener() }
   const avatar = new AccountAvatarLoader((value) => { publish({ ...snapshot, avatar: value }) })
   ctx.effect(() => () => { avatar.dispose() }, 'account: profile picture lifetime')
+  // The 即梦 read is independent of the DeepSeek grant: the first account frame
+  // starts one background read whose view the card reuses, and only an explicit
+  // Sync re-runs the local CLI.
+  let dreamina: DreaminaSnapshot = { view: undefined, busy: false }
+  const dreaminaListeners = new Set<() => void>()
+  const publishDreamina = (value: DreaminaSnapshot): void => {
+    dreamina = value
+    for (const listener of dreaminaListeners) listener()
+  }
+  const syncDreamina = async (): Promise<void> => {
+    if (dreamina.busy) return
+    publishDreamina({ ...dreamina, busy: true })
+    try {
+      const result = await ctx.remote.account.getDreaminaAccount()
+      publishDreamina({
+        view: result.ok ? result.value : { status: 'unavailable', reason: 'failed', message: null },
+        busy: false,
+      })
+    } catch (_error) {
+      // A transport failure reads like any other failed sync; the card offers Sync again.
+      publishDreamina({ view: { status: 'unavailable', reason: 'failed', message: null }, busy: false })
+    }
+  }
+  /** Start the background read once; a cached view or an in-flight read stays untouched. */
+  const ensureDreamina = async (): Promise<void> => {
+    if (dreamina.view !== undefined || dreamina.busy) return
+    await syncDreamina()
+  }
   /** @returns the client identity for one account call, read at call time so it carries the language and zone in effect then. */
   const client = () => accountClientMetadata(ctx.locale.getSnapshot().active, process.env.DSH_CLIENT_VERSION)
   // The browser half of the notice lifecycle: reads when the account becomes
@@ -140,9 +169,13 @@ export function apply(ctx: Context): void {
       return stream.dispose()
     }
     void (async () => {
+      let ensured = false
       for await (const frame of stream) {
         // A frame the stream delivered before the revocation is not this grant's to apply.
         if (grant.ended) return
+        // The first frame carries the account state, so the 即梦 read can start
+        // alongside it and be cached before the Settings page opens.
+        if (!ensured) { ensured = true; void ensureDreamina() }
         revision++
         refreshing = undefined
         avatar.reset()
@@ -212,7 +245,13 @@ export function apply(ctx: Context): void {
         getSnapshot: () => ctx.theme.getTheme(),
         subscribe: listener => ctx.on('theme/change', listener),
       },
+      dreamina: {
+        getSnapshot: () => dreamina,
+        subscribe: (listener) => { dreaminaListeners.add(listener); return () => { dreaminaListeners.delete(listener) } },
+      },
     },
+    syncDreamina,
+    ensureDreamina,
     async start() {
       publish({ ...snapshot, loginVisible: true, loginFailed: false })
       const transport = (globalThis as typeof globalThis & {

@@ -31,7 +31,7 @@
 
 ### 1. 轻问答（Quick QA）
 - 文件：`packages/client/ui-zone-quick-qa/`、`packages/bundle/web-app/presets/quick-qa.patch.yml`
-- 说明：标准全量工具组合、仅关闭运行时上下文、不进任何工作区的快速问答预设；左侧栏只读历史区；与工作区 50/50 分高、各自独立滚动。
+- 说明：轻量工具组合（终端、文件、文件搜索、网页、提问、交付物与压缩）、不挂技能/规划/目标/计划任务/后台任务/委派/工作流/插件管理、仅关闭运行时上下文的快速问答预设；技能目录不再注入会话。左侧栏只读历史区；与工作区 50/50 分高、各自独立滚动。
 
 ### 2. 会话管理
 - 文件：`packages/client/ui-zone-shell/`（含 `session-actions/`）、`packages/client/ui-zone-workspace/`、`packages/api/session-controller/`、`packages/workspace/workspace/`

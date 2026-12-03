@@ -1,6 +1,6 @@
 /** JSON-safe records and events of the skill market Remote namespace. */
 import type { LocalizedText } from '@deepseek-ai/dsh-package-manifest'
-import type { SkillInvocationPolicy, SkillSummary } from '@deepseek-ai/dsh-skill'
+import type { SkillInvocationPolicy, SkillLayout, SkillSource, SkillSummary } from '@deepseek-ai/dsh-skill'
 import type { SkillIndexEntry, SkillIndexMetadata } from '@deepseek-ai/dsh-skill-market-index'
 import type {} from '@deepseek-ai/dsh-typert-protocol'
 
@@ -19,7 +19,13 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     /** Index sources cannot be saved without the settings service and this service's profile entry. */
     'skill-market/settings-unavailable': Record<string, never>
     /** The index lists no such skill. */
-    'skill-market/unknown-skill': { readonly url: string; readonly name: string }
+    'skill-market/unknown-skill': { readonly name: string; readonly url?: string }
+    /** The skill is not file-backed in a writable root, so it cannot be edited or removed. */
+    'skill-market/not-writable': { readonly name: string }
+    /** A create or update input violates the skill document grammar; `field` names the offending field. */
+    'skill-market/invalid-document': { readonly name: string; readonly field: string; readonly reason: string }
+    /** A skill document could not be read or written; `reason` names the refused step. */
+    'skill-market/document-failed': { readonly name: string; readonly reason: string }
     /** A skill cannot be installed; `reason` names the refused step. */
     'skill-market/install-failed': { readonly name: string; readonly reason: string }
     /** The skill directory already exists, so the install would overwrite an unmanaged skill. */
@@ -107,6 +113,44 @@ export interface ManagedSkill {
 /** One skill the registry currently exposes, marked when this service manages its directory. */
 export interface VisibleSkill extends SkillSummary {
   readonly managed: boolean
+  /** Whether Settings may rewrite or remove this skill's document. */
+  readonly writable: boolean
+}
+
+/** One skill document Settings can read and, when `writable`, rewrite. */
+export interface SkillDocument {
+  readonly name: string
+  readonly description: string
+  readonly whenToUse?: string
+  readonly invocation: SkillInvocationPolicy
+  /** Markdown body without frontmatter. */
+  readonly content: string
+  readonly source: SkillSource
+  readonly provider: string
+  /** Storage shape; absent when the provider does not distinguish. */
+  readonly layout?: SkillLayout
+  /** Absolute instruction file path when the skill is file-backed. */
+  readonly path?: string
+  readonly writable: boolean
+}
+
+/** Fields a new skill is created with. */
+export interface SkillCreateInput {
+  readonly name: string
+  readonly description: string
+  /** Empty string omits the field. */
+  readonly whenToUse?: string
+  readonly invocation?: SkillInvocationPolicy
+  readonly content: string
+}
+
+/** Editable fields of one skill document; omitted members keep their current value. */
+export interface SkillDocumentChange {
+  readonly description?: string
+  /** Empty string clears the field. */
+  readonly whenToUse?: string
+  readonly invocation?: SkillInvocationPolicy
+  readonly content?: string
 }
 
 /** The managed installations and the catalog view behind the settings page. */

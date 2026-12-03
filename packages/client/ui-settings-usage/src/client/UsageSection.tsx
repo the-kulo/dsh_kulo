@@ -3,7 +3,7 @@
  * @module @deepseek-ai/dsh-client-ui-settings-usage/client/UsageSection
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button, IconGaugeOutlineRegular, IconInfoOutlineRegular, IconWarningTriangleOutlineRegular, StateDot,
 } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -82,24 +82,44 @@ function StateBlock({ icon, children }: {
   )
 }
 
+/** Milliseconds between Host refreshes while the section stays mounted. */
+export const REFRESH_INTERVAL_MS = 5_000
+
 /** Render the usage Settings section. */
 export function UsageSection({ summary, t }: UsageSectionProps): React.ReactElement {
   const today = shanghaiDay(Date.now())
   const [draft, setDraft] = useState<UsageFilters>(INITIAL_FILTERS)
   const [applied, setApplied] = useState<UsageFilters>(INITIAL_FILTERS)
   const [tab, setTab] = useState<UsageTab>('consumption')
-  const [revision, setRevision] = useState(0)
   const [state, setState] = useState<LoadState>({ status: 'loading' })
+  const inFlight = useRef(false)
+  const mounted = useRef(true)
 
-  const load = useCallback(() => summary({}), [summary])
+  const load = useCallback((showLoading: boolean): void => {
+    if (inFlight.current) return
+    inFlight.current = true
+    if (showLoading) {
+      setState(previous => ({ status: 'loading', ...'snapshot' in previous ? { snapshot: previous.snapshot } : {} }))
+    }
+    void summary({}).then(
+      (snapshot) => { if (mounted.current) setState({ status: 'ready', snapshot }) },
+      () => {
+        if (mounted.current) {
+          setState(previous => ({ status: 'error', ...'snapshot' in previous ? { snapshot: previous.snapshot } : {} }))
+        }
+      },
+    ).finally(() => { inFlight.current = false })
+  }, [summary])
+
   useEffect(() => {
-    let current = true
-    void load().then(
-      (snapshot) => { if (current) setState({ status: 'ready', snapshot }) },
-      () => { if (current) setState(previous => ({ status: 'error', ...'snapshot' in previous ? { snapshot: previous.snapshot } : {} })) },
-    )
-    return () => { current = false }
-  }, [load, revision])
+    mounted.current = true
+    load(true)
+    const timer = setInterval(() => { load(false) }, REFRESH_INTERVAL_MS)
+    return () => {
+      mounted.current = false
+      clearInterval(timer)
+    }
+  }, [load])
 
   const locale = t('locale')
   const format = useCallback((value: number): string => new Intl.NumberFormat(locale).format(value), [locale])
@@ -167,8 +187,7 @@ export function UsageSection({ summary, t }: UsageSectionProps): React.ReactElem
   }
 
   function retry(): void {
-    setState({ status: 'loading', ...snapshot === undefined ? {} : { snapshot } })
-    setRevision(value => value + 1)
+    load(true)
   }
 
   return (

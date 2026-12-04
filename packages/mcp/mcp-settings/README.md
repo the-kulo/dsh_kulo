@@ -29,6 +29,7 @@ servers:
     args: ['-y', '@modelcontextprotocol/server-filesystem', '.']
     env: { API_KEY: '…' }
     cwd: ''
+    toolCallTimeoutMs: 60000    # optional; omission keeps the client default
   - name: remote
     enabled: true
     transport: streamable-http

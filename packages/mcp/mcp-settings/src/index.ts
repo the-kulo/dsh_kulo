@@ -46,6 +46,7 @@ const StdioServer = z.object({
   args: z.array(String).default([]),
   env: z.dict(String).default({}),
   cwd: z.string().default(''),
+  toolCallTimeoutMs: z.number().step(1).min(1),
 })
 
 const HttpServer = z.object({
@@ -54,6 +55,7 @@ const HttpServer = z.object({
   transport: z.const('streamable-http'),
   url: z.string().required().pattern(HTTP_URL_PATTERN),
   headers: z.dict(String).default({}),
+  toolCallTimeoutMs: z.number().step(1).min(1),
 })
 
 const Server = z.union([StdioServer, HttpServer]) as z<McpServerSettings>
@@ -90,6 +92,8 @@ function signatureOf(server: McpServerSettings): string {
 
 /** Translate one Settings declaration into the client bridge's resolved config. */
 function toClientConfig(server: McpServerSettings): McpClient.Config {
+  // Omission keeps the MCP client's own default, so an older declaration stays valid.
+  const timeout = server.toolCallTimeoutMs === undefined ? {} : { toolCallTimeoutMs: server.toolCallTimeoutMs }
   if (server.transport === 'stdio') {
     return McpClient.Config({
       transport: 'stdio',
@@ -98,6 +102,7 @@ function toClientConfig(server: McpServerSettings): McpClient.Config {
       args: [...server.args],
       env: { ...server.env },
       cwd: server.cwd,
+      ...timeout,
       failOnStartupError: false,
     })
   }
@@ -106,6 +111,7 @@ function toClientConfig(server: McpServerSettings): McpClient.Config {
     serverName: server.name,
     url: server.url,
     headers: { ...server.headers },
+    ...timeout,
     failOnStartupError: false,
   })
 }
@@ -210,6 +216,7 @@ export default class McpSettings extends TypertRemoteService {
       args: stdio ? [...server.args] : [],
       env: stdio ? { ...server.env } : {},
       headers: stdio ? {} : { ...server.headers },
+      ...server.toolCallTimeoutMs === undefined ? {} : { toolCallTimeoutMs: server.toolCallTimeoutMs },
       state,
       tools,
       ...mounted?.error !== undefined ? { error: mounted.error } : {},

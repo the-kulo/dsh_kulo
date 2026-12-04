@@ -30,6 +30,8 @@ export interface StdioMcpServerSettings {
   readonly env: Readonly<Record<string, string>>
   /** Working directory for the child process; empty inherits the Host process directory. */
   readonly cwd: string
+  /** Per-tool-call timeout in milliseconds; omission keeps the MCP client default. */
+  readonly toolCallTimeoutMs?: number
 }
 
 /** One Streamable HTTP MCP server declaration Settings manages. */
@@ -43,6 +45,8 @@ export interface HttpMcpServerSettings {
   readonly url: string
   /** Additional headers attached to every MCP request. */
   readonly headers: Readonly<Record<string, string>>
+  /** Per-tool-call timeout in milliseconds; omission keeps the MCP client default. */
+  readonly toolCallTimeoutMs?: number
 }
 
 /** One Settings-managed MCP server declaration. */
@@ -76,6 +80,8 @@ export interface McpServerStatus {
   readonly url?: string
   /** HTTP request headers; empty for a stdio server. */
   readonly headers: Readonly<Record<string, string>>
+  /** Per-tool-call timeout in milliseconds; absent when the client default applies. */
+  readonly toolCallTimeoutMs?: number
   /** `connected` once at least one tool is registered; `failed` when mounting was refused. */
   readonly state: McpServerState
   /** Model-facing tools the live connection currently registered. */

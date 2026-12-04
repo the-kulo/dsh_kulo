@@ -193,254 +193,229 @@
   }
 }
 
-/* Failover graph: one request node fans out to three zone columns, each walking
-   its own ranked chain. The board keeps a floor width and scrolls sideways
-   rather than collapsing the columns, because the connectors are proportional
-   to the column grid. */
+/* Failover canvas: a pannable, zoomable node graph drawn on a dot grid. */
 .board {
-  min-width: 0;
-  overflow-x: auto;
-}
-
-.topology {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0;
-  min-width: 600px;
-  --lane-gap: 10px;
-}
-
-.sourceRow {
-  grid-column: 1 / -1;
-  display: flex;
-  justify-content: center;
-  padding: 2px 0 0;
-}
-
-.source {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 12px;
-  border: 0.5px solid var(--dsw-alias-border-l4);
-  border-radius: var(--dsw-radius-md);
-  background: var(--dsw-alias-bg-layer-4);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 20px;
-}
-
-/* The fan-out spine runs from the first column's centre to the last's; each
-   column draws its own drop, and the end columns reach across the gap so the
-   three segments meet. */
-.fanout {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--lane-gap);
-  height: 20px;
-}
-
-.fanCol {
-  position: relative;
-}
-
-.fanCol::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 0;
-  width: 1px;
-  height: 100%;
-  background: var(--dsw-alias-border-l3);
-}
-
-.fanCol::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  height: 1px;
-  background: var(--dsw-alias-border-l3);
-}
-
-.fanCol:first-child::after {
-  left: 50%;
-  right: calc(-1 * var(--lane-gap));
-}
-
-.fanCol:last-child::after {
-  left: calc(-1 * var(--lane-gap));
-  right: 50%;
-}
-
-.fanCol:not(:first-child):not(:last-child)::after {
-  left: 0;
-  right: 0;
-}
-
-.lanes {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--lane-gap);
-  min-width: 0;
-}
-
-.lane {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-  padding: 10px;
-  border: 0.5px solid var(--dsw-alias-border-l4);
-  border-radius: var(--dsw-radius-lg);
 }
 
-/* The zone node is centred under its fan-out drop; the add action pins to the
-   column's right edge so the two never collide. */
-.laneHeader {
-  position: relative;
+.toolbar {
   display: flex;
-  justify-content: center;
-  min-width: 0;
-  padding: 2px 0 6px;
-}
-
-.zoneNode {
-  display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
+  min-width: 0;
+}
+
+.toolbarControl {
+  display: inline-flex;
+}
+
+.toolbarButton {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+
+.zoomValue {
+  min-width: 44px;
+  text-align: center;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.toolbarDivider {
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background: var(--dsw-alias-border-l4);
+}
+
+.toolbarAction {
+  gap: 4px;
+  font-size: 12px;
+}
+
+.canvas {
+  position: relative;
+  height: 460px;
+  overflow: hidden;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-1);
+  cursor: grab;
+  touch-action: none;
+}
+
+.world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  background-image: radial-gradient(var(--dsw-alias-border-l4) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.wires {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.graphNode {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
   border: 0.5px solid var(--dsw-alias-border-l4);
   border-radius: var(--dsw-radius-md);
-  background: var(--dsw-alias-bg-layer-4);
+  background: var(--dsw-alias-bg-layer-3);
+}
+
+.nodeHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 6px 0 10px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l4);
+  border-top-left-radius: var(--dsw-radius-md);
+  border-top-right-radius: var(--dsw-radius-md);
+  background: color-mix(in srgb, var(--node-accent) 18%, transparent);
   font-size: 13px;
   font-weight: 500;
   line-height: 20px;
 }
 
+/* The header is the drag handle, so a click on the node body never fights a
+   drag gesture. */
+.dragHandle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.dragHandle:active {
+  cursor: grabbing;
+}
+
+.nodeTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zoneDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--node-accent);
+}
+
 .zoneCount {
+  flex: none;
   color: var(--dsw-alias-label-tertiary);
   font-size: 12px;
   line-height: 18px;
 }
 
-.laneAdd {
+.zoneAdd {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  justify-content: center;
+  border-radius: var(--dsw-radius-sm);
+}
+
+.port {
   position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--node-accent);
+  border-radius: 50%;
+  background: var(--dsw-alias-bg-layer-3);
+  pointer-events: none;
+}
+
+.routeBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-bottom-left-radius: var(--dsw-radius-md);
+  border-bottom-right-radius: var(--dsw-radius-md);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.routeRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.routeProvider {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rankChip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 8px;
-  border: 0.5px solid var(--dsw-alias-border-l4);
-  border-radius: var(--dsw-radius-sm);
-  background: transparent;
+  flex: none;
   color: var(--dsw-alias-label-secondary);
-  cursor: pointer;
-  font: inherit;
-  font-size: 12px;
-  line-height: 18px;
+  white-space: nowrap;
 }
 
-@media (hover: hover) {
-  .laneAdd:hover:not(:disabled) {
-    background: var(--dsw-alias-interactive-bg-hover);
-  }
-}
-
-.laneAdd:disabled {
-  cursor: default;
-  color: var(--dsw-alias-label-quaternary);
-}
-
-.hint {
-  margin: 0;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 13px;
-  line-height: 20px;
-}
-
-/* Every node is centred in the column, so a center-line connector meets each
-   node's midpoint whatever its width. */
-.laneChain {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-}
-
-.chainEdge {
-  position: relative;
-  width: 1px;
-  height: 18px;
-  background: var(--dsw-alias-border-l3);
-}
-
-.chainRank {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  padding: 0 3px;
-  border-radius: var(--dsw-radius-sm);
-  background: var(--dsw-alias-settings-card-fill);
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 16px;
-}
-
-.node {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  padding: 6px 10px;
-  border: 1px solid var(--route-tier-color, var(--dsw-alias-border-l4));
-  border-radius: var(--dsw-radius-md);
-  background: var(--dsw-alias-bg-layer-4);
-}
-
-@media (hover: hover) {
-  .node:hover {
-    background: var(--dsw-alias-interactive-bg-hover);
-  }
-}
-
-.routeTierDot {
+.rankDot {
   flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--route-tier-color);
 }
 
-.routeModelId {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 20px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.routeProvider {
-  flex: none;
-  max-width: 120px;
-  overflow: hidden;
+.canvasHint {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
   color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 18px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.reuseTag {
-  flex: none;
+  font-size: 13px;
+  line-height: 20px;
+  pointer-events: none;
 }
 
 /* Six-dimension profile editor. */

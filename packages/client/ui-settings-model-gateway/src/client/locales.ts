@@ -9,7 +9,8 @@ export type ModelGatewayLocaleKey =
   | 'gatewayNav' | 'gatewayTitle' | 'gatewayDescription' | 'gatewayUnavailable'
   | 'gatewayEnabled' | 'gatewayEnabledHint'
   | 'routingTitle' | 'routingDescription' | 'routingBoardHint' | 'routingBoardEmpty'
-  | 'topologySource' | 'topologyReuse' | 'routeNodeLabel'
+  | 'topologySource' | 'routeZoneRank' | 'routeNodeLabel'
+  | 'topologyCanvas' | 'canvasFit' | 'canvasReset' | 'zoomIn' | 'zoomOut' | 'zoomValue'
   | 'routingZone' | 'routingProvider' | 'routingModel'
   | 'catalogNotListed' | 'catalogLoading' | 'catalogError' | 'catalogEmpty'
   | 'routingAdd'
@@ -44,11 +45,17 @@ export const en: Record<ModelGatewayLocaleKey, string> = {
   gatewayEnabledHint: 'When enabled, a failed request advances to the next route in ranking order: intelligence level first, then nature match, speed, and price.',
   routingTitle: 'Routing topology',
   routingDescription: 'Each zone keeps its own chain from the request, ranked by intelligence level, then nature match, declared speed, and declared price.',
-  routingBoardHint: 'Click a node to edit its route and six-dimension profile.',
+  routingBoardHint: 'Drag a node by its header to rearrange; click a route node to edit its route and six-dimension profile.',
   routingBoardEmpty: 'No routes yet.',
   topologySource: 'Request',
-  topologyReuse: 'Also in {count} zones',
-  routeNodeLabel: '{model} · {provider} · rank {rank}',
+  routeZoneRank: '#{rank} {zone}',
+  routeNodeLabel: '{model} · {provider} · {ranks}',
+  topologyCanvas: 'Routing topology canvas',
+  canvasFit: 'Fit canvas',
+  canvasReset: 'Reset layout',
+  zoomIn: 'Zoom in',
+  zoomOut: 'Zoom out',
+  zoomValue: '{percent}%',
   routingZone: 'Zone',
   routingProvider: 'Provider',
   routingModel: 'Model',
@@ -118,11 +125,17 @@ export const zh: Record<ModelGatewayLocaleKey, string> = {
   gatewayEnabledHint: '启用后，请求失败会按排序切换到下一条路由：先看智慧档位，再看擅长匹配、速度和价格。',
   routingTitle: '路由拓扑',
   routingDescription: '每个区域各有一条从请求出发的链，按智慧档位排序，同档内再看擅长匹配、声明速度和声明价格。',
-  routingBoardHint: '点击节点即可修改路由及其六维画像。',
+  routingBoardHint: '拖动节点标题栏可调整位置；点击路由节点即可修改路由及其六维画像。',
   routingBoardEmpty: '暂无路由。',
   topologySource: '请求',
-  topologyReuse: '另用于 {count} 个区域',
-  routeNodeLabel: '{model} · {provider} · 第 {rank} 顺位',
+  routeZoneRank: '第 {rank} 顺位 · {zone}',
+  routeNodeLabel: '{model} · {provider} · {ranks}',
+  topologyCanvas: '路由拓扑画布',
+  canvasFit: '适应画布',
+  canvasReset: '重置布局',
+  zoomIn: '放大',
+  zoomOut: '缩小',
+  zoomValue: '{percent}%',
   routingZone: '区域',
   routingProvider: '提供方',
   routingModel: '模型',

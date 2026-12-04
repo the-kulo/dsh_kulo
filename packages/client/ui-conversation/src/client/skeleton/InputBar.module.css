@@ -17,6 +17,11 @@
   gap: 12px;
   max-width: 100%;
   padding-top: 4px;
+  /* The statistics row (token/cache pills, context meter) only appears once a
+     Turn settles. Reserve its height while empty so the composer starts at the
+     raised position instead of being lifted by the first pill. */
+  box-sizing: border-box;
+  min-height: calc(26px + var(--dsh-content-font-delta-secondary, 0px));
 }
 
 .hero .dock:empty {

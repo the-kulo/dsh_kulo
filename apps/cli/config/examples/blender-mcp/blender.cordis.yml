@@ -1,0 +1,24 @@
+# Opt-in reference for BlendMCP 1.4.x (https://github.com/owenpkent/blendmcp),
+# a telemetry-free MCP server for Blender 4.5+/5.x.
+#
+# Prerequisites (DSH starts the server but does not run a package manager,
+# install Blender, or launch it):
+#   1. Install uv, then `uv tool install blendmcp` (or rely on `uvx` below).
+#   2. `blendmcp install-addon`, then in Blender enable "Interface: BlendMCP".
+#   3. In the 3D View N-panel open the BlendMCP tab and click Connect.
+#
+# Windows: `uvx` is a .cmd shim, so stdio goes through `cmd /c`. For
+# macOS/Linux use blender-unix.cordis.yml instead.
+- insert:
+    - id: blender-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: blender
+        transport: stdio
+        command: cmd
+        args: ['/c', 'uvx', 'blendmcp']
+        cwd: !!js process.cwd()
+        # Rendering and physics bakes can outlive the 60s MCP default.
+        toolCallTimeoutMs: 300000
+        # Blender may be started after DSH; keep retrying instead of failing load.
+        failOnStartupError: false

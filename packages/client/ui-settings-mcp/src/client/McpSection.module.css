@@ -29,15 +29,12 @@
 
 .title {
   margin: 0;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 500;
+  font: var(--dsw-font-base-strong-16);
 }
 
 .description {
   margin: 0;
-  font-size: 13px;
-  line-height: 20px;
+  font: var(--dsw-font-xs-13);
   color: var(--dsw-alias-label-tertiary);
 }
 
@@ -53,8 +50,7 @@
 }
 
 .bannerText {
-  font-size: 13px;
-  line-height: 20px;
+  font: var(--dsw-font-xs-13);
   color: var(--dsw-alias-label-primary);
 }
 
@@ -77,9 +73,7 @@
 
 .cardTitle {
   margin: 0;
-  font-size: 14px;
-  line-height: 22px;
-  font-weight: 500;
+  font: var(--dsw-font-s-strong-14);
 }
 
 .row {
@@ -114,23 +108,19 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 500;
+  font: var(--dsw-font-xs-strong-13);
   color: var(--dsw-alias-label-primary);
   word-break: break-word;
 }
 
 .rowText {
-  font-size: 13px;
-  line-height: 20px;
+  font: var(--dsw-font-xs-13);
   color: var(--dsw-alias-label-secondary);
   word-break: break-word;
 }
 
 .rowError {
-  font-size: 12px;
-  line-height: 18px;
+  font: var(--dsw-font-xxs-12);
   color: var(--dsw-alias-state-error-primary);
   word-break: break-word;
 }
@@ -141,8 +131,7 @@
 
 .toolsSummary {
   cursor: pointer;
-  font-size: 12px;
-  line-height: 18px;
+  font: var(--dsw-font-xxs-12);
   color: var(--dsw-alias-label-tertiary);
 }
 
@@ -159,13 +148,12 @@
 }
 
 .toolItem {
-  font-size: 12px;
-  line-height: 18px;
+  font: var(--dsw-font-xxs-12);
   color: var(--dsw-alias-label-secondary);
 }
 
 .toolName {
-  font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--ds-font-family-code);
 }
 
 .toolDescription {
@@ -182,8 +170,7 @@
 .empty {
   margin: 0;
   padding-block: 8px;
-  font-size: 13px;
-  line-height: 20px;
+  font: var(--dsw-font-xs-13);
   color: var(--dsw-alias-label-tertiary);
 }
 
@@ -193,16 +180,14 @@
 
 .dialogText {
   margin: 0;
-  font-size: 14px;
-  line-height: 22px;
+  font: var(--dsw-font-s-14);
   color: var(--dsw-alias-label-primary);
   word-break: break-word;
 }
 
 .dialogError {
   margin: 0;
-  font-size: 13px;
-  line-height: 20px;
+  font: var(--dsw-font-xs-13);
   color: var(--dsw-alias-state-error-primary);
   word-break: break-word;
 }

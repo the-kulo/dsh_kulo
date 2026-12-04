@@ -16,7 +16,7 @@
  * mounted-but-deciding step paints nothing here.
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import {
@@ -65,7 +65,12 @@ function ContentScaler({ children }: { readonly children: ReactNode }): React.Re
   }, [])
 
   return (
-    <div ref={ref} style={{ width: SETTINGS_CONTENT_DESIGN_WIDTH, zoom: scale }}>
+    <div ref={ref} style={{
+      width: SETTINGS_CONTENT_DESIGN_WIDTH,
+      zoom: scale,
+      '--dsh-settings-zoom': String(scale),
+    } as CSSProperties}>
+
       {children}
     </div>
   )

@@ -1,17 +1,15 @@
 /** Model gateway settings section for the six-dimension routing topology. */
 
-import { Fragment, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, IconPlusOutlineRegular, Modal, Switch, Tag, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Modal, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
 import type {
-  GatewayLevel, GatewayModality, GatewayModelProfile, GatewayNature, GatewayRouteEntry, GatewayZone,
+  GatewayLevel, GatewayModality, GatewayModelProfile, GatewayNature, GatewayZone,
   ModelGatewayCardFace, ModelGatewayCardState,
 } from './model-gateway-card-controller.ts'
-import {
-  COST_OPTIONS, LEVEL_OPTIONS, NATURE_OPTIONS, SPEED_OPTIONS, ZONE_OPTIONS,
-  compareProfiles,
-} from './model-gateway-card-controller.ts'
-import type { ModelGatewayLocaleKey } from './locales.ts'
+import { COST_OPTIONS, LEVEL_OPTIONS, NATURE_OPTIONS, SPEED_OPTIONS, ZONE_OPTIONS } from './model-gateway-card-controller.ts'
+import type { ModelGatewayLocaleKey, ModelGatewayTranslate } from './locales.ts'
+import { RoutingTopology } from './RoutingTopology.tsx'
 import css from './ModelGatewaySection.module.css'
 
 /** Registration-side face for the model gateway settings section. */
@@ -25,25 +23,6 @@ export type ModelGatewaySectionFace = Pick<ModelGatewayCardFace,
 export type ModelGatewaySectionProps = PropsRuntime<'settings.section'>
   & PropsLocale<'settings.model-gateway'>
   & InjectFace<ModelGatewaySectionFace>
-
-type Translate = (key: ModelGatewayLocaleKey) => string
-
-/** Level badge palette: ascending tone from weakest to strongest. */
-const LEVEL_TONE: Record<GatewayLevel, TagTone> = {
-  1: 'neutral',
-  2: 'info',
-  3: 'info',
-  4: 'warning',
-  5: 'warning',
-}
-
-const LEVEL_COLOR: Record<GatewayLevel, string> = {
-  1: 'var(--dsw-alias-state-neutral-primary)',
-  2: 'var(--dsw-alias-state-info-primary)',
-  3: 'var(--dsw-alias-state-info-primary)',
-  4: 'var(--dsw-alias-state-warning-primary)',
-  5: 'var(--dsw-alias-state-warning-primary)',
-}
 
 /** Which route the editor is opening: an existing row or a new one per zone. */
 type EditorTarget =
@@ -145,119 +124,6 @@ export function ModelGatewaySection(props: ModelGatewaySectionProps) {
   )
 }
 
-/** One route node in a zone chain, with its table index and dedupe key. */
-interface ZoneRouteNode {
-  route: GatewayRouteEntry
-  profile: GatewayModelProfile | undefined
-  index: number
-  key: string
-}
-
-/**
- * Resolve one zone's route chain: routes scoped to that zone, deduplicated by
- * provider/model so the first table occurrence owns the row, then ordered by the
- * six-dimension profile (level first, then nature, speed, price).
- * @param state - staged card snapshot.
- * @param zone - zone whose chain is resolved.
- * @returns the zone's distinct routes in ranking order.
- */
-function zoneChain(state: ModelGatewayCardState, zone: GatewayZone): ZoneRouteNode[] {
-  const seen = new Set<string>()
-  const ordered: ZoneRouteNode[] = []
-  for (const [index, route] of state.routing.entries()) {
-    if (route.zone !== zone) continue
-    const key = `${route.provider} ${route.model}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    const profile = state.profiles.find(candidate =>
-      candidate.provider === route.provider && candidate.model === route.model)
-    ordered.push({ route, profile, index, key })
-  }
-  return ordered.sort((left, right) => {
-    const leftProfile = left.profile
-    const rightProfile = right.profile
-    if (leftProfile === undefined || rightProfile === undefined) {
-      // Undeclared profiles sink to the end, preserving table order among them.
-      const leftRank = leftProfile === undefined ? 1 : 0
-      const rightRank = rightProfile === undefined ? 1 : 0
-      return leftRank - rightRank || left.index - right.index
-    }
-    return compareProfiles(leftProfile, rightProfile) || left.index - right.index
-  })
-}
-
-/** Props for the routing topology. */
-interface RoutingTopologyProps {
-  state: ModelGatewayCardState
-  t: Translate
-  disabled: boolean
-  onEdit: (index: number) => void
-  onAdd: (zone: GatewayZone) => void
-}
-
-/**
- * Render one route topology per zone: each lane starts at the request and walks
- * that zone's own chain in ranking order, matching the runtime profile order,
- * and owns the route editor entry point.
- */
-function RoutingTopology(props: RoutingTopologyProps) {
-  const { state, t, disabled, onEdit, onAdd } = props
-  return (
-    <div className={css.topology}>
-      <div className={css.lanes}>
-        {ZONE_OPTIONS.map(zone => {
-          const ordered = zoneChain(state, zone.value)
-          return (
-            <section className={css.lane} key={zone.value}>
-              <header className={css.laneHeader}>
-                <h4 className={css.laneTitle}>{t(zone.key)}</h4>
-                <span className={css.laneCount}>{ordered.length}</span>
-                <button
-                  type="button"
-                  className={css.laneAdd}
-                  disabled={disabled}
-                  onClick={() => { onAdd(zone.value) }}
-                >
-                  <IconPlusOutlineRegular size={14} /> {t('routingAdd')}
-                </button>
-              </header>
-              <div className={css.laneChain}>
-                <span className={css.source}>{t('topologySource')}</span>
-                {ordered.length === 0
-                  ? <span className={css.hint}>{t('routingBoardEmpty')}</span>
-                  : ordered.map(({ route, profile, index, key }) => (
-                    <Fragment key={key}>
-                      <span className={css.edge} aria-hidden="true" />
-                      <button
-                        type="button"
-                        className={css.node}
-                        style={{ '--route-tier-color': LEVEL_COLOR[profile?.level ?? 3] } as React.CSSProperties}
-                        disabled={disabled}
-                        onClick={() => { onEdit(index) }}
-                        title={t('routingBoardHint')}
-                      >
-                        <span className={css.routeTierDot} />
-                        <span className={css.routeModelId}>{route.model}</span>
-                        <span className={css.routeProvider}>{route.provider}</span>
-                        {profile === undefined
-                          ? <Tag tone="neutral">?</Tag>
-                          : (
-                            <Tag tone={LEVEL_TONE[profile.level]}>
-                              {t(`level${profile.level}` as ModelGatewayLocaleKey)}
-                            </Tag>
-                          )}
-                      </button>
-                    </Fragment>
-                  ))}
-              </div>
-            </section>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
 /** Actions the route editor dispatches to the staged controller. */
 interface RouteEditorActions {
   onProvider: (index: number, provider: string) => void
@@ -276,7 +142,7 @@ interface RouteEditorActions {
 interface EditRouteModalProps {
   index: number
   state: ModelGatewayCardState
-  t: Translate
+  t: ModelGatewayTranslate
   actions: RouteEditorActions
   onClose: () => void
 }
@@ -360,7 +226,7 @@ interface ProfileFieldsProps {
   idPrefix: string
   profile: GatewayModelProfile | undefined
   disabled: boolean
-  t: Translate
+  t: ModelGatewayTranslate
   onChange: (patch: Partial<Omit<GatewayModelProfile, 'provider' | 'model'>>) => void
 }
 
@@ -459,7 +325,7 @@ interface CheckboxGroupProps {
   options: readonly { value: string, key: ModelGatewayLocaleKey }[]
   values: readonly string[]
   disabled: boolean
-  t: Translate
+  t: ModelGatewayTranslate
   onChange: (values: string[]) => void
 }
 
@@ -492,7 +358,7 @@ function CheckboxGroup(props: CheckboxGroupProps) {
 interface CreateRouteModalProps {
   zone: GatewayZone
   state: ModelGatewayCardState
-  t: Translate
+  t: ModelGatewayTranslate
   onClose: () => void
   onAdd: (seed: { zone: GatewayZone, provider?: string, model?: string }) => void
 }
@@ -570,7 +436,7 @@ interface CatalogSelectFieldProps {
   disabled: boolean
   options: readonly string[]
   status: ModelGatewayCardState['catalogStatus']
-  t: Translate
+  t: ModelGatewayTranslate
   onChange: (value: string) => void
 }
 
@@ -619,7 +485,7 @@ interface SelectFieldProps {
   value: string
   disabled: boolean
   options: readonly { value: string, key: ModelGatewayLocaleKey }[]
-  t: Translate
+  t: ModelGatewayTranslate
   onChange: (value: string) => void
 }
 

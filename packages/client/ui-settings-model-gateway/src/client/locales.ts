@@ -9,7 +9,7 @@ export type ModelGatewayLocaleKey =
   | 'gatewayNav' | 'gatewayTitle' | 'gatewayDescription' | 'gatewayUnavailable'
   | 'gatewayEnabled' | 'gatewayEnabledHint'
   | 'routingTitle' | 'routingDescription' | 'routingBoardHint' | 'routingBoardEmpty'
-  | 'topologySource'
+  | 'topologySource' | 'topologyReuse' | 'routeNodeLabel'
   | 'routingZone' | 'routingProvider' | 'routingModel'
   | 'catalogNotListed' | 'catalogLoading' | 'catalogError' | 'catalogEmpty'
   | 'routingAdd'
@@ -47,6 +47,8 @@ export const en: Record<ModelGatewayLocaleKey, string> = {
   routingBoardHint: 'Click a node to edit its route and six-dimension profile.',
   routingBoardEmpty: 'No routes yet.',
   topologySource: 'Request',
+  topologyReuse: 'Also in {count} zones',
+  routeNodeLabel: '{model} · {provider} · rank {rank}',
   routingZone: 'Zone',
   routingProvider: 'Provider',
   routingModel: 'Model',
@@ -119,6 +121,8 @@ export const zh: Record<ModelGatewayLocaleKey, string> = {
   routingBoardHint: '点击节点即可修改路由及其六维画像。',
   routingBoardEmpty: '暂无路由。',
   topologySource: '请求',
+  topologyReuse: '另用于 {count} 个区域',
+  routeNodeLabel: '{model} · {provider} · 第 {rank} 顺位',
   routingZone: '区域',
   routingProvider: '提供方',
   routingModel: '模型',
@@ -170,11 +174,15 @@ export const zh: Record<ModelGatewayLocaleKey, string> = {
   gatewayConflict: '设置已在其他位置更新。请放弃修改后重试。',
 }
 
+/** Translate seat over this page's dictionary, with `{name}` template params. */
+export type ModelGatewayTranslate =
+  (key: ModelGatewayLocaleKey, params?: Record<string, unknown>) => string
+
 /**
  * The form frame's copy, read from this page's dictionary.
  * @param t - the page's locale reader.
  * @returns the labels the shared settings form renders.
  */
-export function formLabels(t: (key: ModelGatewayLocaleKey) => string): SettingsFormLabels {
+export function formLabels(t: ModelGatewayTranslate): SettingsFormLabels {
   return { unavailable: t('unavailable'), readOnly: t('readOnly'), saveFailed: t('saveFailed'), save: t('save'), saving: t('saving') }
 }

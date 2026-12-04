@@ -37,6 +37,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
   padding: 16px;
   border: 0.5px solid var(--dsw-alias-settings-card-stroke);
   border-radius: var(--dsw-radius-xl);
@@ -192,27 +193,95 @@
   }
 }
 
-/* Failover topology: one request-to-routes chain per zone. */
+/* Failover graph: one request node fans out to three zone columns, each walking
+   its own ranked chain. The board keeps a floor width and scrolls sideways
+   rather than collapsing the columns, because the connectors are proportional
+   to the column grid. */
+.board {
+  min-width: 0;
+  overflow-x: auto;
+}
+
 .topology {
   display: grid;
-  gap: 10px;
-  min-width: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  min-width: 600px;
+  --lane-gap: 10px;
+}
+
+.sourceRow {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  padding: 2px 0 0;
 }
 
 .source {
   display: inline-flex;
   align-items: center;
-  padding: 5px 10px;
-  border-radius: var(--dsw-radius-sm);
-  background: var(--dsw-alias-interactive-bg-hover);
+  padding: 5px 12px;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-4);
   font-size: 13px;
   font-weight: 500;
+  line-height: 20px;
+}
+
+/* The fan-out spine runs from the first column's centre to the last's; each
+   column draws its own drop, and the end columns reach across the gap so the
+   three segments meet. */
+.fanout {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--lane-gap);
+  height: 20px;
+}
+
+.fanCol {
+  position: relative;
+}
+
+.fanCol::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 1px;
+  height: 100%;
+  background: var(--dsw-alias-border-l3);
+}
+
+.fanCol::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  height: 1px;
+  background: var(--dsw-alias-border-l3);
+}
+
+.fanCol:first-child::after {
+  left: 50%;
+  right: calc(-1 * var(--lane-gap));
+}
+
+.fanCol:last-child::after {
+  left: calc(-1 * var(--lane-gap));
+  right: 50%;
+}
+
+.fanCol:not(:first-child):not(:last-child)::after {
+  left: 0;
+  right: 0;
 }
 
 .lanes {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--lane-gap);
   min-width: 0;
 }
 
@@ -226,31 +295,43 @@
   border-radius: var(--dsw-radius-lg);
 }
 
+/* The zone node is centred under its fan-out drop; the add action pins to the
+   column's right edge so the two never collide. */
 .laneHeader {
+  position: relative;
   display: flex;
+  justify-content: center;
+  min-width: 0;
+  padding: 2px 0 6px;
+}
+
+.zoneNode {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-width: 0;
-}
-
-.laneTitle {
-  margin: 0;
+  padding: 5px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-4);
   font-size: 13px;
-  line-height: 20px;
   font-weight: 500;
+  line-height: 20px;
 }
 
-.laneCount {
+.zoneCount {
   color: var(--dsw-alias-label-tertiary);
   font-size: 12px;
   line-height: 18px;
 }
 
 .laneAdd {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-left: auto;
   padding: 4px 8px;
   border: 0.5px solid var(--dsw-alias-border-l4);
   border-radius: var(--dsw-radius-sm);
@@ -280,35 +361,41 @@
   line-height: 20px;
 }
 
+/* Every node is centred in the column, so a center-line connector meets each
+   node's midpoint whatever its width. */
 .laneChain {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
   min-width: 0;
 }
 
-.edge {
+.chainEdge {
   position: relative;
-  width: 18px;
-  height: 1px;
+  width: 1px;
+  height: 18px;
   background: var(--dsw-alias-border-l3);
 }
 
-.edge::after {
-  content: '';
+.chainRank {
   position: absolute;
-  right: 0;
-  top: -3px;
-  border-left: 6px solid var(--dsw-alias-border-l3);
-  border-top: 3px solid transparent;
-  border-bottom: 3px solid transparent;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0 3px;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-settings-card-fill);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 16px;
 }
 
 .node {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
   min-width: 0;
   padding: 6px 10px;
   border: 1px solid var(--route-tier-color, var(--dsw-alias-border-l4));
@@ -350,6 +437,10 @@
   line-height: 18px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.reuseTag {
+  flex: none;
 }
 
 /* Six-dimension profile editor. */

@@ -26,6 +26,13 @@ Copy the platform file into a profile's `cordis.yml` (or a bundle patch) and
 restart the Host. Keep `serverName: blender`; it owns the `mcp__blender__`
 tool namespace.
 
+To add the same server from the Settings page instead, open Settings → MCP →
+Add server, choose the local-command transport, and fill in `blender` /
+`cmd /c uvx blendmcp` (Windows) or `blender` / `uvx blendmcp` (macOS/Linux).
+Set **Timeout** to `300000` there: the Settings form writes the same
+`toolCallTimeoutMs` the example sets, and the page does not show servers that
+`cordis.yml` mounts directly.
+
 The add-on listens on `localhost:9876` by default. Set `BLENDER_HOST` or
 `BLENDER_PORT` in the `env` block to change that.
 

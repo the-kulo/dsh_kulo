@@ -29,7 +29,10 @@ export interface McpServerValues {
   readonly argsText: string
   /** One `NAME=VALUE` per line. */
   readonly envText: string
+  /** stdio working directory; empty inherits the Host process directory. */
   readonly cwd: string
+  /** Per-tool-call timeout in milliseconds; empty keeps the client default. */
+  readonly timeoutText: string
   readonly url: string
   /** One `Name: value` per line. */
   readonly headersText: string
@@ -39,7 +42,7 @@ export interface McpServerValues {
 export function blankServerValues(): McpServerValues {
   return {
     name: '', enabled: true, transport: 'stdio',
-    command: '', argsText: '', envText: '', cwd: '', url: '', headersText: '',
+    command: '', argsText: '', envText: '', cwd: '', timeoutText: '', url: '', headersText: '',
   }
 }
 
@@ -53,13 +56,24 @@ export function serverValuesOf(server: McpServerStatus): McpServerValues {
     argsText: server.args.join('\n'),
     envText: recordToLines(server.env, '=', ''),
     cwd: server.cwd ?? '',
+    timeoutText: server.toolCallTimeoutMs === undefined ? '' : String(server.toolCallTimeoutMs),
     url: server.url ?? '',
     headersText: recordToLines(server.headers, ':', ' '),
   }
 }
 
 /** Which field of the form is refusal-worthy; the key doubles as locale copy. */
-export type ServerValuesProblem = 'invalidName' | 'invalidCommand' | 'invalidUrl' | 'invalidEnv' | 'invalidHeaders'
+export type ServerValuesProblem = 'invalidName' | 'invalidCommand' | 'invalidUrl' | 'invalidEnv' | 'invalidHeaders' | 'invalidTimeout'
+
+/** Parse the optional timeout field; blank keeps the client default. */
+function parseTimeout(text: string): { readonly timeoutMs?: number; readonly problem?: 'invalidTimeout' } {
+  const trimmed = text.trim()
+  if (trimmed === '') return {}
+  if (!/^\d+$/u.test(trimmed)) return { problem: 'invalidTimeout' }
+  const timeoutMs = Number(trimmed)
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1) return { problem: 'invalidTimeout' }
+  return { timeoutMs }
+}
 
 /** Render one record as `key + separator + gap + value` lines. */
 function recordToLines(record: Readonly<Record<string, string>>, separator: string, gap: string): string {
@@ -94,6 +108,8 @@ export function serverSettingsOf(values: McpServerValues): { readonly settings?:
     if (command === '') return { problem: 'invalidCommand' }
     const env = parseLines(values.envText, '=')
     if (env === undefined) return { problem: 'invalidEnv' }
+    const timeout = parseTimeout(values.timeoutText)
+    if (timeout.problem !== undefined) return { problem: timeout.problem }
     return {
       settings: {
         name,
@@ -103,6 +119,7 @@ export function serverSettingsOf(values: McpServerValues): { readonly settings?:
         args: values.argsText.split('\n').map(line => line.trim()).filter(line => line !== ''),
         env,
         cwd: values.cwd.trim(),
+        ...timeout.timeoutMs === undefined ? {} : { toolCallTimeoutMs: timeout.timeoutMs },
       },
     }
   }
@@ -110,6 +127,8 @@ export function serverSettingsOf(values: McpServerValues): { readonly settings?:
   if (!HTTP_URL.test(url)) return { problem: 'invalidUrl' }
   const headers = parseLines(values.headersText, ':')
   if (headers === undefined) return { problem: 'invalidHeaders' }
+  const timeout = parseTimeout(values.timeoutText)
+  if (timeout.problem !== undefined) return { problem: timeout.problem }
   return {
     settings: {
       name,
@@ -117,6 +136,7 @@ export function serverSettingsOf(values: McpServerValues): { readonly settings?:
       transport: 'streamable-http',
       url,
       headers,
+      ...timeout.timeoutMs === undefined ? {} : { toolCallTimeoutMs: timeout.timeoutMs },
     },
   }
 }
@@ -150,12 +170,13 @@ export function McpServerDialog({
   const [argsText, setArgsText] = useState(values.argsText)
   const [envText, setEnvText] = useState(values.envText)
   const [cwd, setCwd] = useState(values.cwd)
+  const [timeoutText, setTimeoutText] = useState(values.timeoutText)
   const [url, setUrl] = useState(values.url)
   const [headersText, setHeadersText] = useState(values.headersText)
   const nameValid = SERVER_NAME.test(name.trim())
   const submit = (): void => {
     onSubmit({
-      name, enabled, transport, command, argsText, envText, cwd, url, headersText,
+      name, enabled, transport, command, argsText, envText, cwd, timeoutText, url, headersText,
     })
   }
   return (
@@ -273,6 +294,18 @@ export function McpServerDialog({
           </label>
         </>
       )}
+      <label className={css.field}>
+        <span className={css.label}>{t('timeoutLabel')}</span>
+        <Input
+          className={css.input as string}
+          value={timeoutText}
+          disabled={busy}
+          aria-label={t('timeoutLabel')}
+          placeholder={t('timeoutPlaceholder')}
+          onChange={(event) => { setTimeoutText(event.target.value) }}
+        />
+        <span className={css.hint}>{t('timeoutHint')}</span>
+      </label>
       <div className={css.switches}>
         <label className={css.switchLabel}>
           <Switch checked={enabled} label={t('enabledLabel')} disabled={busy} onChange={setEnabled} />

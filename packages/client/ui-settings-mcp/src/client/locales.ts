@@ -12,12 +12,13 @@ export type McpLocaleKey =
   | 'argsLabel' | 'argsPlaceholder'
   | 'envLabel' | 'envPlaceholder'
   | 'cwdLabel' | 'cwdPlaceholder'
+  | 'timeoutLabel' | 'timeoutPlaceholder' | 'timeoutHint'
   | 'urlLabel' | 'urlPlaceholder'
   | 'headersLabel' | 'headersPlaceholder'
   | 'createTitle' | 'editTitle' | 'createDescription' | 'editDescription'
   | 'save' | 'cancel' | 'close' | 'saveFailed'
   | 'toolsLabel' | 'toolCount' | 'noTools'
-  | 'invalidName' | 'invalidCommand' | 'invalidUrl' | 'invalidEnv' | 'invalidHeaders' | 'duplicateName'
+  | 'invalidName' | 'invalidCommand' | 'invalidUrl' | 'invalidEnv' | 'invalidHeaders' | 'invalidTimeout' | 'duplicateName'
 
 /** English strings for every MCP Settings locale key. */
 export const en: Record<McpLocaleKey, string> = {
@@ -54,6 +55,9 @@ export const en: Record<McpLocaleKey, string> = {
   envPlaceholder: 'One NAME=VALUE per line',
   cwdLabel: 'Working directory',
   cwdPlaceholder: 'Optional; empty uses the Harness process directory',
+  timeoutLabel: 'Timeout',
+  timeoutPlaceholder: '60000',
+  timeoutHint: 'Milliseconds per tool call; empty keeps the default.',
   urlLabel: 'URL',
   urlPlaceholder: 'https://example.com/mcp',
   headersLabel: 'Headers',
@@ -74,6 +78,7 @@ export const en: Record<McpLocaleKey, string> = {
   invalidUrl: 'Enter an absolute http(s) URL.',
   invalidEnv: 'Environment lines must look like NAME=VALUE.',
   invalidHeaders: 'Header lines must look like Name: value.',
+  invalidTimeout: 'Enter a positive whole number of milliseconds.',
   duplicateName: 'Another server already uses this name.',
 }
 
@@ -112,6 +117,9 @@ export const zh: Record<McpLocaleKey, string> = {
   envPlaceholder: '每行一个 NAME=VALUE',
   cwdLabel: '工作目录',
   cwdPlaceholder: '可选；留空则使用 Harness 进程目录',
+  timeoutLabel: '超时',
+  timeoutPlaceholder: '60000',
+  timeoutHint: '每次工具调用的毫秒数；留空使用默认值。',
   urlLabel: 'URL',
   urlPlaceholder: 'https://example.com/mcp',
   headersLabel: '请求头',
@@ -132,5 +140,6 @@ export const zh: Record<McpLocaleKey, string> = {
   invalidUrl: '请输入绝对的 http(s) URL。',
   invalidEnv: '环境变量行必须是 NAME=VALUE 形式。',
   invalidHeaders: '请求头行必须是“名称: 值”形式。',
+  invalidTimeout: '请输入正整数毫秒。',
   duplicateName: '已有同名服务器。',
 }

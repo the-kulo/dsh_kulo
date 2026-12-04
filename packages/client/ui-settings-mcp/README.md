@@ -17,8 +17,9 @@ the `mcp` Remote namespace.
   mounted client instances, so an unchanged server keeps its connection.
 - **Add/edit dialog** — name and transport are fixed once created; the stdio
   form carries command, arguments, environment, and working directory, and the
-  HTTP form carries URL and headers. Environment and header lines are edited as
-  `NAME=VALUE` / `Name: value` text.
+  HTTP form carries URL and headers. Both forms carry an optional per-call
+  timeout in milliseconds; a blank field keeps the MCP client default.
+  Environment and header lines are edited as `NAME=VALUE` / `Name: value` text.
 - **No subscription machinery in components** — the Remote face arrives through
   the inject callbacks, and copy lives in typed `en`/`zh` dictionaries.
 

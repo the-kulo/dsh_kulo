@@ -68,6 +68,8 @@ function targetOf(server: McpServerStatus): string {
 
 /** Rebuild the stored declaration of one status row. */
 function settingsOf(server: McpServerStatus): McpServerSettings {
+  // Omission keeps the MCP client default, so a server saved before the field existed round-trips unchanged.
+  const timeout = server.toolCallTimeoutMs === undefined ? {} : { toolCallTimeoutMs: server.toolCallTimeoutMs }
   return server.transport === 'stdio'
     ? {
       name: server.name,
@@ -77,6 +79,7 @@ function settingsOf(server: McpServerStatus): McpServerSettings {
       args: [...server.args],
       env: { ...server.env },
       cwd: server.cwd ?? '',
+      ...timeout,
     }
     : {
       name: server.name,
@@ -84,6 +87,7 @@ function settingsOf(server: McpServerStatus): McpServerSettings {
       transport: 'streamable-http',
       url: server.url ?? '',
       headers: { ...server.headers },
+      ...timeout,
     }
 }
 

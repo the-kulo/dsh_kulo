@@ -17,6 +17,7 @@ function status(overrides: Partial<McpServerStatus> = {}): McpServerStatus {
     env: { API_KEY: 'secret' },
     cwd: '',
     headers: {},
+    toolCallTimeoutMs: 60000,
     state: 'connected',
     tools: [{ name: 'mcp__filesystem__read_file', description: 'Read a file' }],
     ...overrides,
@@ -56,6 +57,21 @@ describe('serverSettingsOf', () => {
     expect(serverSettingsOf(values).problem).toBe('invalidEnv')
   })
 
+  it('keeps the client default when the timeout is blank', () => {
+    const parsed = serverSettingsOf({ ...blankServerValues(), name: 'filesystem', command: 'npx', timeoutText: '  ' })
+    expect(parsed.problem).toBeUndefined()
+    expect(parsed.settings).not.toHaveProperty('toolCallTimeoutMs')
+  })
+
+  it('parses a positive timeout and refuses anything else', () => {
+    const parsed = serverSettingsOf({ ...blankServerValues(), name: 'filesystem', command: 'npx', timeoutText: '300000' })
+    expect(parsed.settings).toMatchObject({ toolCallTimeoutMs: 300000 })
+    for (const timeoutText of ['abc', '0', '-1', '1.5', '1e3']) {
+      expect(serverSettingsOf({ ...blankServerValues(), name: 'filesystem', command: 'npx', timeoutText }).problem)
+        .toBe('invalidTimeout')
+    }
+  })
+
   it('refuses a relative or non-http endpoint', () => {
     const values: McpServerValues = {
       ...blankServerValues(), name: 'remote', transport: 'streamable-http', url: 'example.com/mcp',
@@ -93,6 +109,7 @@ describe('serverValuesOf', () => {
       argsText: '-y\n@modelcontextprotocol/server-filesystem\n.',
       envText: 'API_KEY=secret',
       cwd: '',
+      timeoutText: '60000',
       url: '',
       headersText: '',
     })
@@ -104,6 +121,7 @@ describe('serverValuesOf', () => {
       args: ['-y', '@modelcontextprotocol/server-filesystem', '.'],
       env: { API_KEY: 'secret' },
       cwd: '',
+      toolCallTimeoutMs: 60000,
     } satisfies McpServerSettings)
   })
 
@@ -117,12 +135,14 @@ describe('serverValuesOf', () => {
     }))
     expect(values.url).toBe('https://example.com/mcp')
     expect(values.headersText).toBe('Authorization: Bearer abc')
+    expect(values.timeoutText).toBe('60000')
     expect(serverSettingsOf(values).settings).toEqual({
       name: 'filesystem',
       enabled: true,
       transport: 'streamable-http',
       url: 'https://example.com/mcp',
       headers: { Authorization: 'Bearer abc' },
+      toolCallTimeoutMs: 60000,
     } satisfies McpServerSettings)
   })
 })

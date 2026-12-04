@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Routing topology board: one request node, three ranked zone chains, reuse marks. */
+/** Routing topology canvas: one request node, three zones, shared route nodes. */
 
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -21,7 +21,7 @@ const route = (zone: GatewayRouteEntry['zone'], model: string): GatewayRouteEntr
   zone, provider: 'lakala', model,
 })
 
-/** Table order is deliberately not ranking order, so the board must re-rank. */
+/** Table order is deliberately not ranking order, so the canvas must re-rank. */
 const ranked: readonly GatewayRouteEntry[] = [
   route('workspace', 'deepseek-v4-flash'),
   route('workspace', 'deepseek-v4-pro'),
@@ -49,58 +49,58 @@ function makeState(overrides: Partial<ModelGatewayCardState> = {}): ModelGateway
   }
 }
 
-function renderBoard(state = makeState()) {
+function renderBoard(state = makeState(), disabled = false) {
   const onEdit = vi.fn()
   const onAdd = vi.fn()
-  render(<RoutingTopology state={state} t={t} disabled={false} onEdit={onEdit} onAdd={onAdd} />)
+  render(<RoutingTopology state={state} t={t} disabled={disabled} onEdit={onEdit} onAdd={onAdd} />)
   return { onEdit, onAdd }
 }
 
-/** The zone node pill, reached from its name so its count can be read in scope. */
-function zoneNode(name: string): HTMLElement {
-  const label = screen.getByText(name)
-  return label.parentElement as HTMLElement
-}
-
-/** Accessible name the board gives one route node. */
-function nodeName(model: string, rank: number): string {
-  return t('routeNodeLabel', { model, provider: 'lakala', rank })
+/** Accessible name the canvas gives one route node. */
+function nodeName(model: string, ranks: string): string {
+  return t('routeNodeLabel', { model, provider: 'lakala', ranks })
 }
 
 afterEach(cleanup)
 
 describe('RoutingTopology', () => {
-  it('fans one request node out to the three zones with their route counts', () => {
+  it('draws one request node and the three zones with their route counts', () => {
     renderBoard()
     expect(screen.getByText(en.topologySource)).toBeTruthy()
-    expect(within(zoneNode(en.zoneQuickQa)).getByText('2')).toBeTruthy()
-    expect(within(zoneNode(en.zoneWorkspace)).getByText('2')).toBeTruthy()
-    expect(within(zoneNode(en.zoneSecure)).getByText('1')).toBeTruthy()
+    expect(screen.getByText(en.zoneQuickQa)).toBeTruthy()
+    expect(screen.getByText(en.zoneWorkspace)).toBeTruthy()
+    expect(screen.getByText(en.zoneSecure)).toBeTruthy()
+    expect(screen.getAllByText('2')).toHaveLength(2)
+    expect(screen.getByText('1')).toBeTruthy()
   })
 
-  it('walks each zone chain best-first and numbers the failover ranks', () => {
+  it('gives every route node a per-zone rank line', () => {
     renderBoard()
-    expect(screen.getByRole('button', { name: nodeName('deepseek-v4-pro', 1) })).toBeTruthy()
-    expect(screen.getByRole('button', { name: nodeName('deepseek-v4-flash', 2) })).toBeTruthy()
-    expect(screen.getByRole('button', { name: nodeName('k3', 2) })).toBeTruthy()
-    expect(screen.getByRole('button', { name: nodeName('k3', 1) })).toBeTruthy()
+    // deepseek-v4-pro ranks first in both quick-qa and workspace.
+    const pro = t('routeZoneRank', { rank: 1, zone: en.zoneQuickQa })
+      + ', ' + t('routeZoneRank', { rank: 1, zone: en.zoneWorkspace })
+    expect(screen.getByRole('button', { name: nodeName('deepseek-v4-pro', pro) })).toBeTruthy()
+    // k3 is quick-qa's second hop and the secure zone's only route.
+    const k3 = t('routeZoneRank', { rank: 2, zone: en.zoneQuickQa })
+      + ', ' + t('routeZoneRank', { rank: 1, zone: en.zoneSecure })
+    expect(screen.getByRole('button', { name: nodeName('k3', k3) })).toBeTruthy()
+    // The flash route belongs to one zone only.
+    const flash = t('routeZoneRank', { rank: 2, zone: en.zoneWorkspace })
+    expect(screen.getByRole('button', { name: nodeName('deepseek-v4-flash', flash) })).toBeTruthy()
   })
 
-  it('marks a route that serves more than one zone', () => {
-    renderBoard()
-    // deepseek-v4-pro serves workspace + quick-qa; k3 serves quick-qa + secure.
-    expect(screen.getAllByText(t('topologyReuse', { count: 2 }))).toHaveLength(2)
-  })
-
-  it('edits the table row that owns the clicked node', () => {
+  it('edits a single-zone route directly and a shared route through its zone picker', () => {
     const { onEdit } = renderBoard()
-    fireEvent.click(screen.getByRole('button', { name: nodeName('deepseek-v4-flash', 2) }))
+    fireEvent.click(screen.getByRole('button', { name: nodeName('deepseek-v4-flash', t('routeZoneRank', { rank: 2, zone: en.zoneWorkspace })) }))
     expect(onEdit).toHaveBeenCalledWith(0)
-    fireEvent.click(screen.getByRole('button', { name: nodeName('k3', 1) }))
+
+    fireEvent.click(screen.getByRole('button', { name: nodeName('k3', t('routeZoneRank', { rank: 2, zone: en.zoneQuickQa }) + ', ' + t('routeZoneRank', { rank: 1, zone: en.zoneSecure })) }))
+    const menu = screen.getByRole('menu')
+    fireEvent.click(within(menu).getByText(t('routeZoneRank', { rank: 1, zone: en.zoneSecure })))
     expect(onEdit).toHaveBeenCalledWith(4)
   })
 
-  it('adds a route to the zone whose column owns the action', () => {
+  it('adds a route to the zone whose node owns the action', () => {
     const { onAdd } = renderBoard()
     const adds = screen.getAllByRole('button', { name: en.routingAdd })
     expect(adds).toHaveLength(3)
@@ -110,16 +110,20 @@ describe('RoutingTopology', () => {
     expect(onAdd).toHaveBeenCalledWith('secure')
   })
 
-  it('says when a zone has no routes yet', () => {
+  it('says when there are no routes yet', () => {
     renderBoard(makeState({ routing: [] }))
-    expect(screen.getAllByText(en.routingBoardEmpty)).toHaveLength(3)
-    expect(screen.queryByRole('button', { name: /rank/ })).toBeNull()
+    expect(screen.getByText(en.routingBoardEmpty)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /·/ })).toBeNull()
   })
 
-  it('disables every node and add action while the draft is read-only', () => {
-    renderBoard(makeState({ writable: false }))
-    const buttons = screen.getAllByRole('button')
-    expect(buttons.length).toBeGreaterThan(0)
-    for (const button of buttons) expect(button.disabled).toBe(true)
+  it('disables every route and add action while the draft is read-only', () => {
+    renderBoard(makeState({ writable: false }), true)
+    // View actions (zoom, fit, reset) stay live; editing does not.
+    const editing = [
+      ...screen.getAllByRole('button', { name: /·/ }),
+      ...screen.getAllByRole('button', { name: en.routingAdd }),
+    ]
+    expect(editing.length).toBeGreaterThan(0)
+    for (const button of editing) expect(button.disabled).toBe(true)
   })
 })

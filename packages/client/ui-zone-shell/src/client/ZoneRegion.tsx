@@ -4,6 +4,7 @@
  * each zone renders its own accordion (or rail button) and body, and receives
  * the region's delegated row/directory render slot as an owner prop.
  */
+import clsx from 'clsx'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ZoneOwnerProps, ZoneRegionRenderSlot } from './contract/slots.ts'
 import css from './ZoneRegion.module.css'
@@ -21,7 +22,7 @@ export function ZoneRegion({
   const owner: ZoneOwnerProps = { wide, expandSidebar, renderSlot }
   return (
     <div className={css.root}>
-      <div className={css.zones}>
+      <div className={clsx(css.zones, !wide && css.railZones)}>
         {renderSlot('sidebar.workspaces.zone', owner)}
       </div>
     </div>

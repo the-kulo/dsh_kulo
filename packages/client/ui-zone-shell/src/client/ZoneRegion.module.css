@@ -19,3 +19,9 @@
   flex-direction: column;
   margin-right: -4px;
 }
+
+/* Collapsed rail: the zone icon buttons keep the shell's 36px + 12px rhythm,
+   matching the panel rows above instead of stacking at 36px. */
+.railZones {
+  gap: 12px;
+}

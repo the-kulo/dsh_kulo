@@ -25,3 +25,9 @@
 .railZones {
   gap: 12px;
 }
+
+/* A zone's own overlay (the workspace picker) mounts an empty wrapper in the
+   rail; it is not a control and must not consume the 12px rhythm. */
+.railZones [data-slot="sidebar.workspaces.zone"] > :empty {
+  display: none;
+}

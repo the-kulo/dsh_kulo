@@ -120,6 +120,6 @@ describe('RoutingTopology', () => {
       ...screen.getAllByRole('button', { name: en.routingAdd }),
     ]
     expect(editing.length).toBeGreaterThan(0)
-    for (const button of editing) expect(button.disabled).toBe(true)
+    for (const button of editing) expect(button.hasAttribute('disabled')).toBe(true)
   })
 })

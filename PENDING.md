@@ -112,3 +112,15 @@
 - 所以**只跑 `tsdown --env.DSH_BUILD_FACE client`（或 `pnpm --filter <pkg> run bundle`）而不先刷新 `lib/types`，会把旧产物重新打包**——2026-12-02 18:08 就是这样让设置导航图标退回齿轮的。
 - 正确做法：改完 client 源码先跑 Host 编译（`tsc -b tsconfig.host.json`，或 `pnpm exec tsx scripts/build.ts --scope artifacts` 走完整顺序），再跑 client bundle。
 - 另：`build.ts --scope artifacts` 最后一步 `pnpm run build:web` 在本机会因 esbuild `%TEMP%` ACL 失败并**清空 `apps/web/dist`**；需按 `SUMMARY.md` 第 6 节用工作区本地 `TEMP/TMP` 单独重建 `build:web`。
+
+## 已处理（2026-12-17，安全区整体移除）
+
+- 用户决定：安全区（secure zone）整特性删除，不留兼容开关、不做迁移 UI。
+- 删除的包：`packages/client/ui-zone-secure`、`packages/fs/fs-zones`，以及 `packages/bundle/web-app/presets/secure.patch.yml`。
+- Host：`SessionZone = 'quick-qa'`；`PersistedSessionZone = SessionZone | 'secure'` 只用于读取已提交日志与 `zone` 投影（`liveZone()` 把 legacy `secure` 当普通会话，不授予任何能力）。删除 `secure-zone.ts`、`zones.secureDir` / `ZoneDirectories.secureDir`、`ModelCatalog.secureLocalModels`、`applyZoneBoundary`；fs 的 `FS_ZONE_DENIED`、tool-fs / tool-fs-search / tool-str-replace-editor 的 zone 断言；sandbox / sandbox-policy 的 `excludedRoots`（`danger-full-access` 重新完全无围栏）；ptc-runtime-node 的 excludedRoots 比较。
+- Client：`ZoneId = 'quick-qa' | 'workspace'`；`secureDirs` 契约、4 个 `secureDir*` toast、会话列表 secure folder 的包含判定/分组/行/文案、`ui-zone-workspace` 的隔离提示、`ui-settings-model-gateway` 第 3 个 zone、`ui-agent-preset` secure 预设文案、`ui-model-selection` 的 zone 收窄、`ui-conversation` 的只读 folder chip 全部移除；`slot-catalog.ts` 底部 slot 只剩 `QuickQaPanel`。
+- 配置/网关：base / headless / sdk-minimal / web-app 的 bundle yml 删除 fs-zones 挂载、`excludedRoots`、`zones.secureDir`、`secure:` 配置块；model-gateway `Zone = 'workspace' | 'quick-qa'` 且删除 `localModels`，`gatewayZoneOf` 只认 `quick-qa`（含 legacy `secure` 的其余值落 `workspace`）；`agent-preset-registry` 删除 secure 内置预设；三个 tsconfig 聚合、`PROJECT_STRUCTURE.md`、`pnpm-lock.yaml` 同步。
+- 3080 用的 profile（`~/.dsh/profiles/web/cordis.patch.yml`）已删 8 条 `zone: secure` 路由，其余内容未动；否则重启后 model-gateway 校验失败。
+- 验证：`tsc -b tsconfig.host.json` / `tsc -b tsconfig.client.json` exit 0；session-controller 1/1、model-routing 10/10、`packages/client` 79/79（12 files）；`build:lib:client` 254 个 bundle exit 0（先刷新 host `lib/types`）；`build:web`（工作区本地 `TEMP/TMP`）exit 0，dist 中 `安全区|Secure zone|ui-zone-secure` 0 命中。隔离实例两次（`--port 0`、`--no-open`、独立 `DSH_HOME`+`HOME`+`USERPROFILE`）：空 home（49744）确认侧栏/设置/模型网关只有轻问答与工作区；再用 **3080 profile 的干净拷贝**（50409）确认清理后的 profile 能正常启动、模型网关拓扑只有轻问答/工作区两条链（各 3 个去重模型）、控制台 0 错误，数据只落在临时 home。截图 `tmp/smoke-sidebar-clean.png`、`tmp/smoke-settings.png`、`tmp/smoke-model-gateway.png`；实例、端口、临时 home 均已回收。
+- 遗留：6 个 `node_modules/@deepseek-ai/dsh-fs-zones` 悬空链接要等下次完整 `pnpm install` 清理；`~/.dsh/storages/fs_zones.json` 与 `~/.dsh/sessions/--*zones-secure--` 是孤儿数据，未删；3080 进程仍跑旧 Host 代码（影子效应：前端已重建，刷新页面即可看到两个 zone，Host 侧改动需重启 `dsh web` 生效）。
+- 坑：`vitest` 的路径过滤会同时匹配 `tmp/fork-base/**` 的旧快照（572 个假失败），用 `--dir packages/<group>` 限定；`pnpm install --lockfile-only` 可只清 `pnpm-lock.yaml` 里的已删 importer，不动 `node_modules`；PowerShell 里别用 `$home` 存路径（只读自动变量，赋值静默失败会让 `DSH_HOME`/拷贝目标落到 `C:\Users\gly`，本轮已出现过一次并已清理）。

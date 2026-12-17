@@ -2,13 +2,13 @@
  * The session-log record of the dedicated sidebar zone a Session was created
  * into, and the `zone` Session projection that reconstructs it.
  *
- * The zone is a data boundary recorded as its own log event instead of a
- * creation-header field so a resumed or forked Session rebuilds the same
- * boundary. A zone may also own an agent preset (`ZonePresetPolicy`): a create
- * or resume that names the zone and omits `agentPreset` runs that preset, while
- * an explicit preset still wins. The record is whole-value and required: a
- * reader that does not recognize `session/zone` refuses the log rather than
- * silently dropping a fact the zone depends on.
+ * The zone a Session runs in is recorded as its own log event instead of a
+ * creation-header field, so a resumed or forked Session rebuilds the same zone.
+ * A zone may also own an agent preset (`ZonePresetPolicy`): a create or resume
+ * that names the zone and omits `agentPreset` runs that preset, while an
+ * explicit preset still wins. The record is whole-value and required: a reader
+ * that does not recognize `session/zone` refuses the log rather than silently
+ * dropping a fact the zone depends on.
  *
  * @module @deepseek-ai/dsh-api-session-controller/zone
  */
@@ -22,7 +22,7 @@ declare module '@deepseek-ai/dsh-session/types' {
     /**
      * The Session was created into a dedicated sidebar zone. Appended exactly
      * once, immediately after the Session is created; log-only, so a resumed
-     * or forked Session reconstructs the same zone and its data boundary.
+     * or forked Session reconstructs the same zone.
      */
     'session/zone': { zone: PersistedSessionZone }
   }

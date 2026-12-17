@@ -287,9 +287,8 @@ export interface SessionCreateRequest {
   readonly agentPreset?: string
   /**
    * Dedicated sidebar zone the Session joins, orthogonal to `agentPreset`.
-   * The zone's data boundary is enforced at the zone layer, and a zone with a
-   * configured preset (see {@link ZonePresetPolicy}) supplies the Session's
-   * composition when `agentPreset` is omitted.
+   * A zone with a configured preset (see {@link ZonePresetPolicy}) supplies the
+   * Session's composition when `agentPreset` is omitted.
    * A quick-qa Session requires `quick: true`, never joins a Workspace, and
    * uses the zone's own project directory as its durable cwd.
    */
@@ -663,8 +662,8 @@ export type PersistedSessionZone = SessionZone | 'secure'
 /**
  * Zone-owned agent preset defaults. A create or resume that names a zone and
  * omits `agentPreset` runs that zone's preset, so a zone can carry the
- * composition its data boundary implies; an explicit `agentPreset` still wins,
- * and a resume keeps the preset its own log already recorded.
+ * composition it implies; an explicit `agentPreset` still wins, and a resume
+ * keeps the preset its own log already recorded.
  */
 export interface ZonePresetPolicy {
   /**

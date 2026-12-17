@@ -12,7 +12,7 @@ import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import { SessionQueryError, type SessionObservation } from '@deepseek-ai/dsh-session-query'
 import { RemoteError, remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/dsh-typert-registry'
-import type { SessionZone, ZonePresetPolicy } from './types.ts'
+import type { PersistedSessionZone, SessionZone, ZonePresetPolicy } from './types.ts'
 import { assertNever } from '@deepseek-ai/dsh-util-values'
 
 /** Cold Session identity absent from persistence. */
@@ -111,6 +111,16 @@ export function hasApiSessionSubagentOwner(
   if (parentId === undefined || agent === undefined) return false
   const parent = ctx.agents.get(parentId)
   return parent !== undefined && ctx.agents.isOwnedBy(agent.id, parent)
+}
+
+/**
+ * Narrow one persisted zone value to a zone the Host still creates. A committed
+ * log may carry a retired value; it opens, and grants nothing the zone would.
+ * @param value - the `zone` projection value, or null for an ordinary Session.
+ * @returns the live zone, or undefined when the record names none or a retired one.
+ */
+function liveZone(value: PersistedSessionZone | null | undefined): SessionZone | undefined {
+  return value === 'quick-qa' ? value : undefined
 }
 
 /**
@@ -318,7 +328,7 @@ export class ApiSessionAgentController {
 
   /** Read the current zone from a live Session's projection. */
   private zoneOf(session: Session): SessionZone | undefined {
-    return this.ctx.sessionProjections.snapshot(session, ['zone']).values.zone ?? undefined
+    return liveZone(this.ctx.sessionProjections.snapshot(session, ['zone']).values.zone)
   }
 
   /**
@@ -567,6 +577,6 @@ export class ApiSessionAgentController {
    */
   private zoneForObservation(observation: SessionObservation): SessionZone | undefined {
     if (observation.projections === undefined) return undefined
-    return observation.projections.values.zone ?? undefined
+    return liveZone(observation.projections.values.zone)
   }
 }

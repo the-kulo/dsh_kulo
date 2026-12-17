@@ -80,29 +80,5 @@ export function registerToasts(
         display: (_notice, t) => ({ text: t('toast.sessionDeleted'), tone: 'success' }),
       }),
     }, ToastEntry<PropsRuntime<'workspace.toast', 'sessionDeleted'>>)
-    yield ctx.slots.register({
-      name: 'workspace.toast', key: 'secureDirAdded', locale: 'sessionList',
-      inject: (): ToastDisplayInjected<'secureDirAdded'> => ({
-        display: (_notice, t) => ({ text: t('toast.secureDirAdded'), tone: 'success' }),
-      }),
-    }, ToastEntry<PropsRuntime<'workspace.toast', 'secureDirAdded'>>)
-    yield ctx.slots.register({
-      name: 'workspace.toast', key: 'secureDirFailed', locale: 'sessionList',
-      inject: (): ToastDisplayInjected<'secureDirFailed'> => ({
-        display: (_notice, t) => ({ text: t('toast.secureDirFailed'), tone: 'warning' }),
-      }),
-    }, ToastEntry<PropsRuntime<'workspace.toast', 'secureDirFailed'>>)
-    yield ctx.slots.register({
-      name: 'workspace.toast', key: 'secureDirRemoved', locale: 'sessionList',
-      inject: (): ToastDisplayInjected<'secureDirRemoved'> => ({
-        display: (_notice, t) => ({ text: t('toast.secureDirRemoved'), tone: 'success' }),
-      }),
-    }, ToastEntry<PropsRuntime<'workspace.toast', 'secureDirRemoved'>>)
-    yield ctx.slots.register({
-      name: 'workspace.toast', key: 'secureDirRemoveFailed', locale: 'sessionList',
-      inject: (): ToastDisplayInjected<'secureDirRemoveFailed'> => ({
-        display: (_notice, t) => ({ text: t('toast.secureDirRemoveFailed'), tone: 'warning' }),
-      }),
-    }, ToastEntry<PropsRuntime<'workspace.toast', 'secureDirRemoveFailed'>>)
   })
 }

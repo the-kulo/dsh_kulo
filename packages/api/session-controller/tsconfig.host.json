@@ -21,8 +21,7 @@
     "src/quick-qa-retention.ts",
     "src/archived-session-gate.ts",
     "src/skill-catalog.ts",
-    "src/zone.ts",
-    "src/secure-zone.ts"
+    "src/zone.ts"
   ],
   "references": [
     {
@@ -66,9 +65,6 @@
     },
     {
       "path": "../../fs/fs"
-    },
-    {
-      "path": "../../fs/fs-zones"
     },
     {
       "path": "../../llm/llm"

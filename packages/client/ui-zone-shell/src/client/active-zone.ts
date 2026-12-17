@@ -1,12 +1,12 @@
 /**
- * The one expanded sidebar zone. The three zones are mutually exclusive: the
- * region owns this single persisted fact and injects it into every zone entry,
- * so opening one folds the other two and a reload restores the open zone.
+ * The one expanded sidebar zone. The zones are mutually exclusive: the region
+ * owns this single persisted fact and injects it into every zone entry, so
+ * opening one folds the other and a reload restores the open zone.
  */
 import { defineStore, type EngineStoreHandle } from '@deepseek-ai/dsh-client-store'
 
 /** The sidebar session zones, in rail and list order. */
-export type ZoneId = 'quick-qa' | 'workspace' | 'secure'
+export type ZoneId = 'quick-qa' | 'workspace'
 
 /** Persisted active-zone state; an omitted zone reads as none expanded. */
 type ActiveZoneState = {

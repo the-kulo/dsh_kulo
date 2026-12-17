@@ -2,7 +2,6 @@
 
 import { modelAvailable } from './catalog.ts'
 import { randomUUID } from 'node:crypto'
-import { resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { Agent, ModelSelection as AgentModelSelection } from '@deepseek-ai/dsh-agent'
@@ -18,7 +17,7 @@ import {
 import type { MessageSource } from '@deepseek-ai/dsh-llm'
 import { buildForkSeed } from '@deepseek-ai/dsh-session/fork'
 import { SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
-import type { Session, SessionEvent, SessionHeader, SessionId, UserMessage } from '@deepseek-ai/dsh-session'
+import type { SessionEvent, SessionHeader, SessionId, UserMessage } from '@deepseek-ai/dsh-session'
 import { SessionQueryError, type SessionObservation } from '@deepseek-ai/dsh-session-query'
 import { SessionTitleInvalidError } from '@deepseek-ai/dsh-session-title'
 import type {} from '@deepseek-ai/dsh-typert-registry'
@@ -58,16 +57,11 @@ import type {
   SessionRequestId,
   SessionZone,
 } from './types.ts'
-import { secureLocalRoutes, type SecureZonePolicy } from './secure-zone.ts'
 
 /** Project directories the dedicated sidebar zones own. */
 export interface ZoneDirectories {
   /** Quick-answer zone project directory. */
   readonly quickQaDir: string
-  /** Secure zone project directory. */
-  readonly secureDir: string
-  /** Additional directories a secure-zone Session may access beside its zone directory. */
-  readonly secureAdditionalDirs?: string[]
   /** Whole days a cold quick-answer Session is kept before automatic removal. */
   readonly quickQaRetentionDays: number
 }
@@ -107,14 +101,12 @@ export class SessionCommandController {
    * @param ctx - Host context carrying Agent, model, attachment, title, and Workspace services.
    * @param agents - sole owner of create, resume, and Agent composition.
    * @param defaultCwd - project directory used when create names neither a Workspace nor a cwd.
-   * @param secure - secure-zone model and tool boundary policy.
    * @param zones - project directories the dedicated zones own.
    */
   constructor(
     private readonly ctx: Context,
     private readonly agents: ApiSessionAgentController,
     private readonly defaultCwd: string,
-    private readonly secure: SecureZonePolicy,
     private readonly zones: ZoneDirectories,
   ) {}
 
@@ -123,10 +115,8 @@ export class SessionCommandController {
    * blank Session while it is an unarchived member of the requested Workspace.
    * A `quick` Session uses the Host default directory as durable metadata; the
    * Host never joins it to a Workspace or reuses a Workspace-listed Session.
-   * A dedicated-zone Session owns its zone directory as cwd unless it names a
-   * registered secure directory: a quick-qa Session always runs `quick`, while
-   * a secure Session runs `quick` or in one of its registered secure
-   * directories, never in a Workspace. A request that names a zone and omits
+   * A quick-qa Session always runs `quick` in the zone's own project
+   * directory and never in a Workspace. A request that names a zone and omits
    * the preset runs the zone's owned preset.
    * @param request - optional blank Session to reuse, location, zone, and Agent preset.
    * @returns the created or reused Session identity, its preset when configured, and its Workspace membership.
@@ -141,20 +131,6 @@ export class SessionCommandController {
     if (request.zone === 'quick-qa' && request.quick !== true) {
       throw new RemoteError('gateway/bad-request', 'a quick-qa session requires quick: true', {})
     }
-    if (request.zone === 'secure' && request.workspaceId !== undefined) {
-      throw new RemoteError('gateway/bad-request', 'a secure session cannot join a Workspace', {})
-    }
-    if (request.zone === 'secure' && request.quick !== true && request.cwd === undefined) {
-      throw new RemoteError('gateway/bad-request', 'a secure session requires quick: true or a registered secure directory', {})
-    }
-    const secureCwd = request.zone === 'secure' && request.cwd !== undefined ? resolve(request.cwd) : undefined
-    if (secureCwd !== undefined && !this.secureRoots().includes(secureCwd)) {
-      throw new RemoteError(
-        'gateway/bad-request',
-        'a secure session may run only in its zone directory or a registered secure directory',
-        {},
-      )
-    }
     let workspace: Workspace | undefined
     if (request.workspaceId !== undefined) {
       workspace = this.ctx.workspaceRegistry.get(request.workspaceId)
@@ -164,8 +140,7 @@ export class SessionCommandController {
         })
       }
     }
-    const cwd = secureCwd
-      ?? this.zoneDirectory(request.zone)
+    const cwd = this.zoneDirectory(request.zone)
       ?? (request.quick === true ? this.defaultCwd : workspace?.path ?? request.cwd ?? this.defaultCwd)
     let created: ApiSessionCreated
     try {
@@ -218,14 +193,7 @@ export class SessionCommandController {
   /** The project directory one dedicated zone owns, or undefined for a non-zone create. */
   private zoneDirectory(zone: SessionZone | undefined): string | undefined {
     if (zone === 'quick-qa') return this.zones.quickQaDir
-    if (zone === 'secure') return this.zones.secureDir
     return undefined
-  }
-
-  /** Absolute roots a secure-zone Session may run in or access. */
-  private secureRoots(): readonly string[] {
-    const fsZones = this.ctx.get('fsZones')
-    return fsZones?.secureRoots ?? [this.zones.secureDir]
   }
 
   /**
@@ -256,7 +224,6 @@ export class SessionCommandController {
    */
   async selectModel(request: SessionSelectModelRequest): Promise<SessionSelectModelValue> {
     const agent = await this.resolveAgent(request.sessionId)
-    this.assertZoneModel(agent.session, request)
     return this.agents.serializeImageAdmission(agent, async () => {
       try {
         await this.requireModel(request)
@@ -464,23 +431,6 @@ export class SessionCommandController {
       throw new RemoteError('session/model-unavailable', 'Select an available model before sending a message.',
         { provider: selection.provider, model: selection.model })
     }
-  }
-
-  /** Refuse a model selection outside the secure-zone local allowlist. */
-  private assertZoneModel(session: Session, request: SessionSelectModelRequest): void {
-    if (this.zoneOf(session) !== 'secure') return
-    const allowed = secureLocalRoutes(this.ctx, this.secure)
-    if (!allowed.some(route => route.provider === request.provider && route.model === request.model)) {
-      throw new RemoteError('session/model-unavailable',
-        'Only the secure-zone local model is available for this session.',
-        { provider: request.provider, model: request.model })
-    }
-  }
-
-  /** Read the current zone from a live Session's projection. */
-  private zoneOf(session: Session): SessionZone | null {
-    const value = this.ctx.sessionProjections.snapshot(session, ['zone']).values.zone
-    return value ?? null
   }
 
   /**

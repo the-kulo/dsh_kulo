@@ -9,7 +9,7 @@ import type { Zone } from './types.ts'
 
 /** One editable zone → model routing entry. Order comes from the model profile. */
 export interface ModelGatewayRouteEntry {
-  /** Data-boundary zone this route governs. */
+  /** Session zone this route governs. */
   readonly zone: Zone
   /** Registered LLM provider id. */
   readonly provider: string
@@ -25,11 +25,6 @@ export interface ModelGatewaySettings {
   readonly routing: readonly ModelGatewayRouteEntry[]
   /** Six-dimension profile per exact route; ranking reads this. */
   readonly profiles: readonly ModelProfile[]
-  /**
-   * Deployment-declared local model ids. The secure zone keeps only routes whose
-   * model is listed, so a mis-listed remote route cannot outrank the local model.
-   */
-  readonly localModels: readonly string[]
 }
 
 /** Optional deployment base for the preference. */
@@ -44,14 +39,11 @@ export interface ModelGatewayConfigShape {
   readonly defaultRouting: Volatile<ModelGatewayRouteEntry[]>
   /** Deployment default profiles used when the user document carries none. */
   readonly defaultProfiles: Volatile<ModelProfile[]>
-  /** Deployment-declared local model ids the secure zone may fail over within. */
-  readonly localModels: Volatile<string[]>
 }
 
 const ZoneSchema = z.union([
   z.const('workspace' as const),
   z.const('quick-qa' as const),
-  z.const('secure' as const),
 ])
 
 /** Schema for {@link ModelGatewayRouteEntry}. */
@@ -78,7 +70,6 @@ const FALLBACK_SHAPE: readonly { readonly model: string, readonly level: ModelIn
 ]
 
 const FALLBACK_ROUTING: readonly { readonly zone: Zone, readonly model: string }[] = [
-  { zone: 'secure', model: LKL_MODEL },
   { zone: 'workspace', model: LKL_MODEL },
   { zone: 'workspace', model: FLASH_MODEL },
   { zone: 'workspace', model: K3_MODEL },
@@ -100,7 +91,6 @@ export class ModelGatewayConfig extends Service {
     profiles: z.array(ModelProfileSchema).default([]).volatile(),
     defaultRouting: z.array(ModelGatewayRouteEntrySchema).default([]).volatile().hidden(true),
     defaultProfiles: z.array(ModelProfileSchema).default([]).volatile().hidden(true),
-    localModels: z.array(z.string().min(1)).default([]).volatile().hidden(true),
   })
 
   constructor(ctx: Context, private config: ModelGatewayConfigShape) {
@@ -120,7 +110,6 @@ export class ModelGatewayConfig extends Service {
         inputModalities: [...profile.inputModalities],
         natures: [...profile.natures],
       })),
-      localModels: [...this.config.localModels.get()],
     }
   }
 

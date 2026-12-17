@@ -34,7 +34,6 @@ import type { SessionSearchResultItem } from '@deepseek-ai/dsh-api-session-contr
 import type { SessionActivity } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkspaceShortcutState } from '../shortcuts.ts'
-import type { SecureDirsState } from '../secure-dirs.ts'
 import type {} from './toast.ts'
 import type { ZoneId } from '../active-zone.ts'
 
@@ -63,9 +62,9 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
     /** Directory-flow hole under the sidebar region (declared by the region entry). */
     'sidebar.workspaces.directoryFlow': { kind: 'single'; scope: 'root'; owner: DirectoryFlowOwnerProps }
     /**
-     * One sidebar session zone (workspace, quick answers, secure zone), in
-     * ascending `order`. Declared by this package's region entry; each zone
-     * registers one entry and renders its own accordion and body.
+     * One sidebar session zone (workspace, quick answers), in ascending
+     * `order`. Declared by this package's region entry; each zone registers one
+     * entry and renders its own accordion and body.
      */
     'sidebar.workspaces.zone': {
       kind: 'list'
@@ -110,10 +109,8 @@ export interface ZoneParentInject {
     directoryFlow: HostObservable<boolean>
     /** Workspace add/search shortcut state owned by the region. */
     workspaceShortcuts: HostObservable<WorkspaceShortcutState>
-    /** Live additional secure-zone directories, in registration order. */
-    secureDirs: HostObservable<SecureDirsState>
   }
-  /** Expand one zone, folding the other two; undefined collapses every zone. */
+  /** Expand one zone, folding the other; undefined collapses every zone. */
   setActiveZone: (zone: ZoneId | undefined) => void
   /** Request the workspace directory picker. */
   requestAddWorkspace: () => void
@@ -123,12 +120,6 @@ export interface ZoneParentInject {
   setDirectoryBusy: (busy: boolean) => void
   /** Open the workspace search and focus its input. */
   requestSearch: () => void
-  /** Register a picked directory as an additional secure-zone root for the running Host. */
-  registerSecureDir: (path: string) => Promise<unknown>
-  /** Withdraw one additional secure-zone directory from the running Host. */
-  removeSecureDir: (path: string) => Promise<unknown>
-  /** Move one additional secure-zone directory beside another in the running Host. */
-  reorderSecureDir: (path: string, beforePath?: string) => Promise<unknown>
   /** Open a real Session. */
   open: (sessionId: SessionId) => void
   /** Remove a Session from the registry-global archived set (the search results' restore button). */
@@ -176,10 +167,6 @@ export type RowToast =
   | { kind: 'pinFailed' }
   | { kind: 'unpinFailed' }
   | { kind: 'archivedNotOpenable' }
-  | { kind: 'secureDirAdded' }
-  | { kind: 'secureDirFailed' }
-  | { kind: 'secureDirRemoved' }
-  | { kind: 'secureDirRemoveFailed' }
   | { kind: 'defaultWorkspaceFailed' }
   | { kind: 'forkRequiresOpen'; sessionId: SessionId }
   | { kind: 'shortcutForkFailed'; reason: 'unavailable' | 'failed' }

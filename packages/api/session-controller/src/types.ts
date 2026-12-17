@@ -27,8 +27,10 @@ declare module '@deepseek-ai/dsh-session-projection/types' {
     /**
      * Dedicated sidebar zone the Session belongs to, written at creation as a
      * `session/zone` log record. Null for ordinary and legacy preset Sessions.
+     * `PersistedSessionZone` also accepts the retired `secure` value so an
+     * already-committed log stays readable.
      */
-    zone: SessionZone | null
+    zone: PersistedSessionZone | null
   }
 }
 
@@ -138,8 +140,6 @@ export interface ModelCatalog {
   readonly routableProviders: readonly string[]
   readonly groups: readonly ModelProviderGroup[]
   readonly failures: readonly ModelCatalogFailure[]
-  /** Secure-zone local allowlist (`provider/model` pairs) used to narrow a secure Session's selector. */
-  readonly secureLocalModels: readonly ModelSelection[]
 }
 
 /** One client-requested mutation of a still-pending queue item. */
@@ -269,10 +269,7 @@ export interface SessionSearchValue {
 export interface SessionCreateRequest {
   /** Workspace the Session joins; exclusive with `cwd` and `quick`. */
   readonly workspaceId?: WorkspaceId
-  /**
-   * Directory the Session owns when neither a Workspace nor `quick` is named.
-   * A secure Session may name one of its registered secure directories.
-   */
+  /** Directory the Session owns when neither a Workspace nor `quick` is named. */
   readonly cwd?: string
   /**
    * Quick-answer placement: the Host assigns its default directory as durable
@@ -293,9 +290,7 @@ export interface SessionCreateRequest {
    * The zone's data boundary is enforced at the zone layer, and a zone with a
    * configured preset (see {@link ZonePresetPolicy}) supplies the Session's
    * composition when `agentPreset` is omitted.
-   * A quick-qa Session requires `quick: true` and never joins a Workspace.
-   * A secure Session runs `quick` or names one of its registered secure
-   * directories as `cwd`, and never joins a Workspace. A quick secure Session
+   * A quick-qa Session requires `quick: true`, never joins a Workspace, and
    * uses the zone's own project directory as its durable cwd.
    */
   readonly zone?: SessionZone
@@ -657,7 +652,13 @@ declare module '@deepseek-ai/cordis' {
 }
 
 /** Dedicated sidebar zone a Session may be created into. */
-export type SessionZone = 'quick-qa' | 'secure'
+export type SessionZone = 'quick-qa'
+
+/**
+ * Zone value a committed `session/zone` record may carry. `secure` is retired
+ * and nothing creates it; it stays readable so an already-committed log opens.
+ */
+export type PersistedSessionZone = SessionZone | 'secure'
 
 /**
  * Zone-owned agent preset defaults. A create or resume that names a zone and

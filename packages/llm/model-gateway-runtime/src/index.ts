@@ -65,14 +65,15 @@ function isSameRoute(left: { provider: string; model: string }, right: { provide
 }
 
 /**
- * Resolve the gateway zone a Session fails over in. Only the two dedicated
- * sidebar zones carry their own boundary; every other value, including the
- * ordinary `null` record, runs the workspace zone.
+ * Resolve the gateway zone a Session fails over in. Only the quick-answers
+ * sidebar zone carries its own routing table; every other recorded value,
+ * including the ordinary `null` record and older projection values, runs the
+ * workspace table.
  * @param zone - the Session's recorded `zone` projection value.
  * @returns the gateway zone whose routing table applies.
  */
 function gatewayZoneOf(zone: unknown): Zone {
-  return zone === 'quick-qa' || zone === 'secure' ? zone : 'workspace'
+  return zone === 'quick-qa' ? zone : 'workspace'
 }
 
 /**
@@ -94,22 +95,17 @@ function profileOf(profiles: readonly ModelProfile[], route: { provider: string;
  * @param routing - configured zone routing entries.
  * @param profiles - six-dimension profiles the ranking reads.
  * @param zone - data boundary whose chain is resolved.
- * @param localModels - deployment-declared local model ids the secure zone keeps.
  * @returns distinct routes in ranking order.
  */
 function failoverChain(
   routing: readonly ModelGatewayRouteEntry[],
   profiles: readonly ModelProfile[],
   zone: Zone,
-  localModels: readonly string[],
 ): GatewayRoute[] {
-  // The secure boundary is residency, not level: keep only declared local models
-  // so a mis-listed remote route can never outrank the local model.
   const seen = new Set<string>()
   const routes: GatewayRoute[] = []
   for (const entry of routing) {
     if (entry.zone !== zone) continue
-    if (zone === 'secure' && !localModels.includes(entry.model)) continue
     const key = routeKey(entry)
     if (seen.has(key)) continue
     seen.add(key)
@@ -179,7 +175,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     if (!settings.enabled) return undefined
     const live = new Set(ctx.llm.listProviders().map(provider => provider.id))
     const zone = gatewayZoneOf(projections.snapshot(agent.session, ['zone']).values.zone)
-    const chain = failoverChain(settings.routing, settings.profiles, zone, settings.localModels).filter(route => live.has(route.provider))
+    const chain = failoverChain(settings.routing, settings.profiles, zone).filter(route => live.has(route.provider))
     const target = nextRoute(chain, current)
     if (target === undefined) return undefined
     const selection: ModelSelection = { provider: target.provider, model: target.model }

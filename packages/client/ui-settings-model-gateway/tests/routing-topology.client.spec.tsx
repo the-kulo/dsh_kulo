@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Routing topology canvas: one request node, three zones, shared route nodes. */
+/** Routing topology canvas: one request node, two zones, shared route nodes. */
 
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -27,7 +27,6 @@ const ranked: readonly GatewayRouteEntry[] = [
   route('workspace', 'deepseek-v4-pro'),
   route('quick-qa', 'deepseek-v4-pro'),
   route('quick-qa', 'k3'),
-  route('secure', 'k3'),
 ]
 
 function makeState(overrides: Partial<ModelGatewayCardState> = {}): ModelGatewayCardState {
@@ -64,14 +63,12 @@ function nodeName(model: string, ranks: string): string {
 afterEach(cleanup)
 
 describe('RoutingTopology', () => {
-  it('draws one request node and the three zones with their route counts', () => {
+  it('draws one request node and the two zones with their route counts', () => {
     renderBoard()
     expect(screen.getByText(en.topologySource)).toBeTruthy()
     expect(screen.getByText(en.zoneQuickQa)).toBeTruthy()
     expect(screen.getByText(en.zoneWorkspace)).toBeTruthy()
-    expect(screen.getByText(en.zoneSecure)).toBeTruthy()
     expect(screen.getAllByText('2')).toHaveLength(2)
-    expect(screen.getByText('1')).toBeTruthy()
   })
 
   it('gives every route node a per-zone rank line', () => {
@@ -80,9 +77,8 @@ describe('RoutingTopology', () => {
     const pro = t('routeZoneRank', { rank: 1, zone: en.zoneQuickQa })
       + ', ' + t('routeZoneRank', { rank: 1, zone: en.zoneWorkspace })
     expect(screen.getByRole('button', { name: nodeName('deepseek-v4-pro', pro) })).toBeTruthy()
-    // k3 is quick-qa's second hop and the secure zone's only route.
+    // k3 is quick-qa's second hop.
     const k3 = t('routeZoneRank', { rank: 2, zone: en.zoneQuickQa })
-      + ', ' + t('routeZoneRank', { rank: 1, zone: en.zoneSecure })
     expect(screen.getByRole('button', { name: nodeName('k3', k3) })).toBeTruthy()
     // The flash route belongs to one zone only.
     const flash = t('routeZoneRank', { rank: 2, zone: en.zoneWorkspace })
@@ -94,20 +90,20 @@ describe('RoutingTopology', () => {
     fireEvent.click(screen.getByRole('button', { name: nodeName('deepseek-v4-flash', t('routeZoneRank', { rank: 2, zone: en.zoneWorkspace })) }))
     expect(onEdit).toHaveBeenCalledWith(0)
 
-    fireEvent.click(screen.getByRole('button', { name: nodeName('k3', t('routeZoneRank', { rank: 2, zone: en.zoneQuickQa }) + ', ' + t('routeZoneRank', { rank: 1, zone: en.zoneSecure })) }))
+    fireEvent.click(screen.getByRole('button', { name: nodeName('deepseek-v4-pro', t('routeZoneRank', { rank: 1, zone: en.zoneQuickQa }) + ', ' + t('routeZoneRank', { rank: 1, zone: en.zoneWorkspace })) }))
     const menu = screen.getByRole('menu')
-    fireEvent.click(within(menu).getByText(t('routeZoneRank', { rank: 1, zone: en.zoneSecure })))
-    expect(onEdit).toHaveBeenCalledWith(4)
+    fireEvent.click(within(menu).getByText(t('routeZoneRank', { rank: 1, zone: en.zoneWorkspace })))
+    expect(onEdit).toHaveBeenCalledWith(1)
   })
 
   it('adds a route to the zone whose node owns the action', () => {
     const { onAdd } = renderBoard()
     const adds = screen.getAllByRole('button', { name: en.routingAdd })
-    expect(adds).toHaveLength(3)
+    expect(adds).toHaveLength(2)
     fireEvent.click(adds[0]!)
     expect(onAdd).toHaveBeenCalledWith('quick-qa')
-    fireEvent.click(adds[2]!)
-    expect(onAdd).toHaveBeenCalledWith('secure')
+    fireEvent.click(adds[1]!)
+    expect(onAdd).toHaveBeenCalledWith('workspace')
   })
 
   it('says when there are no routes yet', () => {

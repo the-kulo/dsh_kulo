@@ -1,6 +1,6 @@
 /**
  * Sidebar zone-chrome controls shared by the Workspace browser's sibling
- * zones (workspace, quick answers, secure zone): an inline expanding search
+ * zones (workspace, quick answers): an inline expanding search
  * pill, a view-options menu, and a trailing icon button. All copy arrives as
  * complete labels — the controls own no fallback text.
  */
@@ -132,7 +132,7 @@ export function ZoneSearch({ expanded, query, labels, tooltip, stopPropagation =
 
 /** Session order choices shared by the zone view options. */
 export type ZoneSessionOrderBy = 'manual' | 'updated'
-/** Session grouping choices; the Workspace zone groups by Workspace, the secure zone by folder. */
+/** Session grouping choices; the Workspace zone groups by Workspace, a folder list by folder. */
 export type ZoneSessionGroupBy = 'workspace' | 'workspace-tree' | 'flat' | 'folder'
 /** Archived-row visibility shared by the zone view options. */
 export type ZoneArchivedFilter = 'default' | 'show' | 'only'
@@ -144,7 +144,7 @@ export interface ZoneViewOptionsLabels {
   readonly groupByLabel: string
   readonly groupByWorkspace: string
   readonly groupByWorkspaceTree: string
-  /** Secure-zone folder grouping row; required when `folderMode` is set. */
+  /** Folder grouping row; required when `folderMode` is set. */
   readonly groupByFolder?: string
   readonly groupByFlat: string
   readonly orderByLabel: string
@@ -182,7 +182,7 @@ export function ZoneViewOptions({ labels, sections, groupBy, folderMode = false,
   labels: ZoneViewOptionsLabels
   sections: readonly ('group' | 'order' | 'filter')[]
   groupBy?: ZoneSessionGroupBy | undefined
-  /** Render the secure zone's folder grouping instead of the Workspace choices. */
+  /** Render a folder list's grouping instead of the Workspace choices. */
   folderMode?: boolean
   orderBy?: ZoneSessionOrderBy
   archivedFilter?: ZoneArchivedFilter

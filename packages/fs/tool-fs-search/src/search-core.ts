@@ -20,9 +20,8 @@
  */
 
 import { existsSync } from 'node:fs'
-import { isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
+import { isAbsolute, join, parse, relative, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
-import { FsError } from '@deepseek-ai/dsh-fs-zones'
 import { HarnessError } from '@deepseek-ai/dsh-llm'
 import { ItemRetainer, TextRetainer } from '@deepseek-ai/dsh-output-retention'
 import type { RetainedItems } from '@deepseek-ai/dsh-output-retention'
@@ -80,7 +79,6 @@ export type SearchErrorCode =
   | 'SEARCH_INVALID_PATTERN'
   | 'SEARCH_FAILED'
   | 'SEARCH_RAW_OUTPUT_OVERFLOW'
-  | 'SEARCH_SANDBOX_DENIED'
   | 'SEARCH_ABORTED'
 
 /**
@@ -219,10 +217,6 @@ export function resolveRgPath(): Promise<string> {
  * @param rawOutputMaxBytes - cap on the complete raw stdout the tool will parse.
  * @param graceMs - the seam's terminate-escalation grace period.
  * @param stderrMaxBytes - cap on the retained stderr diagnostic tail.
- * @param searchPath - the raw `path` argument (search root), or undefined for
- *   the default workdir root; asserted against the `fsZones` boundary, which
- *   isolates secure-zone Sessions from the workspace and the workspace from the
- *   secure zone.
  * @returns the complete stdout, the zero-result flag, and the resolved workdir.
  */
 export async function runRipgrep(
@@ -233,7 +227,6 @@ export async function runRipgrep(
   rawOutputMaxBytes: number,
   graceMs: number,
   stderrMaxBytes: number,
-  searchPath?: string,
 ): Promise<RipgrepRun> {
   if (exec.signal.aborted) {
     throw new SearchError(`${toolName} was aborted before completion (tool timeout or caller cancellation)`, 'SEARCH_ABORTED')
@@ -241,21 +234,6 @@ export async function runRipgrep(
   const workdir = exec.agent === undefined
     ? process.cwd()
     : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
-  if (searchPath !== undefined) {
-    const candidate = isAbsolute(searchPath) ? searchPath : resolve(workdir, searchPath)
-    try {
-      await ctx.get('fsZones')?.assertPath(exec, candidate)
-    } catch (error) {
-      if (error instanceof FsError && error.code === 'FS_ZONE_DENIED') {
-        throw new SearchError(
-          `cannot search "${searchPath}": secure-zone sessions are isolated from the workspace`,
-          'SEARCH_SANDBOX_DENIED',
-          { cause: error },
-        )
-      }
-      throw error
-    }
-  }
   let handle: SubprocessHandle
   try {
     handle = ctx.subprocess.spawn({

@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'vitest'
 import { rankModelProfiles } from '../src/index.ts'
-import {
-  failoverChain, LOCAL_MODELS, PROFILES, ROUTING,
-} from './gateway-dataset.ts'
+import { failoverChain, PROFILES, ROUTING } from './gateway-dataset.ts'
 
 const names = (chain: readonly { model: string }[]): string[] => chain.map(profile => profile.model)
 
@@ -17,7 +15,6 @@ describe('gateway dataset', () => {
   it('matches the work nature only inside one level', () => {
     const sensitive = rankModelProfiles(
       ROUTING.workspace
-        .filter(route => route.provider !== 'local')
         .map(route => PROFILES.find(profile => profile.provider === route.provider && profile.model === route.model)!),
       'sensitive',
     )
@@ -31,11 +28,10 @@ describe('gateway dataset', () => {
     assert.deepEqual(names(failoverChain('quick-qa')), ['kimi-k2', 'deepseek-v4-flash'])
   })
 
-  it('filters the secure chain to the declared local models', () => {
-    // The dataset deliberately lists a remote level-4 model in the secure zone;
-    // the residency boundary drops it so it cannot outrank the local model.
-    assert.deepEqual(names(failoverChain('secure')), ['LKL-GLM-5.2-FP8'])
-    assert.deepEqual(LOCAL_MODELS, ['LKL-GLM-5.2-FP8'])
+  it('lists a repeated route once', () => {
+    // The dataset deliberately lists deepseek-v4-flash twice in quick-qa.
+    assert.equal(ROUTING['quick-qa'].length, 3)
+    assert.equal(failoverChain('quick-qa').length, 2)
   })
 
   it('advances the chain without wrapping', () => {

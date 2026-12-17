@@ -35,7 +35,6 @@ const LEVEL_COLOR: Record<GatewayLevel, string> = {
 const ZONE_COLOR: Record<GatewayZone, string> = {
   'quick-qa': 'var(--dsw-alias-state-success-primary)',
   'workspace': 'var(--dsw-alias-state-business-primary)',
-  'secure': 'var(--dsw-alias-state-warn-primary)',
 }
 
 const REQUEST_ACCENT = 'var(--dsw-alias-state-idle-primary)'
@@ -53,7 +52,7 @@ const ROUTE_HEADER = 28
 const ROUTE_ROW = 18
 const ROUTE_PAD = 6
 /* One row each for the provider line and the per-zone rank chips, plus a second
-   chip line so a route serving all three zones never clips. */
+   chip line so a route serving every zone never clips. */
 const ROUTE_HEIGHT = ROUTE_HEADER + ROUTE_PAD + ROUTE_ROW + 4 + ROUTE_ROW * 2 + 4 + ROUTE_PAD
 const REQUEST_HEIGHT = 44
 const ZONE_HEADER = 28

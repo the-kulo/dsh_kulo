@@ -9,7 +9,7 @@ import type { ModelGatewayLocaleKey } from './locales.ts'
 export const MODEL_GATEWAY_NS = 'model-gateway-settings'
 
 /** Zone values the routing table accepts. */
-export type GatewayZone = 'workspace' | 'quick-qa' | 'secure'
+export type GatewayZone = 'workspace' | 'quick-qa'
 
 /** Declared relative price tier. */
 export type GatewayCostTier = 'free' | 'low' | 'standard' | 'high'
@@ -122,7 +122,6 @@ export interface ModelGatewayCardFace {
 export const ZONE_OPTIONS: readonly { value: GatewayZone, key: ModelGatewayLocaleKey }[] = [
   { value: 'quick-qa', key: 'zoneQuickQa' },
   { value: 'workspace', key: 'zoneWorkspace' },
-  { value: 'secure', key: 'zoneSecure' },
 ]
 
 /** Cost tier options for the profile editor. */

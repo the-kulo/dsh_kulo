@@ -3,11 +3,10 @@
  * `sidebar.workspaces` hole: it renders the ordered zone entries, declares the
  * shared Session row slots and the directory-flow hole, and registers the
  * shipped row actions, dialogs, and notice. The workspace zone body is this
- * package's own `sidebar.workspaces.zone` entry; quick answers and the secure
- * zone register their own entries from their packages. Region-wide facts (the
- * active zone, directory-flow occupancy, shortcut state, secure directories,
- * and the shared session callbacks) reach every zone through the zone slot's
- * parent inject face.
+ * package's own `sidebar.workspaces.zone` entry; the quick answers zone
+ * registers its own entry from its package. Region-wide facts (the active zone,
+ * directory-flow occupancy, shortcut state, and the shared session callbacks)
+ * reach every zone through the zone slot's parent inject face.
  */
 import type {} from '@deepseek-ai/dsh-client-product-analytics/client'
 import type { Context } from '@deepseek-ai/cordis'
@@ -41,7 +40,6 @@ import {
   type SessionIdInjected, type ZoneParentInject,
 } from './contract/slots.ts'
 import { createWorkspaceShortcutControls, installWorkspaceShortcuts } from './shortcuts.ts'
-import { SecureDirectoryRegistry } from './secure-dirs.ts'
 import { UiWorkspaceService } from './navigation.ts'
 import { createActiveZoneStore, type ZoneId } from './active-zone.ts'
 import { ZoneRegion } from './ZoneRegion.tsx'
@@ -108,11 +106,9 @@ export function apply(ctx: Context): void {
   const rowToast = createSnapshotStore<RowToastState | null>(null)
   let toastSeq = 0
   const notify = (toast: RowToast): void => { rowToast.set({ ...toast, seq: ++toastSeq }) }
-  const secureDirs = new SecureDirectoryRegistry(ctx)
   const uiWorkspace = new UiWorkspaceService(
-    ctx, ctx.remote.directoryPicker, workspaces, sessions, secureDirs, notify,
+    ctx, ctx.remote.directoryPicker, workspaces, sessions, notify,
   )
-  void secureDirs.load().catch(() => { /* the browser surfaces the shared error */ })
   ctx.slots.provideRoot({
     hooks: { workspaces: workspaces.list },
     keyedHooks: {
@@ -251,33 +247,12 @@ export function apply(ctx: Context): void {
       activeZone: activeZoneSource,
       directoryFlow: browserFlowSource,
       workspaceShortcuts: shortcutControls.state,
-      secureDirs: secureDirs.store,
     },
     setActiveZone: (zone: ZoneId | undefined) => { activeInstance.actions.setActiveZone(zone) },
     requestAddWorkspace: shortcutControls.add,
     requestSearch: shortcutControls.search,
     closeAddWorkspace: shortcutControls.closeAdd,
     setDirectoryBusy: shortcutControls.directoryBusy,
-    registerSecureDir: (path: string) => ctx.remote.session.registerSecureDir({ path }).then((result) => {
-      if (result.ok) secureDirs.refresh()
-      notify({ kind: result.ok ? 'secureDirAdded' : 'secureDirFailed' })
-      return result.ok
-    }),
-    removeSecureDir: (path: string) => secureDirs.remove(path).then(
-      () => { notify({ kind: 'secureDirRemoved' }) },
-      (reason: unknown) => {
-        console.warn('secure-zone directory removal failed:', reason)
-        notify({ kind: 'secureDirRemoveFailed' })
-      },
-    ),
-    reorderSecureDir: (path: string, beforePath?: string) => ctx.remote.session.reorderSecureDir(
-      beforePath === undefined ? { path } : { path, beforePath },
-    ).then((result) => {
-      if (!result.ok) throw result.error
-      secureDirs.refresh()
-    }, (reason: unknown) => {
-      console.warn('secure-zone directory reorder failed:', reason)
-    }),
     open: openSession,
     unarchiveSession,
     requestSessionRename,

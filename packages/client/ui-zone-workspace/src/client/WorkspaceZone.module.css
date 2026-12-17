@@ -289,7 +289,7 @@
 
 /* Zone accordions fill the browsing region's height: each expanded zone grows
    from a zero basis to own an equal slice and scrolls inside it, so the
-   workspace, quick-qa, and secure zones each read as one third of the height.
+   workspace and quick-qa zones each read as one half of the height.
    The seat mirrors the browser's own header insets (margin-right -4px on the
    header row, content nested 4px inside) so the zone headers align with the
    Workspace section header on both edges. */
@@ -339,15 +339,6 @@
   display: flex;
   flex-direction: column;
   position: relative;
-}
-
-/* Secure-zone directory load failure: a flex-none notice above the list body. */
-.secureDirsError {
-  flex: none;
-  padding: 8px 12px;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  line-height: 18px;
 }
 
 /* Bottom fade: compact overlay pinned to the visible bottom,

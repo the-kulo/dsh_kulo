@@ -24,7 +24,6 @@ import type { DraftInitializationOptions } from '@deepseek-ai/dsh-client-ui-conv
 import type { RowToast } from './contract/slots.ts'
 import { pinOrderAccounts, pinOrderSource } from './pin-order.ts'
 import { zoneOfSession, type ZonePreset } from '@deepseek-ai/dsh-client-ui-session-list'
-import type { SecureDirectoryRegistry } from './secure-dirs.ts'
 
 interface MainSelection {
   readonly sessionId?: SessionId
@@ -106,13 +105,6 @@ export interface UiWorkspace {
    * @param zone - the dedicated zone whose new conversation is requested.
    */
   startZoneSession(zone: ZonePreset): void
-  /**
-   * Create and open a secure conversation whose working directory is one of the
-   * zone's registered secure folders. A refused creation is shown through the
-   * Workspace notice.
-   * @param cwd - registered secure directory the Session runs in.
-   */
-  startSecureSession(cwd: string): void
   /**
    * Archive a Session and clear it when it is the current selection.
    * @param sessionId - Session to archive.
@@ -205,7 +197,6 @@ class UiWorkspaceService extends Service implements UiWorkspace {
    * @param directoryPicker - the directory-picking Remote namespace.
    * @param workspaces - pure Workspace Controller.
    * @param sessions - pure Session Controller.
-   * @param secureDirs - registered roots excluded from ordinary Workspace navigation.
    * @param notify - show one notice through the Workspace notice channel.
    */
   constructor(
@@ -213,7 +204,6 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     private readonly directoryPicker: ClientRemote['directoryPicker'],
     private readonly workspaces: IWorkspaces,
     private readonly sessions: ISessions,
-    private readonly secureDirs: SecureDirectoryRegistry,
     private readonly notify: (toast: RowToast) => void,
   ) {
     super(ctx, 'uiWorkspace')
@@ -379,9 +369,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
       || (draftOptions.whenDraftExists ?? (draftOptions.clearPreviousDraft === true ? 'replace' : 'keep')) === 'replace')
     const workspace = this.workspaces.list.getSnapshot()
     const sessions = this.sessions.list.getSnapshot()
-    const available = this.secureDirs.store.getSnapshot().status === 'ready'
-      ? workspace.items.filter(item => !this.secureDirs.isolates(item.path))
-      : []
+    const available = workspace.items
     const current = this.mainReference?.sessionId
     const currentWorkspaceId = current === undefined
       ? undefined
@@ -416,16 +404,6 @@ class UiWorkspaceService extends Service implements UiWorkspace {
       if (this.lifetime.signal.aborted) return
       this.notify({ kind: 'createFailed', message: creationFailureMessage(reason) })
     })
-  }
-
-  startSecureSession(cwd: string): void {
-    void this.sessions.create({ cwd, zone: 'secure' }).then(
-      sessionId => { this.openSession(sessionId) },
-      (reason: unknown) => {
-        if (this.lifetime.signal.aborted) return
-        this.notify({ kind: 'createFailed', message: creationFailureMessage(reason) })
-      },
-    )
   }
 
   private async openZoneSession(zone: ZonePreset): Promise<void> {
@@ -507,7 +485,6 @@ class UiWorkspaceService extends Service implements UiWorkspace {
         initial = 'done'
         return
       }
-      if (this.secureDirs.store.getSnapshot().status !== 'ready') return
       initial = 'connecting'
       void this.restoreSelection(workspace, sessions).then(
         () => { initial = 'done' },
@@ -521,11 +498,9 @@ class UiWorkspaceService extends Service implements UiWorkspace {
 
     const disposeWorkspaces = this.workspaces.list.subscribe(reconcile)
     const disposeSessions = this.sessions.list.subscribe(reconcile)
-    const disposeSecureDirs = this.secureDirs.store.subscribe(reconcile)
     reconcile()
     return () => {
       this.lifetime.abort()
-      disposeSecureDirs()
       disposeSessions()
       disposeWorkspaces()
     }
@@ -538,7 +513,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
       return
     }
     const summary = saved.sessionId === undefined ? undefined : sessions.byId[saved.sessionId]
-    const available = workspaces.items.filter(item => !this.secureDirs.isolates(item.path))
+    const available = workspaces.items
     const workspace = summary === undefined ? undefined
       : available.find(item => item.sessionIds.includes(summary.id))
     if (summary !== undefined && (!summary.blank || workspace === undefined)) {

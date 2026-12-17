@@ -2,7 +2,7 @@
 
 - 生成时间：2026-12-02（扫描自工作区根）。
 - 省略：`node_modules/`、`lib/`、`dist/`、`.git/`、`*.tsbuildinfo`、构建缓存。
-- 规模：`packages/` 51 组 / 375 包；`apps/` 5；`vendor/` 9。
+- 规模：`packages/` 51 组 / 373 包；`apps/` 5；`vendor/` 9。
 
 ## 顶层
 
@@ -13,7 +13,7 @@ deepseek-harness/
 ├── apps/               应用：cli / desktop / desktop-host / plugin-market-generator / web
 ├── benchmarks/         性能夹具
 ├── native/             node-addon-system 源码（system）
-├── packages/           @deepseek-ai/dsh-<pkg> 工作区（51 组 / 375 包）
+├── packages/           @deepseek-ai/dsh-<pkg> 工作区（51 组 / 373 包）
 ├── patches/            pnpm patch 占位
 ├── python/             Python SDK（sdk / sdk-runtime）
 ├── scripts/            build / gate / generator 脚本（tsx 运行）
@@ -30,7 +30,7 @@ deepseek-harness/
 └── README.md / README.zh.md / LICENSE / .editorconfig / .gitignore / .gitattributes / .jscpd.json / .env
 ```
 
-## packages（51 组 / 375 包）
+## packages（51 组 / 373 包）
 
 | 组 | 包数 | 包 |
 |---|---:|---|
@@ -40,7 +40,7 @@ deepseek-harness/
 | boot | 6 | app-boot, cmdline, config-editor, hmr, plugin-manager, plugin-market |
 | browser-use | 1 | browser-use |
 | bundle | 6 | acp-app, base, headless, sdk-app, sdk-minimal, web-app |
-| client | 76 | connection, file-upload, hmr, locale, modules, product-analytics, resources, shortcuts, store, ui-agent-preset, ui-approval, ui-attachment, ui-brand-official, ui-chat, ui-commands, ui-conversation, ui-deepseek-model-label-1017, ui-deliverables, ui-directory-picker-browse, ui-directory-picker-native, ui-dockkit, ui-entry-customization, ui-file-drag, ui-git, ui-goal, ui-input-trigger, ui-jobs, ui-layout, ui-model-selection, ui-open-in-app, ui-permission-presets, ui-plan, ui-plugin-manager, ui-plugin-market, ui-primitives, ui-reference, ui-renderer, ui-schedule, ui-secret-mask, ui-session, ui-session-list, ui-settings, ui-settings-account, ui-settings-agent-loop, ui-settings-auto-shutdown, ui-settings-general, ui-settings-model-gateway, ui-settings-models, ui-settings-plugin-inventory, ui-settings-plugins, ui-settings-session-log, ui-settings-shell, ui-settings-skills, ui-settings-subagent, ui-settings-usage, ui-settings-web-search, ui-shortcuts, ui-sidebar, ui-sidebar-browser, ui-sidebar-documentpreview, ui-sidebar-files, ui-sidebar-right, ui-sidebar-terminal, ui-skill, ui-slots, ui-subagent, ui-theme, ui-tool, ui-trajectory, ui-user-questions, ui-workflow-run, ui-zone-quick-qa, ui-zone-secure, ui-zone-shell, ui-zone-workspace, web |
+| client | 75 | connection, file-upload, hmr, locale, modules, product-analytics, resources, shortcuts, store, ui-agent-preset, ui-approval, ui-attachment, ui-brand-official, ui-chat, ui-commands, ui-conversation, ui-deepseek-model-label-1017, ui-deliverables, ui-directory-picker-browse, ui-directory-picker-native, ui-dockkit, ui-entry-customization, ui-file-drag, ui-git, ui-goal, ui-input-trigger, ui-jobs, ui-layout, ui-model-selection, ui-open-in-app, ui-permission-presets, ui-plan, ui-plugin-manager, ui-plugin-market, ui-primitives, ui-reference, ui-renderer, ui-schedule, ui-secret-mask, ui-session, ui-session-list, ui-settings, ui-settings-account, ui-settings-agent-loop, ui-settings-auto-shutdown, ui-settings-general, ui-settings-model-gateway, ui-settings-models, ui-settings-plugin-inventory, ui-settings-plugins, ui-settings-session-log, ui-settings-shell, ui-settings-skills, ui-settings-subagent, ui-settings-usage, ui-settings-web-search, ui-shortcuts, ui-sidebar, ui-sidebar-browser, ui-sidebar-documentpreview, ui-sidebar-files, ui-sidebar-right, ui-sidebar-terminal, ui-skill, ui-slots, ui-subagent, ui-theme, ui-tool, ui-trajectory, ui-user-questions, ui-workflow-run, ui-zone-quick-qa, ui-zone-shell, ui-zone-workspace, web |
 | compaction | 5 | command-compact, compaction, compaction-basic, compaction-image-offload, compaction-tool-result-pruner |
 | computer-use | 1 | computer-use |
 | context | 7 | agent-instructions, file-reference, file-reference-local, harness-dev-context, session-reference, time-context, tmux-context |
@@ -50,7 +50,7 @@ deepseek-harness/
 | document | 1 | office-to-pdf |
 | experimental | 64 | action-cards, agent-team, agent-team-profile, api-speech-to-text, auto-review, auto-shutdown, badge-skill-bundle, browser-use-chrome-devtools-mcp, browser-use-playwright-mcp, browser-use-runtime, browser-use-stagehand-native, claude-code-mods, client-ui-action-cards, client-ui-agent-team, client-ui-claude-code-mods, client-ui-cot-translation, client-ui-creation-recommendations, client-ui-discussion-room, client-ui-plugin-recommendations, client-ui-voice-input, computer-use-cua-driver-mcp, computer-use-cua-driver-native, cot-translation-bundle, creation-recommendations, cua, cua-bundle, cua-macos, discussion-room, discussion-room-profile, hook-protocol, hooks-claude-code, hooks-codex, inspector, inspector-profile, liveshare-protocol, personalized-recommendations, plugin-market-bundle, plugin-recommendations, ptc-runtime-python, ralph-bundle, session-inspector, session-search, session-title-all-prompts-llm, session-titles-bundle, skill-badge, speech-to-text, speech-to-text-sensevoice, subagent-oar, terminal-bundle, tool-agent-team, tool-ralph, tool-session-query, tool-subagent-oar, tool-terminal, tool-worktree, translator, ui-qa, voice-input-bundle, webhook, webhook-github, webhook-wecom, webworker-packer, webworker-runtime, worktree |
 | extensions | 4 | cordis-client-runner, cordis-host-runner, tool-cordis, ui-cordis |
-| fs | 8 | fs, fs-local, fs-observation-policy, fs-sandbox, fs-zones, tool-fs, tool-fs-search, tool-str-replace-editor |
+| fs | 7 | fs, fs-local, fs-observation-policy, fs-sandbox, tool-fs, tool-fs-search, tool-str-replace-editor |
 | git | 1 | git |
 | goal | 4 | command-goal, goal, goal-round-driver, tool-goal |
 | guard | 2 | repeat-tool-reminder, timeout-policy |

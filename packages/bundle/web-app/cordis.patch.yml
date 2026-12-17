@@ -64,13 +64,9 @@
       name: '@deepseek-ai/dsh-tool-subagent/model-router-service'
 
     # Host-owned model gateway routing, expert quota, and token budget
-    # exposed to the settings panel through configForms. `localModels` is the
-    # residency boundary: the secure zone fails over only within these models.
+    # exposed to the settings panel through configForms.
     - id: model-gateway-settings
       name: '@deepseek-ai/dsh-model-gateway/settings'
-      config:
-        localModels:
-          - LKL-GLM-5.2-FP8
 
     - id: session-log-download
       name: '@deepseek-ai/dsh-session-log-export'
@@ -122,22 +118,15 @@
       name: '@deepseek-ai/dsh-api-session-controller'
       config:
         zones:
-          secureDir: !!js "process.env.DSH_SECURE_ZONE_DIR ?? '~/.dsh/zones/secure'"
           # Quick answers run the hidden quick-qa preset: a light composition
           # (shell, file, and web tools only) that suppresses runtime context,
-          # instead of the default composition. The zone still owns its
-          # directory, model route, and retention below, and keeps the Session
-          # out of every Workspace.
+          # instead of the default composition. The zone still owns its model
+          # route and retention below, and keeps the Session out of every
+          # Workspace.
           quickQaPreset: quick-qa
           # Quick-answer history: keep a closed quick-qa Session for 7 days
           # after its last activity, then remove it automatically.
           quickQaRetentionDays: 7
-        # The secure zone's default boundary keeps only file tools. This
-        # deployment additionally allows the web pair and the platform shell so
-        # a secure Session can look up current information and run commands; the
-        # persona still forbids sending the conversation's own content anywhere.
-        secure:
-          allowedTools: ['read', 'write', 'edit', 'glob', 'grep', 'web_search', 'web_fetch', 'bash', 'pwsh']
 
     # One background job's observation record streamed over Typert Remote;
     # the roster rides the session control stream above.
@@ -418,9 +407,6 @@
 
     - id: ui-zone-quick-qa
       name: '@deepseek-ai/dsh-client-ui-zone-quick-qa'
-
-    - id: ui-zone-secure
-      name: '@deepseek-ai/dsh-client-ui-zone-secure'
 
     # Durable workflow lifecycle as an independent Chat node after the
     # existing generic workflow tool row.

@@ -10,15 +10,15 @@
 export * from './tree.ts'
 export { AccordionSection, type AccordionSectionProps } from './AccordionSection.tsx'
 export { ZoneFrame, type ZoneFrameProps } from './ZoneFrame.tsx'
-export { ProjectRowItem, SearchResultItem, SecureFolderRow, SessionNodeItem, type RowDragProps } from './Rows.tsx'
+export { ProjectRowItem, SearchResultItem, SessionNodeItem, type RowDragProps } from './Rows.tsx'
 export { default as rowsCss } from './Rows.module.css'
 export {
-  DragState, EmptySessions, FLAT_SESSION_ORDER_KEY, FlatList, FolderDragState, RemoteSearchState, SearchResults,
+  DragState, EmptySessions, FLAT_SESSION_ORDER_KEY, FlatList, RemoteSearchState, SearchResults,
   SESSION_WATERMARK_AUTO_MAX, SESSION_WATERMARK_BASE, sessionDragOrder, raiseWatermarks, requiredWatermark,
   sanitizeSearchQuery, SEARCH_DEBOUNCE_MS, SEARCH_QUERY_MAX_CODE_UNITS, useNativeDragAcceptance, watermarkRows,
   WorkspaceDragState, ZoneList, ZoneSearchControl, ZoneViewOptionsMenu,
 } from './list.tsx'
-export type { SessionListProps, ZoneGroupBy, ZoneRowRenderSlot } from './list.tsx'
+export type { SessionListProps, ZoneRowRenderSlot } from './list.tsx'
 export { menuOpenStateFactory } from './contract.ts'
 export { rowHalf } from './rows-util.ts'
 export type {

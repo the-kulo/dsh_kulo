@@ -27,9 +27,6 @@ import css from './list.module.css'
 /** Browser-local order account for the hierarchy-free flat Session list. */
 export const FLAT_SESSION_ORDER_KEY = '__flat_session_order__'
 
-/** Secure-zone list grouping: one section per registered folder, or one flat list. */
-export type ZoneGroupBy = 'folder' | 'flat'
-
 /** Child-seat renderer threaded from the zone root: the row action lists and the row's ambient seats. */
 export type ZoneRowRenderSlot = PropsRenderSlots<
   | 'sidebar.workspaces.session.menu.item'
@@ -90,8 +87,6 @@ export type SessionListProps = {
   home?: string | undefined
   /** The session-list locale seat. */
   t: PropsLocale<'sessionList'>['t']
-  /** Registered secure folders; a Session inside one belongs to the secure zone. */
-  folders?: readonly string[] | undefined
   /** A dedicated zone's list owns its preset sessions, which the browser's own views exclude. */
   includeZoneSessions?: boolean
   /** Archived ids for search result rows. */
@@ -190,12 +185,12 @@ export function useNativeDragAcceptance(active: boolean): void {
   }, [active])
 }
 /**
- * Inline search control for the quick-qa and secure zone section headers. The
- * zone's query lives in the Workspace browser's persisted viewing store, so the
- * pill expands/collapses under the browser's control while the draft survives a
- * zone collapse or reload. Expanding hides the sibling header actions the same
- * way the workspace zone's own search does, so the pill takes the row's
- * remaining width.
+ * Inline search control for the quick-qa zone section header. The zone's query
+ * lives in the Workspace browser's persisted viewing store, so the pill
+ * expands/collapses under the browser's control while the draft survives a zone
+ * collapse or reload. Expanding hides the sibling header actions the same way
+ * the workspace zone's own search does, so the pill takes the row's remaining
+ * width.
  */
 export function ZoneSearchControl({ listView, expanded, setExpanded, setQuery, t }: {
   listView: { orderBy: SessionOrderBy; archivedFilter: ArchivedFilter; query: string }
@@ -237,12 +232,10 @@ export function ZoneSearchControl({ listView, expanded, setExpanded, setQuery, t
     </div>
   )
 }
-/** View-options menu for the quick-qa and secure zones; the secure zone adds folder grouping. */
-export function ZoneViewOptionsMenu({ orderBy, archivedFilter, groupBy, onGroupPick, onOrderPick, onArchivedFilterPick, t }: {
+/** View-options menu for the quick-qa zone. */
+export function ZoneViewOptionsMenu({ orderBy, archivedFilter, onOrderPick, onArchivedFilterPick, t }: {
   orderBy: SessionOrderBy
   archivedFilter: ArchivedFilter
-  groupBy?: ZoneGroupBy
-  onGroupPick?: (mode: ZoneGroupBy) => void
   onOrderPick: (mode: SessionOrderBy) => void
   onArchivedFilterPick: (filter: ArchivedFilter) => void
   t: SessionListProps['t']
@@ -254,7 +247,6 @@ export function ZoneViewOptionsMenu({ orderBy, archivedFilter, groupBy, onGroupP
         groupByLabel: t('groupBy.label'),
         groupByWorkspace: t('groupBy.workspace'),
         groupByWorkspaceTree: t('groupBy.workspaceTree'),
-        groupByFolder: t('groupBy.folder'),
         groupByFlat: t('groupBy.flat'),
         orderByLabel: t('orderBy.label'),
         orderByManual: t('zone.order.manual'),
@@ -264,14 +256,9 @@ export function ZoneViewOptionsMenu({ orderBy, archivedFilter, groupBy, onGroupP
         showArchived: t('viewOptions.showArchived'),
         onlyArchived: t('viewOptions.onlyArchived'),
       }}
-      sections={groupBy === undefined ? ['order', 'filter'] : ['group', 'order', 'filter']}
-      folderMode={groupBy !== undefined}
-      groupBy={groupBy}
+      sections={['order', 'filter']}
       orderBy={orderBy}
       archivedFilter={archivedFilter}
-      onGroupPick={mode => {
-        if (mode === 'folder' || mode === 'flat') onGroupPick?.(mode)
-      }}
       onOrderPick={onOrderPick}
       onArchivedFilterPick={onArchivedFilterPick}
     />
@@ -318,12 +305,6 @@ export interface WorkspaceDragState {
   over: { id: WorkspaceId; half: 'before' | 'after' } | null
 }
 
-/** In-flight folder-row drag: source folder plus the current insert marker. */
-export interface FolderDragState {
-  folder: string
-  over: { key: string; half: 'before' | 'after' } | null
-}
-
 export function EmptySessions({ rowState, onLeaveArchivedOnly, t }: Pick<SessionListProps, 'rowState' | 'onLeaveArchivedOnly' | 't'>) {
   const archivedOnly = rowState.archivedFilter === 'only'
   return (
@@ -344,7 +325,6 @@ export function FlatList({
   usePanelInfo, setSessionOrder, listReady, animationResetKey,
   revealSessionId, onSessionRevealed, renderSlot, home, t,
   includeZoneSessions = false,
-  folders,
 }: Pick<
   SessionListProps,
   | 'useSessionStatus'
@@ -367,17 +347,14 @@ export function FlatList({
   listReady: boolean
   /** A dedicated zone's list owns its preset sessions, which the browser's own views exclude. */
   includeZoneSessions?: boolean
-  /** Registered secure folders; a Session inside one belongs to the secure zone. */
-  folders?: readonly string[] | undefined
 }) {
   const panelActive = usePanelInfo(info => info.activePanelId !== null)
   const statuses = useSessionStatus(s => s)
   const rows = useMemo(
     () => deriveFlat(list, sessionIds, rowState, statuses, {
       excludeZoneExclusive: !includeZoneSessions,
-      folders,
     }),
-    [includeZoneSessions, folders, list, sessionIds, rowState, statuses],
+    [includeZoneSessions, list, sessionIds, rowState, statuses],
   )
   const [drag, setDrag] = useState<DragState | null>(null)
   const dropCommitted = useRef(false)
@@ -476,7 +453,6 @@ export function SearchResults({
   usePanelInfo,
   useSessionAccess,
   restrictTo,
-  folders,
   t,
 }: Pick<SessionListProps, 'useSessions' | 'useSessionStatus' | 'open' | 't' | 'usePanelInfo' | 'useSessionAccess'> & {
   workspaces: readonly WorkspaceView[]
@@ -490,8 +466,6 @@ export function SearchResults({
   resultLimit: number
   /** When present, keep both local and content matches inside these Session ids. */
   restrictTo?: ReadonlySet<SessionId> | undefined
-  /** Registered secure folders; a Session inside one belongs to the secure zone. */
-  folders?: readonly string[] | undefined
 }) {
   const panelActive = usePanelInfo(info => info.activePanelId !== null)
   const list = useSessions(s => s)
@@ -510,9 +484,8 @@ export function SearchResults({
       currentRemote,
       resultLimit,
       restrictTo,
-      folders,
     ),
-    [list, workspaces, query, archivedSessionIds, archivedFilter, statuses, currentRemote, resultLimit, restrictTo, folders],
+    [list, workspaces, query, archivedSessionIds, archivedFilter, statuses, currentRemote, resultLimit, restrictTo],
   )
   const pending = currentRemote.status === 'loading'
   const currentId = panelActive
@@ -570,7 +543,7 @@ export function ZoneList({
   useSessions, useSessionStatus, useSessionAccess, usePanelInfo,
   open, searchOpen, onUnarchive, onSessionRenameRequest, onLeaveArchivedOnly, setSessionOrder,
   searchSessions, searchResultLimit, listReady, animationResetKey,
-  revealSessionId, onSessionRevealed, renderSlot, workspaces, home, t, folders,
+  revealSessionId, onSessionRevealed, renderSlot, workspaces, home, t,
 }: SessionListProps & { searchOpen: (sessionId: SessionId) => void }) {
   const normalizedQuery = sanitizeSearchQuery(listView.query).trim()
   const [remoteSearch, setRemoteSearch] = useState<RemoteSearchState>({
@@ -617,7 +590,6 @@ export function ZoneList({
         remote={remoteSearch}
         resultLimit={searchResultLimit}
         restrictTo={restrictTo}
-        folders={folders}
         t={t}
       />
     )
@@ -629,7 +601,6 @@ export function ZoneList({
       list={list}
       sessionIds={sessionIds}
       includeZoneSessions
-      folders={folders}
       rowState={rowState}
       onLeaveArchivedOnly={onLeaveArchivedOnly}
       listReady={listReady}

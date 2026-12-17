@@ -11,7 +11,6 @@
     { "path": "../../util/output-retention" },
     { "path": "../../core/tools" },
     { "path": "../fs" },
-    { "path": "../fs-zones" },
     { "path": "../../sandbox/sandbox" },
     { "path": "../../sandbox/sandbox-policy" }
   ]

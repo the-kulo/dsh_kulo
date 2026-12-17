@@ -15,7 +15,7 @@ export type ModelGatewayLocaleKey =
   | 'catalogNotListed' | 'catalogLoading' | 'catalogError' | 'catalogEmpty'
   | 'routingAdd'
   | 'routeAddTitle' | 'routeEditTitle' | 'routeEditorHint' | 'routeDelete' | 'routeCreate'
-  | 'zoneWorkspace' | 'zoneQuickQa' | 'zoneSecure'
+  | 'zoneWorkspace' | 'zoneQuickQa'
   | 'profileTitle' | 'profileHint'
   | 'level' | 'level1' | 'level2' | 'level3' | 'level4' | 'level5'
   | 'cost' | 'costUndeclared' | 'costFree' | 'costLow' | 'costStandard' | 'costHigh'
@@ -71,7 +71,6 @@ export const en: Record<ModelGatewayLocaleKey, string> = {
   routeCreate: 'Create route',
   zoneWorkspace: 'Workspace',
   zoneQuickQa: 'Quick answers',
-  zoneSecure: 'Secure zone',
   profileTitle: 'Six-dimension profile',
   profileHint: 'Level first: a higher level is better in every dimension; nature, speed, and price only break ties inside one level.',
   level: 'Level',
@@ -151,7 +150,6 @@ export const zh: Record<ModelGatewayLocaleKey, string> = {
   routeCreate: '创建路由',
   zoneWorkspace: '工作区',
   zoneQuickQa: '轻问答',
-  zoneSecure: '安全区',
   profileTitle: '六维画像',
   profileHint: '先看档位：档位越高越强；擅长方向、速度和价格只在同一档内区分先后。',
   level: '档位',

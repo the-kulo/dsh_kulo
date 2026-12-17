@@ -4,7 +4,6 @@ import { homedir, hostname } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-fs'
-import type {} from '@deepseek-ai/dsh-fs-zones'
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { errorChain, ReasoningEffortId, type MessageSource } from '@deepseek-ai/dsh-llm'
@@ -32,7 +31,6 @@ import { SessionMediaReferences } from './media-references.ts'
 import { QuickQaRetention } from './quick-qa-retention.ts'
 import { ArchivedSessionGate } from './archived-session-gate.ts'
 import { zoneProjectionDefinition } from './zone.ts'
-import { secureLocalRoutes, type SecureZonePolicy } from './secure-zone.ts'
 import type {
   ModelCatalog,
   SessionWorkspacePathApplication,
@@ -122,8 +120,6 @@ export interface Config {
   readonly nativeOpen?: boolean
   /** Positive integral milliseconds of list work before yielding between complete rows. */
   readonly listWorkSliceMs?: number
-  /** Secure-zone data-boundary policy. */
-  readonly secure?: SecureZonePolicy
   /** Directories and owned presets of the dedicated sidebar zones. */
   readonly zones?: ZoneConfig
 }
@@ -131,7 +127,6 @@ export interface Config {
 /** Deployment policy after schema defaults have been applied. */
 type ResolvedConfig = Config & {
   readonly listWorkSliceMs: number
-  readonly secure: SecureZonePolicy
   readonly zones: ZoneConfig
 }
 
@@ -176,14 +171,8 @@ export class SessionController extends TypertRemoteService {
   static Config: z<Config, ResolvedConfig> = z.object({
     nativeOpen: z.boolean(),
     listWorkSliceMs: z.natural().min(1).default(16),
-    secure: z.object({
-      localModels: z.array(z.string()).default(['lakala/LKL-GLM-5.2-FP8', 'lakala/LKL-GLM-5.3', 'lakala/LKL-Qwen3.8-27B']),
-      allowedTools: z.array(z.string()).default(['read', 'write', 'edit', 'glob', 'grep']),
-    }).default({}),
     zones: z.object({
       quickQaDir: z.string().default('~/.dsh/zones/quick-qa'),
-      secureDir: z.string().default('~/.dsh/zones/secure'),
-      secureAdditionalDirs: z.array(z.string()).default([]),
       quickQaRetentionDays: z.natural().min(1).default(7),
       quickQaPreset: z.string().default(undefined as unknown as string),
     }).default({}),
@@ -200,7 +189,6 @@ export class SessionController extends TypertRemoteService {
   private readonly revealPath: (path: string, signal: AbortSignal) => Promise<void>
   private readonly canOpenPath: () => boolean
   private readonly listWorkSliceMs: number
-  private readonly securePolicy: SecureZonePolicy
   private readonly zoneDirs: ZoneDirectories
   private readonly zonePresets: ZonePresetPolicy
   private readonly quickQaRetention: QuickQaRetention
@@ -216,13 +204,8 @@ export class SessionController extends TypertRemoteService {
     super(ctx, 'sessionController', { namespace: 'session' })
     const resolved = SessionController.Config(config)
     this.listWorkSliceMs = resolved.listWorkSliceMs
-    this.securePolicy = resolved.secure
     this.zoneDirs = {
       quickQaDir: expandHome(resolved.zones.quickQaDir),
-      secureDir: ctx.get('fsZones')?.secureRoot ?? expandHome(resolved.zones.secureDir),
-      secureAdditionalDirs: (ctx.get('fsZones')?.secureRoots ?? [])
-        .filter((root) => root !== (ctx.get('fsZones')?.secureRoot ?? expandHome(resolved.zones.secureDir)))
-        .map((root) => root),
       quickQaRetentionDays: resolved.zones.quickQaRetentionDays,
     }
     this.zonePresets = resolved.zones.quickQaPreset === undefined
@@ -246,9 +229,9 @@ export class SessionController extends TypertRemoteService {
     const ctx = this.ctx
     ctx.typert.resources.register('session', { resolve: resolveSessionResource })
     await ctx.sessionProjections.register(zoneProjectionDefinition)
-    this.agents = new ApiSessionAgentController(ctx, this.securePolicy, this.zonePresets)
+    this.agents = new ApiSessionAgentController(ctx, this.zonePresets)
     this.agents.initialize()
-    this.commands = new SessionCommandController(ctx, this.agents, process.cwd(), this.securePolicy, this.zoneDirs)
+    this.commands = new SessionCommandController(ctx, this.agents, process.cwd(), this.zoneDirs)
     ctx.effect(() => ctx.fileUploads.registerAgentResolver(async (sessionId) => {
       const result = await this.agents.resolveAgent(sessionId)
       if ('error' in result) throw result.error
@@ -404,10 +387,7 @@ export class SessionController extends TypertRemoteService {
    */
   @Remote('modelCatalog')
   modelCatalog(): Promise<ModelCatalog> {
-    return buildModelCatalog(this.ctx, undefined, secureLocalRoutes(this.ctx, this.securePolicy).map(route => ({
-      provider: route.provider,
-      model: route.model,
-    })))
+    return buildModelCatalog(this.ctx)
   }
 
   /**
@@ -456,67 +436,6 @@ export class SessionController extends TypertRemoteService {
         { cause: error },
       )
     }
-  }
-
-  /**
-   * Register one additional directory a secure-zone Session may access beside
-   * its zone directory. The directory must already exist; the registration is
-   * live for the running Host (and persisted in the fs-zones service roots).
-   * @param request - absolute or tilde-prefixed directory path.
-   * @returns acknowledgement.
-   * @throws RemoteError when the path is missing.
-   */
-  @Remote('registerSecureDir')
-  registerSecureDir(request: { readonly path: string }): { ok: true } {
-    const fsZones = this.ctx.get('fsZones')
-    if (fsZones === undefined) throw new RemoteError('gateway/internal', 'fs-zones service is not loaded', {})
-    fsZones.addSecureDir(request.path)
-    return { ok: true }
-  }
-
-  /**
-   * List the registered secure folders and the complete roots excluded from
-   * the Workspace browser.
-   * @returns additional roots in registration order and all secure roots;
-   * both sets are empty when fs-zones is not loaded.
-   */
-  @Remote('listSecureDirs')
-  listSecureDirs(): { readonly roots: readonly string[]; readonly isolationRoots: readonly string[] } {
-    const fsZones = this.ctx.get('fsZones')
-    if (fsZones === undefined) return { roots: [], isolationRoots: [] }
-    return {
-      roots: fsZones.secureRoots.filter(root => root !== fsZones.secureRoot),
-      isolationRoots: [...fsZones.secureRoots],
-    }
-  }
-
-  /**
-   * Withdraw one additional secure-zone directory. The zone directory itself is
-   * the zone's permanent root and is never withdrawn.
-   * @param request - absolute or tilde-prefixed directory path.
-   * @returns acknowledgement.
-   */
-  @Remote('removeSecureDir')
-  removeSecureDir(request: { readonly path: string }): { ok: true } {
-    const fsZones = this.ctx.get('fsZones')
-    if (fsZones === undefined) throw new RemoteError('gateway/internal', 'fs-zones service is not loaded', {})
-    fsZones.removeSecureDir(request.path)
-    return { ok: true }
-  }
-
-  /**
-   * Move one additional secure-zone directory beside another, in registration
-   * order. The zone directory itself never moves.
-   * @param request - directory to move and the directory to insert it before; an
-   * omitted anchor appends after the last addition.
-   * @returns acknowledgement.
-   */
-  @Remote('reorderSecureDir')
-  reorderSecureDir(request: { readonly path: string; readonly beforePath?: string }): { ok: true } {
-    const fsZones = this.ctx.get('fsZones')
-    if (fsZones === undefined) throw new RemoteError('gateway/internal', 'fs-zones service is not loaded', {})
-    fsZones.reorderSecureDir(request.path, request.beforePath)
-    return { ok: true }
   }
 
   /**

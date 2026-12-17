@@ -14,7 +14,6 @@ import { computeHunkDiffs, diffsFromMeta, pathFromMeta } from './diff.ts'
 import { remediateFsError } from './error.ts'
 import { mutationResult } from './mutation-result.ts'
 import { sessionResolveOptions } from './session-cwd.ts'
-import { assertSecureZoneTarget } from './secure-zone.ts'
 import type { FsSandboxController } from './sandbox.ts'
 
 /**
@@ -118,7 +117,6 @@ export function applyWriteTool(ctx: Context, sandbox: FsSandboxController): void
       const sandboxPolicy = await sandbox.resolvePolicy('write', args, exec)
       const options = await sessionResolveOptions(ctx, exec)
       const target = await ctx.fs.resolve(input.filePath, options)
-      await assertSecureZoneTarget(ctx, exec, target, options.cwd)
       // Single-slot decision: the policy plugin produces createIfAbsent/
       // replaceIfVersion; the bare default is undefined (unconditional). No stat.
       const intent = await ctx.waterfall('fs/write-intent', target, exec, () => undefined)

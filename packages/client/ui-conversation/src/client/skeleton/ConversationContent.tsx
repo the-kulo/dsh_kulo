@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import { workspaceDisplayTitle } from '@deepseek-ai/dsh-api-workspace-controller/default-workspace'
 import type { ConversationContentProps, ConversationViewsProps, InputZone } from '../contract/slots.ts'
-import { FolderChip, HeroShell, WorkspaceChip, workspaceLabel } from './EmptyHero.tsx'
+import { HeroShell, WorkspaceChip, workspaceLabel } from './EmptyHero.tsx'
 import css from './ConversationRoot.module.css'
 
 function ConversationSessionView({ renderSlot }: ConversationViewsProps) {
@@ -33,14 +33,11 @@ export function ConversationContent(props: ConversationContentProps) {
     sessionId === undefined ? undefined : snapshot.get(sessionId)?.pendingInteraction)
   const inputState = useInput(s => s)
   const cwd = useSessions(s => sessionId === undefined ? undefined : s.byId[sessionId]?.cwd)
-  // A dedicated-zone Session (quick-qa, or a secure Session that names its own
-  // directory) is identified by its `zone` projection, not by a Workspace, so
-  // the composer's Workspace chip and picker must not appear for it. A secure
-  // Session attached to a Workspace keeps them. The preset is not a marker: a
-  // zone owns its preset, so an ordinary Workspace Session running the same
-  // preset keeps its Workspace chip.
+  // A dedicated-zone Session (quick-qa) is identified by its `zone` projection,
+  // not by a Workspace, so the composer's Workspace chip and picker must not
+  // appear for it. The preset is not a marker: a zone owns its preset, so an
+  // ordinary Workspace Session running the same preset keeps its Workspace chip.
   const sessionZone = useSessions(s => sessionId === undefined ? undefined : s.byId[sessionId]?.projectionValues?.zone)
-  const currentZone = sessionZone
   const workspaces = useWorkspaces(s => s)
   // A plugin this package cannot import (ui-model-selection) says this session cannot
   // send; its reason is already localized by whoever raised it.
@@ -80,13 +77,9 @@ export function ConversationContent(props: ConversationContentProps) {
     ? undefined
     : workspaces.items.find(workspace => workspace.sessionIds.includes(sessionId))
   // A zone Session without a Workspace owns its identity; the Workspace chip and
-  // picker would offer a concept it does not have. A quick-qa Session shows
-  // nothing, while a secure Session echoes its own working directory.
-  const workspaceOptional = currentZone !== undefined && sessionWorkspace === undefined
-  const folderChip = currentZone === 'secure' && sessionWorkspace === undefined
-  const folderChipTitle = !folderChip || cwd === undefined || cwd === ''
-    ? undefined
-    : workspaceLabel(cwd)
+  // picker would offer a concept it does not have, so a quick-qa Session shows
+  // neither.
+  const workspaceOptional = sessionZone !== undefined && sessionWorkspace === undefined
   const pendingWorkspace = workspaces.items.find(
     workspace => workspace.workspaceId === pendingWorkspaceId,
   )
@@ -127,35 +120,32 @@ export function ConversationContent(props: ConversationContentProps) {
 
   const heroWorkspaceRow = (
     <div className={css.heroWorkspaceRow}>
-      {/* A secure zone Session without a Workspace echoes its own directory
-          instead of the workspace picker — read-only, since the folder is its
-          identity. A quick-qa Session shows neither. */}
-      {folderChip
-        ? (folderChipTitle === undefined ? null : <FolderChip label={folderChipTitle} />)
-        : !workspaceOptional && (
-          <>
-            <WorkspaceChip
-              buttonRef={pickerAnchor}
-              label={chipTitle}
-              menuOpen={pickerOpen}
-              onClick={() => { setPickerOpen(open => !open) }}
-              t={t}
-            />
-            {renderSlot('conversation.hero.workspace', {
-              open: pickerOpen,
-              anchorRef: pickerAnchor,
-              selectedId: pendingWorkspaceId ?? sessionWorkspace?.workspaceId,
-              onPick: (workspaceId) => {
-                setPickerOpen(false)
-                setPendingWorkspaceId(workspaceId)
-                void selectWorkspace(workspaceId).catch(() => {
-                  setPendingWorkspaceId(current => current === workspaceId ? undefined : current)
-                })
-              },
-              onClose: () => { setPickerOpen(false) },
-            })}
-          </>
-        )}
+      {/* A quick-qa Session without a Workspace shows neither the echo nor the
+          workspace picker. */}
+      {!workspaceOptional && (
+        <>
+          <WorkspaceChip
+            buttonRef={pickerAnchor}
+            label={chipTitle}
+            menuOpen={pickerOpen}
+            onClick={() => { setPickerOpen(open => !open) }}
+            t={t}
+          />
+          {renderSlot('conversation.hero.workspace', {
+            open: pickerOpen,
+            anchorRef: pickerAnchor,
+            selectedId: pendingWorkspaceId ?? sessionWorkspace?.workspaceId,
+            onPick: (workspaceId) => {
+              setPickerOpen(false)
+              setPendingWorkspaceId(workspaceId)
+              void selectWorkspace(workspaceId).catch(() => {
+                setPendingWorkspaceId(current => current === workspaceId ? undefined : current)
+              })
+            },
+            onClose: () => { setPickerOpen(false) },
+          })}
+        </>
+      )}
       {sessionId === undefined ? null : <div className={css.heroOptions}>{renderSlot('conversation.hero.options', {})}</div>}
     </div>
   )

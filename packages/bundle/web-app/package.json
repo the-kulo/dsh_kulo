@@ -40,7 +40,6 @@
     "presets/minimal.patch.yml",
     "presets/cordis.patch.yml",
     "presets/quick-qa.patch.yml",
-    "presets/secure.patch.yml",
     "lib/public-url-*.js",
     "lib/types/**/*.d.ts"
   ],
@@ -53,8 +52,7 @@
         "./presets/ptc.patch.yml",
         "./presets/minimal.patch.yml",
         "./presets/cordis.patch.yml",
-        "./presets/quick-qa.patch.yml",
-        "./presets/secure.patch.yml"
+        "./presets/quick-qa.patch.yml"
       ]
     }
   },
@@ -136,7 +134,6 @@
     "@deepseek-ai/dsh-client-ui-zone-shell": "workspace:*",
     "@deepseek-ai/dsh-client-ui-zone-workspace": "workspace:*",
     "@deepseek-ai/dsh-client-ui-zone-quick-qa": "workspace:*",
-    "@deepseek-ai/dsh-client-ui-zone-secure": "workspace:*",
     "@deepseek-ai/dsh-cmdline": "workspace:*",
     "@deepseek-ai/dsh-command-compact": "workspace:*",
     "@deepseek-ai/dsh-command-goal": "workspace:*",

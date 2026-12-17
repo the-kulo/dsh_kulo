@@ -1,8 +1,8 @@
 /**
  * Session-row status precedence, shared by every sidebar zone that renders a
  * status dot. The caller maps each line's `kind` to its own locale key; the
- * ordering and the `StateDotState` mapping stay here so the workspace,
- * quick-qa, and secure-zone rows never drift apart.
+ * ordering and the `StateDotState` mapping stay here so the workspace and
+ * quick-qa rows never drift apart.
  */
 import type { StateDotState } from './StateDot.tsx'
 

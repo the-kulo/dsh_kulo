@@ -3,7 +3,7 @@
 import { rankModelProfiles, type ModelProfile } from '../src/index.ts'
 
 /** Gateway data-boundary zone (mirrors `@deepseek-ai/dsh-model-gateway`). */
-export type GatewayZone = 'workspace' | 'quick-qa' | 'secure'
+export type GatewayZone = 'workspace' | 'quick-qa'
 
 /** One model's six dimensions, as a user would fill them on the gateway page. */
 export const PROFILES: readonly ModelProfile[] = [
@@ -12,7 +12,6 @@ export const PROFILES: readonly ModelProfile[] = [
   { provider: 'moonshot', model: 'kimi-k2', level: 4, cost: 'standard', speed: 'balanced', contextWindow: 200000, inputModalities: ['text', 'image'], natures: ['code', 'research', 'simple'] },
   { provider: 'zhipu', model: 'glm-5', level: 4, cost: 'standard', speed: 'balanced', contextWindow: 128000, inputModalities: ['text', 'image'], natures: ['code', 'research', 'discussion', 'sensitive'] },
   { provider: 'deepseek', model: 'deepseek-v4-flash', level: 3, cost: 'low', speed: 'fast', contextWindow: 262144, inputModalities: ['text'], natures: ['simple', 'code', 'discussion'] },
-  { provider: 'local', model: 'LKL-GLM-5.2-FP8', level: 2, cost: 'free', speed: 'fast', contextWindow: 128000, inputModalities: ['text'], natures: ['sensitive', 'simple'] },
 ]
 
 /** Zone routing tables a deployment might enter. */
@@ -27,15 +26,10 @@ export const ROUTING: Readonly<Record<GatewayZone, readonly { provider: string, 
   'quick-qa': [
     { provider: 'deepseek', model: 'deepseek-v4-flash' },
     { provider: 'moonshot', model: 'kimi-k2' },
-  ],
-  secure: [
-    { provider: 'local', model: 'LKL-GLM-5.2-FP8' },
-    { provider: 'zhipu', model: 'glm-5' },
+    // A repeated route: the table may list one route twice, the chain only once.
+    { provider: 'deepseek', model: 'deepseek-v4-flash' },
   ],
 }
-
-/** Deployment-declared local models; the secure zone fails over only within them. */
-export const LOCAL_MODELS: readonly string[] = ['LKL-GLM-5.2-FP8']
 
 function profileOf(route: { provider: string, model: string }): ModelProfile {
   const profile = PROFILES.find(candidate => candidate.provider === route.provider && candidate.model === route.model)
@@ -44,8 +38,8 @@ function profileOf(route: { provider: string, model: string }): ModelProfile {
 }
 
 /**
- * The runtime chain for one zone: dedupe by provider/model, keep only local
- * models in the secure zone, then rank by the six dimensions.
+ * The runtime chain for one zone: dedupe by provider/model, then rank by the
+ * six dimensions.
  * @param zone - data boundary whose chain is resolved.
  * @returns distinct routes in ranking order.
  */
@@ -57,8 +51,5 @@ export function failoverChain(zone: GatewayZone): readonly ModelProfile[] {
     seen.add(key)
     return true
   })
-  const eligible = zone === 'secure'
-    ? routes.filter(route => LOCAL_MODELS.includes(route.model))
-    : routes
-  return rankModelProfiles(eligible.map(profileOf))
+  return rankModelProfiles(routes.map(profileOf))
 }

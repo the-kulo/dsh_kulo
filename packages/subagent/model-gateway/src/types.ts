@@ -3,8 +3,8 @@
 import z from '@deepseek-ai/schemastery'
 import type { ModelProfile } from '@deepseek-ai/dsh-model-routing'
 
-/** Data-boundary zone controlling isolation and external-model policy. */
-export type Zone = 'workspace' | 'quick-qa' | 'secure'
+/** Session zone whose model routing table the gateway follows. */
+export type Zone = 'workspace' | 'quick-qa'
 
 /**
  * @deprecated Intelligence level replaced the failover tier. Retained so older

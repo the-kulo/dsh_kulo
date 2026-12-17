@@ -14,7 +14,6 @@ import { RemoteError, remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/dsh-typert-registry'
 import type { SessionZone, ZonePresetPolicy } from './types.ts'
 import { assertNever } from '@deepseek-ai/dsh-util-values'
-import { applySecureToolAllowlist, secureLocalRoutes, type SecureZonePolicy } from './secure-zone.ts'
 
 /** Cold Session identity absent from persistence. */
 export class ApiSessionNotFound extends Error {}
@@ -124,7 +123,6 @@ function presetForZone(policy: ZonePresetPolicy, zone: SessionZone | undefined):
   if (zone === undefined) return undefined
   switch (zone) {
     case 'quick-qa': return policy.quickQaPreset
-    case 'secure': return undefined
     default: return assertNever(zone)
   }
 }
@@ -151,12 +149,10 @@ export class ApiSessionAgentController {
 
   /**
    * @param ctx - Host context carrying Agent, model, persistence, and Typert services.
-   * @param secure - secure-zone boundary policy for model routes and tools.
    * @param zonePresets - zone-owned preset defaults applied when a request names no preset.
    */
   constructor(
     private readonly ctx: Context,
-    private readonly secure: SecureZonePolicy,
     private readonly zonePresets: ZonePresetPolicy,
   ) {}
 
@@ -270,7 +266,7 @@ export class ApiSessionAgentController {
    */
   async createSession(request: ApiSessionCreateRequest): Promise<ApiSessionCreated> {
     const named = request.sessionId
-    if (named === undefined) return this.created(await this.createMinted(request.cwd, await this.composeAgent(request.agentPreset, request.zone), request.zone))
+    if (named === undefined) return this.created(await this.createMinted(request.cwd, await this.composeAgent(request.agentPreset, request.zone)))
     return this.inOrder(named, async () => this.created(await this.claim(named, request)))
   }
 
@@ -305,27 +301,19 @@ export class ApiSessionAgentController {
     const presets = this.ctx.get('agentPresets')
     if (presets === undefined) {
       return {
-        setup: (agentCtx, agent) => {
+        setup: (agentCtx) => {
           installModelSelection(agentCtx)
-          this.applyZoneBoundary(agentCtx, zone ?? this.zoneOf(agent.session))
         },
       }
     }
     const resolvedId = (await presets.resolve(presetId ?? presetForZone(this.zonePresets, zone))).id
     return {
       agentPreset: resolvedId,
-      setup: async (agentCtx, agent) => {
+      setup: async (agentCtx) => {
         installModelSelection(agentCtx)
         await presets.mount(agentCtx, resolvedId)
-        this.applyZoneBoundary(agentCtx, zone ?? this.zoneOf(agent.session))
       },
     }
-  }
-
-  /** Apply the secure-zone tool boundary to an agent scope, if the zone demands it. */
-  private applyZoneBoundary(agentCtx: Context, zone: SessionZone | undefined): void {
-    if (zone !== 'secure') return
-    applySecureToolAllowlist(agentCtx, this.secure.allowedTools)
   }
 
   /** Read the current zone from a live Session's projection. */
@@ -405,7 +393,7 @@ export class ApiSessionAgentController {
     }
     return this.own(await this.ctx.agents.resume({
       resumeSessionId: sessionId,
-      agentOptions: this.agentOptions(zone),
+      agentOptions: this.agentOptions(),
       setup: composition.setup,
     }))
   }
@@ -433,17 +421,16 @@ export class ApiSessionAgentController {
         throw new ApiSessionCwdConflict(live.id, request.cwd, live.session.header.cwd)
       }
       const composition = await this.composeAgent(request.agentPreset, request.zone)
-      return await this.reuseLive(live, request, composition) ?? this.createMinted(request.cwd, composition, request.zone)
+      return await this.reuseLive(live, request, composition) ?? this.createMinted(request.cwd, composition)
     }
     let observation: SessionObservation
     try {
       observation = await this.ctx.sessionQuery.observeSession(sessionId)
     } catch (error: unknown) {
       if (!(error instanceof SessionQueryError) || error.code !== 'SESSION_QUERY_SESSION_NOT_FOUND') throw error
-      return this.createAgent(sessionId, request.cwd, await this.composeAgent(request.agentPreset, request.zone), request.zone)
+      return this.createAgent(sessionId, request.cwd, await this.composeAgent(request.agentPreset, request.zone))
     }
     let reusable: boolean
-    let resumeZone = request.zone
     {
       using observed = observation
       if (hasApiSessionSubagentOwner(this.ctx, { header: observed.header }, undefined)) {
@@ -453,23 +440,22 @@ export class ApiSessionAgentController {
         throw new ApiSessionCwdConflict(sessionId, request.cwd, observed.header.cwd)
       }
       reusable = request.reusable(sessionId) && !observed.events.some(event => event.type === 'turn/start')
-      resumeZone ??= this.zoneForObservation(observed)
     }
     const composition = await this.composeAgent(request.agentPreset, request.zone)
-    if (!reusable) return this.createMinted(request.cwd, composition, request.zone)
+    if (!reusable) return this.createMinted(request.cwd, composition)
     this.assertPresetApplicable(sessionId, request.agentPreset)
     try {
       return this.own(await this.ctx.agents.resume({
         resumeSessionId: sessionId,
-        agentOptions: this.agentOptions(resumeZone),
+        agentOptions: this.agentOptions(),
         setup: this.reuseSetup(composition),
       }))
     } catch (error: unknown) {
-      if (error instanceof ApiSessionStartedSinceObserved) return this.createMinted(request.cwd, composition, request.zone)
+      if (error instanceof ApiSessionStartedSinceObserved) return this.createMinted(request.cwd, composition)
       if (!(error instanceof Error) || error.name !== 'SessionAlreadyOwnedError') throw error
       // Another resume in this process may hold the writer for the Agent it published.
       return this.ctx.agents.get(sessionId) === undefined
-        ? this.createMinted(request.cwd, composition, request.zone)
+        ? this.createMinted(request.cwd, composition)
         : this.claim(sessionId, request)
     }
   }
@@ -482,7 +468,7 @@ export class ApiSessionAgentController {
   ): Promise<Agent | undefined> {
     if (!request.reusable(live.id) || !this.isBlank(live.session)) return undefined
     // A reused live blank must already carry the requested zone; forcing a
-    // fresh create otherwise keeps the secure boundary from being skipped.
+    // fresh create otherwise keeps the zone boundary from being skipped.
     if (request.zone !== undefined && this.zoneOf(live.session) !== request.zone) return undefined
     this.assertPresetApplicable(live.id, request.agentPreset)
     const current = this.presetForSession(live.session)
@@ -527,15 +513,14 @@ export class ApiSessionAgentController {
     return { agent, agentPreset: this.presetForSession(agent.session) }
   }
 
-  private createMinted(cwd: string, composition: ApiSessionComposition, zone?: SessionZone): Promise<Agent> {
-    return this.createAgent(brandString<SessionId>(`session-${randomUUID()}`), cwd, composition, zone)
+  private createMinted(cwd: string, composition: ApiSessionComposition): Promise<Agent> {
+    return this.createAgent(brandString<SessionId>(`session-${randomUUID()}`), cwd, composition)
   }
 
   private async createAgent(
     sessionId: SessionId,
     cwd: string,
     composition: ApiSessionComposition,
-    zone?: SessionZone,
   ): Promise<Agent> {
     try {
       await mkdir(cwd, { recursive: true })
@@ -544,7 +529,7 @@ export class ApiSessionAgentController {
     }
     return this.own(await this.ctx.agents.create({
       sessionId,
-      agentOptions: this.agentOptions(zone),
+      agentOptions: this.agentOptions(),
       meta: {
         cwd,
         ...(composition.agentPreset === undefined ? {} : { agentPreset: composition.agentPreset }),
@@ -553,24 +538,13 @@ export class ApiSessionAgentController {
     }))
   }
 
-  private agentOptions(zone?: SessionZone): AgentOptions {
+  private agentOptions(): AgentOptions {
     const defaults = this.ctx.agentDefaultModel
-    if (zone !== 'secure') {
-      // A Session that records no selection or request follows default changes.
-      return {
-        get provider() { return defaults.currentSelection().provider },
-        get model() { return defaults.currentSelection().model },
-        get reasoningEffort() { return defaults.currentSelection().reasoningEffort },
-      }
-    }
-    const route = secureLocalRoutes(this.ctx, this.secure)[0]
-    if (route === undefined) {
-      throw new Error('secure zone requires at least one local model route; configure the model-gateway secure local route or session-controller secure.localModels')
-    }
+    // A Session that records no selection or request follows default changes.
     return {
-      get provider() { return route.provider },
-      get model() { return route.model },
-      get reasoningEffort() { return undefined },
+      get provider() { return defaults.currentSelection().provider },
+      get model() { return defaults.currentSelection().model },
+      get reasoningEffort() { return defaults.currentSelection().reasoningEffort },
     }
   }
 

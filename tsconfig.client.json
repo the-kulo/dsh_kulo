@@ -118,7 +118,6 @@
     { "path": "./packages/client/ui-zone-shell" },
     { "path": "./packages/client/ui-zone-workspace" },
     { "path": "./packages/client/ui-zone-quick-qa" },
-    { "path": "./packages/client/ui-zone-secure" },
     { "path": "./packages/client/ui-input-trigger" },
     { "path": "./packages/client/ui-commands" },
     { "path": "./packages/client/ui-skill" },

@@ -30,7 +30,6 @@ import {
 import { ZoneFrame } from '@deepseek-ai/dsh-client-ui-session-list'
 import { type SessionGroupBy, type SessionOrderBy } from './stores.ts'
 import { WorkspacePickFlow } from './WorkspacePicker.tsx'
-import { omitSecureWorkspaces } from './workspace-isolation.ts'
 import css from './WorkspaceZone.module.css'
 
 /**
@@ -114,8 +113,6 @@ type SessionTreeProps = Pick<
   setSessionOrder: (accountKey: string, order: readonly SessionId[]) => void
   /** Registry-global pin and archive sets plus the archived-visibility choice. */
   rowState: SessionRowState
-  /** Registered secure folders; a Session inside one belongs to the secure zone. */
-  folders: readonly string[]
   /** Switch the archived filter back to the default hide-archived view. */
   onLeaveArchivedOnly: () => void
   /** Open the browser-owned rename dialog for a real Workspace group. */
@@ -139,7 +136,7 @@ function SessionTree({
   renderSlot,
   insertWorkspaceBefore,
   nestWorkspaces, groupExpansion, setGroupExpanded,
-  setSessionOrder, home, t, folders,
+  setSessionOrder, home, t,
   revealSessionId, onSessionRevealed, shortcuts,
 }: SessionTreeProps) {
   const panelActive = usePanelInfo(info => info.activePanelId !== null)
@@ -193,8 +190,8 @@ function SessionTree({
     () => deriveGroups(list, workspaces, rowState, statuses, {
       expandedGroups,
       ungroupedOrder: ungroupedSessionIds,
-    }, folders),
-    [list, workspaces, rowState, statuses, expandedGroups, ungroupedSessionIds, folders],
+    }),
+    [list, workspaces, rowState, statuses, expandedGroups, ungroupedSessionIds],
   )
   useEffect(() => {
     for (let key = revealGroup; key !== undefined; key = parents.get(key)) {
@@ -539,7 +536,6 @@ export function WorkspaceZone({
   useHostInfo,
   useShortcuts,
   useWorkspaceShortcuts,
-  useSecureDirs,
   useActiveZone,
   setActiveZone,
   requestSearch,
@@ -556,21 +552,17 @@ export function WorkspaceZone({
   const shortcutState = useWorkspaceShortcuts(state => state)
   // Ordering remains live while the rail or search replaces the list body.
   const list = useSessions(state => state)
-  const secureDirs = useSecureDirs(state => state)
   const expanded = useActiveZone(zone => zone === 'workspace')
   const storedWorkspaces = useWorkspaces(state => state.items)
   // The resolved name, not `t`, is the memo dependency: the bound seat keeps
   // its identity across a language switch.
   const defaultWorkspaceName = t('workspace.defaultName')
-  const isolationKnown = secureDirs.status === 'ready' || secureDirs.isolationRoots.length > 0
   const workspaces = useMemo(
-    () => isolationKnown
-      ? omitSecureWorkspaces(storedWorkspaces, secureDirs.isolationRoots).map(workspace => ({
-        ...workspace,
-        title: workspaceDisplayTitle(workspace.title, defaultWorkspaceName),
-      }))
-      : [],
-    [storedWorkspaces, secureDirs.isolationRoots, defaultWorkspaceName, isolationKnown],
+    () => storedWorkspaces.map(workspace => ({
+      ...workspace,
+      title: workspaceDisplayTitle(workspace.title, defaultWorkspaceName),
+    })),
+    [storedWorkspaces, defaultWorkspaceName],
   )
   const workspacePhase = useWorkspaces(state => state.phase)
   const workspaceStreamState = useWorkspaces(state => state.state)
@@ -603,10 +595,9 @@ export function WorkspaceZone({
     ? mainSessionId
     : undefined
   const ungroupedMemberIds = useMemo(() => {
-    if (!isolationKnown) return []
     const accounted = new Set(workspaces.flatMap(workspace => workspace.sessionIds))
     return list.ids.filter(id => list.byId[id] !== undefined && !accounted.has(id))
-  }, [list, workspaces, isolationKnown])
+  }, [list, workspaces])
   const orderState = useMemo(
     () => ({ pinnedSessionIds, archivedSessionIds }),
     [archivedSessionIds, pinnedSessionIds],
@@ -616,8 +607,8 @@ export function WorkspaceZone({
     [orderState, archivedFilter],
   )
   const flatMemberIds = useMemo(
-    () => isolationKnown ? sessionMemberIds(list, secureDirs.isolationRoots) : [],
-    [list, secureDirs.isolationRoots, isolationKnown],
+    () => sessionMemberIds(list),
+    [list],
   )
   const orderedWorkspaces = useMemo(() => workspaces.map((workspace) => {
     const memberIds = workspace.sessionIds
@@ -1022,7 +1013,6 @@ export function WorkspaceZone({
                 query={normalizedQuery}
                 remote={remoteSearch}
                 resultLimit={searchResultLimit}
-                folders={secureDirs.isolationRoots}
                 t={t}
               />
             )
@@ -1045,7 +1035,6 @@ export function WorkspaceZone({
                   revealSessionId={revealSessionId}
                   onSessionRevealed={acknowledgeSessionReveal}
                   home={home}
-                  folders={secureDirs.isolationRoots}
                   t={t}
                 />
               )
@@ -1069,7 +1058,6 @@ export function WorkspaceZone({
                   setGroupExpanded={actions.setGroupExpanded}
                   setSessionOrder={saveSessionOrder}
                   rowState={rowState}
-                  folders={secureDirs.isolationRoots}
                   onLeaveArchivedOnly={leaveArchivedOnly}
                   startSession={startSession}
                   open={guardedOpen}

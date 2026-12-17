@@ -78,9 +78,9 @@ export const InputBar = memo(function InputBar({
   // Absent (undefined: no frame yet) and cleared (null) both mean no goal.
   const hasGoal = useProjection('goal', goal => goal != null)
   // A quick-qa Session never belongs to a Workspace, so the composer offers it
-  // no workspace trigger; a secure Session keeps the trigger. Quick answers
-  // also offer no permission selector or file intake. The `zone` projection is
-  // the marker; a preset alone does not make a Session a zone Session.
+  // no workspace trigger. Quick answers also offer no permission selector or
+  // file intake. The `zone` projection is the marker; a preset alone does not
+  // make a Session a zone Session.
   const zone = useProjection('zone')
   const quickQa = zone === 'quick-qa'
   // Session-maybe: the machine faces are absent together while no session is

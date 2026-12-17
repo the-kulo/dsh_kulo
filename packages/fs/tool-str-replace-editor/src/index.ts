@@ -96,8 +96,7 @@ async function resolveTarget(
   if (!isAbsolute(path)) {
     throw new Error(`The path ${path} is not an absolute path, it should start with \`/\`. Maybe you meant /${path}?`)
   }
-  const target = await ctx.fs.resolve(path, { signal: exec.signal })
-  return target
+  return ctx.fs.resolve(path, { signal: exec.signal })
 }
 
 async function statExisting(

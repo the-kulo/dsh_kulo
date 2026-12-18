@@ -35,6 +35,9 @@
  *         # Reasoning dialect for a URL pi-ai cannot recognize.
  *         compat:
  *           thinkingFormat: deepseek
+ *         # Discovery probes each newly listed model with one 1x1 PNG unless the
+ *         # endpoint declares input modalities; false withdraws those requests.
+ *         imageInputProbe: false
  *         models:
  *           - id: acme-large
  *             name: Acme Large
@@ -314,9 +317,61 @@ export function apply(ctx: Context, config: Config): void {
   ))
   // Runtime catalog refresh: interrogate every configured route that has a
   // listable endpoint and a usable credential, materialize the newly advertised
-  // models, and overlay them on the adapter's collection. Failures are reported
-  // per provider so one broken route never blocks the others.
+  // models, probe undisclosed image capabilities, and overlay them on the
+  // adapter's collection. Listing failures are reported per provider; an
+  // inconclusive capability probe leaves that model's defaults and warns.
   let inflightRefresh: Promise<LlmModelRefreshResult[]> | undefined
+  /** Probe unknown image capabilities before making discovery candidates visible. */
+  const resolveDiscoveredInputs = async (
+    provider: string,
+    profile: ResolvedPiAiProviderProfile,
+    discovered: readonly LlmDiscoveredModel[],
+    materialized: readonly Model<Api>[],
+  ): Promise<readonly Model<Api>[]> => {
+    const previous = discoveredModels.get(provider) ?? []
+    const resolved: Model<Api>[] = []
+    let budget = profile.imageInputProbeLimit
+    for (const [index, model] of materialized.entries()) {
+      // A declaration anywhere above the fallback answers for the model: the
+      // endpoint's own modalities, this route's explicit override, or a default
+      // that already claims image input. Only an unclaimed capability is probed.
+      const declared = profile.modelOverrides?.[model.id]?.input
+      if (discovered[index]?.inputModalities !== undefined
+        || (declared !== undefined && declared.length > 0)
+        || model.input.includes('image')) {
+        resolved.push(model)
+        continue
+      }
+      const known = previous.find(candidate => candidate.id === model.id
+        && candidate.api === model.api && candidate.baseUrl === model.baseUrl)
+      if (known?.input.includes('image')) {
+        // Successful observations survive refreshes without another billable
+        // request; failed or absent observations are tried again below.
+        resolved.push({ ...model, input: [...known.input] })
+        continue
+      }
+      // Unprobed candidates keep the fallback and are considered again on the
+      // next refresh, so a long listing converges without one refresh paying
+      // for every model it names.
+      if (profile.imageInputProbe === false || budget <= 0) {
+        resolved.push(model)
+        continue
+      }
+      budget--
+      try {
+        await adapter.probeImageInput(profile, model)
+        resolved.push({ ...model, input: [...model.input, 'image'] })
+      } catch (error: unknown) {
+        resolved.push(model)
+        ctx.logger.warn(
+          `llm-pi-ai: image-input probe for "${provider}/${model.id}" was inconclusive;`
+          + ` keeping its configured input modalities and retrying on the next refresh:`
+          + ` ${error instanceof Error ? error.message : String(error)}`,
+        )
+      }
+    }
+    return resolved
+  }
   const refreshOne = async (
     provider: string,
     profile: ResolvedPiAiProviderProfile,
@@ -382,6 +437,7 @@ export function apply(ctx: Context, config: Config): void {
     } catch (error) {
       return { provider, status: 'failed', added: 0, reason: error instanceof Error ? error.message : String(error) }
     }
+    materialized = await resolveDiscoveredInputs(provider, profile, fresh, materialized)
     const next = new Map(discoveredModels)
     next.set(provider, materialized)
     discoveredModels = next

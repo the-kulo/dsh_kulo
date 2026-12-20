@@ -44,6 +44,7 @@ function renderSeat(state: ModelDirectoryState): ReturnType<typeof vi.fn> {
     available: true,
     directory: createSnapshotStore<ModelDirectoryState>(state),
     load: vi.fn(),
+    resolveText: (text: string | { en: string }) => typeof text === 'string' ? text : text.en,
     select,
     locked: false,
     t,

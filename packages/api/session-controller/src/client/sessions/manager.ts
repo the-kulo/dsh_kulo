@@ -727,6 +727,12 @@ export class SessionManager {
     this.projectionInflight.get(sessionId)?.controller.abort()
     this.projectionInflight.delete(sessionId)
     this.projectionLoads.delete(sessionId)
+    // A removal frame can describe a live instance leaving the Host registry
+    // while the durable Session stays listed. Re-read the list so a resident
+    // Session that still exists becomes usable again.
+    if (!durableSubagent && !this.disposed && this.listPhase === 'ready' && this.sessions.has(sessionId)) {
+      void this.refreshList()
+    }
   }
 
   /**

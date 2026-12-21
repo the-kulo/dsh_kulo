@@ -778,6 +778,21 @@ describe('Host Remote event routing', () => {
     await refresh
     expect(session.getSnapshot().removed).toBe(true)
   })
+
+  it('re-reads the Host list when a resident Session is removed but still listed', async ({ mock, remote }) => {
+    const manager = makeManager(mock, remote)
+    onTestFinished(() => manager.dispose())
+    remote.session.list.mockResolvedValue(ok({ items: [summary(S1)] }))
+    await manager.refreshList()
+    const session = manager.get(S1)
+
+    manager.handleSessionRemoved(S1)
+    expect(session.getSnapshot().removed).toBe(true)
+    await manager.refreshList()
+
+    expect(session.getSnapshot().removed).toBe(false)
+    expect(manager.getListSnapshot().items.map(item => item.sessionId)).toEqual([S1])
+  })
 })
 
 describe('subagent catalogs', () => {

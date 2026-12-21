@@ -210,7 +210,10 @@ export class SessionController extends TypertRemoteService {
       ctx.emit('api-session/added', this.listState.summaryFor(session))
     })
     ctx.on('session/disposed', (session) => {
-      if (!this.deleting.has(session.id)) ctx.emit('api-session/removed', session.id)
+      // Ordinary Sessions keep a durable list row after their live instance is
+      // disposed; only subagent and side Sessions are absent from the list.
+      const unlisted = session.header.origin === 'subagent' || session.header.origin === 'side'
+      if (unlisted && !this.deleting.has(session.id)) ctx.emit('api-session/removed', session.id)
     })
     const publishAgentAvailability = ({ agent }: { agent: Agent }): undefined => {
       if (ctx.sessions.get(agent.id) === agent.session) {

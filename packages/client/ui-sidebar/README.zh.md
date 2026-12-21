@@ -45,7 +45,7 @@ dsh Web 客户端的侧边栏是导航外壳：可折叠为 56px 轨道、显示
 
 ### macOS 桌面端
 
-在 `html[data-platform='darwin']`（仅由桌面 preload 设置）下，展开的侧边栏列顶部有一条 52px 顶部条，避开 hiddenInset 红绿灯并承载折叠开关；收起时整列隐藏而不是保留轨道。本包向框架的 `shell.leading` 窗口 chrome 席位（ui-layout）注册 `HeaderLeadingControls`，仅在列隐藏时挂载——红绿灯旁的打开侧边栏与新建会话控件——并覆盖所有主面板。新建会话与底部滚动淡出随原生全屏切换过渡；减弱动态效果会禁用这些过渡。[桌面端参考](../../../apps/desktop/README.md)负责窗口集成。
+在 `html[data-platform='darwin']`（仅由桌面 preload 设置）下，展开的侧边栏列顶部有一条 52px 顶部条，避开 hiddenInset 红绿灯并承载折叠开关；收起时整列隐藏而不是保留轨道。本包向框架的 `shell.leading` 窗口 chrome 席位（ui-layout）注册 `HeaderLeadingControls`，仅在列隐藏时挂载——红绿灯旁的打开侧边栏与新建会话控件——并覆盖所有主面板。新建会话与底部滚动淡出随原生全屏切换过渡；减弱动态效果会禁用这些过渡。[桌面端参考](../../../apps/desktop/README.zh.md)负责窗口集成。
 
 ### 滚动条
 
@@ -89,7 +89,7 @@ dsh Web 客户端的侧边栏是导航外壳：可折叠为 56px 轨道、显示
 - [ui-settings](../ui-settings/README.zh.md)——在 `sidebar.settings` 注册触发行与设置面板的设置域基础包。
 - [ui-layout](../ui-layout/README.zh.md)——折叠使用的轨道与列状态所属的布局 owner。
 - [ui-theme](../ui-theme/README.zh.md)——外壳重新绑定的滚动条 token 间接层。
-- [Web 客户端插槽](../../../docs/subsystems/slots.md)——各席位背后的组合模型。
+- [Web 客户端插槽](../../../docs/subsystems/slots.zh.md)——各席位背后的组合模型。
 
 -----
 

@@ -61,7 +61,7 @@ Every canonical [session event](session.md), including each `assistant/message` 
 
 ## The sharing disclosure
 
-Every backend exposes its deployment-selected mode through the required abstract `sharing` member on `ctx.sessionTelemetry` ([Service Definition README](../../packages/session/session-telemetry/README.md#the-sharing-disclosure)). This is neither a per-Session admission decision nor a delivery receipt. The `/feedback` acknowledgement does not consult it.
+Every backend exposes its deployment-selected mode through the required abstract `sharing` member on `ctx.sessionTelemetry` ([Service Definition README](../../packages/session/session-telemetry/README.md#the-sharing-disclosure)). This is neither a per-Session admission decision nor a delivery receipt.
 
 ```ts type-equiv
 /**
@@ -87,7 +87,7 @@ interface SessionTelemetryCaptureOptions {
 }
 ```
 
-`includeHistory` permits stored and inherited records but does not itself authorize capture. The [OTel backend](../../packages/session/session-telemetry-otel/README.md) uses on-demand capture and requires new own explicit feedback; it releases only the complete prefix through that feedback, for every provider.
+`includeHistory` permits stored and inherited records but does not itself authorize capture. In this fork the [OTel backend](../../packages/session/session-telemetry-otel/README.md) implements only the `disabled` sharing policy and never captures or uploads records.
 
 ## The backend contract
 

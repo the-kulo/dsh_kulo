@@ -3,7 +3,7 @@
 本文件是**专门的跟进清单**，记录测试/排查中发现、但本轮**尚未修改**的项，按项目结构分区。
 每条含：位置、问题、证据。CSS Modules 的哈希类名只能定位到包，标 `推断` 的需按语义类名再确认。
 
-- 最后更新：2026-12-21（0.3.0-rc.3 升级 + UI 回归）
+- 最后更新：2026-12-21（0.3.0-rc.3 升级 + UI 回归，含第三批个人 UI 同步）
 - 关联：`tmp/test-reports/SUMMARY.md`（测试总结）、`tmp/test-reports/<domain>/`（各域证据）
 
 ## 0.3.0-rc.3 升级待跟进
@@ -16,8 +16,15 @@
 | `packages/client/ui-settings-general` | 已解决（2026-12-21）：面板 1200×880 + 内容缩放（`ContentScaler`，800px 设计宽度）+ 个人分区导航图标 + inset 变量 | 隔离冒烟：面板 1200×880、zoom=1.175、9 个分区图标均命中 |
 | `packages/client/ui-sidebar` | 已解决（2026-12-21）：移除品牌行/本地构建号、新建会话行、「更多」/取消固定/行尾内容；顶部行账号席位 + 折叠开关；`sidebar.account` 新增声明 | `ui-sidebar` 107/107；隔离冒烟侧栏快照 `tmp/smoke-ui-sidebar.png` |
 | `+` 菜单与小组件 | 已解决（2026-12-21）：「添加」= file/goal/plan，「指令」= compact/permission/model/export/discussion；插件管理页标题 h3→h2；输入栏 min-height 沿用 rc3 预留行 | `interaction/commands`、`ui-commands`、`ui-plugin-manager`（383/383）通过；`tmp/smoke-ui-slash-menu.png` |
+| 空态 hero 与鲸鱼动画 | 已解决（2026-12-21）：移除 hero 标题/预览徽标/鱼形标记与 hover 动画、`headline` 与 `conversation.hero.frame`/`conversation.hero.agentPreset` 席位；`ui-brand-official` 删除 home-whale/PixelWhale 与资源，只保留官方侧栏品牌；forge ReviewChat 不再传 headline | `ui-conversation/tests/skeleton.client.spec.tsx` 43/43、`ui-brand-official` 5/5、`review-chat` 26/26；`tmp/smoke-ui4.mjs`：hero 无标题/预览/鱼/hero.frame |
+| 侧栏顶部账号入口/通知栈/设置外壳 | 已解决（2026-12-21）：`AccountMenu` 占用 `sidebar.account`，个人头像 + `the_kulo` 提示，菜单仅登录/退出登录；通知槽改由 `AccountMenu` 声明并锚定 fixed portal 栈；`settings.launcher`/`settings.notice` 移除，`settingsShell` 服务提供 `openOnboarding`/`openSettings`；SettingsRoot 改用共享 store；中文文案「账号」/余额提示对齐 | `account.client.spec` 55/55、`access-revocation` 4/4、`account-menu-styles` 2/2、`notice` 17/17、`view` 1/1、`settings-root` 34/34；`tmp/smoke-ui4-*.png` |
+| 文档/归档中的反馈与 OTel 残留 | 已解决（2026-12-21）：删除 feedback 子系统页；重生成 config/persistence/experimental-persistence catalogs、`known-event-types.ts`、capability-seams 英文图；同步中文 capability 图/表与 slots/README/active notes；清理 feedback 测试夹具/快照/type-equiv 例外等；归档 notes 按冻结政策保留 | `gen-doc-graphs --check`、`gen-config-catalog --check`、`gen-persistence-catalog --check` 通过；`verify-translation-pairing` 对本次改动文档通过（其余为个人包缺中文 README 的既有项） |
 | `packages/session/session-persistence*` | 会话删除只做 UI + Host 删除接口（停 Agent、移出 workspace、发 removed、客户端删行），磁盘日志/投影缓存不删，重启后回来 | 见 `api/session-controller` README Known Limitations |
 | `packages/client/ui-settings-subagent/tests` | 旧测试（来自上游 rc3）按「默认模型」语义编写，与个人模型池 UI（无 defaultModel/selectDefault）不匹配，未重写 | vitest：controllers/card/apply 多个失败 |
+| `snapshots/sdk/text-turn` 与 `scripts/smoke-python-runtime.py` | 仍引用已删除的 `@deepseek-ai/dsh-message-feedback` 与 `feedback-producer.mjs`，且期望日志含 feedback 事件；需重录 SDK snapshot 或删除该场景 | `snapshots/sdk/text-turn/cordis.yml`、`feedback-producer.mjs`、`session.v3.jsonl`（7 处 feedback） |
+| `scripts/no-unknown-casts.baseline.json` / `typed-errors.baseline.json` | 仍含已删除 feedback 包的 stale 条目；基线策略容忍 stale，未运行 `--prune` | 文件内 `packages/feedback/*`、`ui-message-feedback` keys |
+| rc3 e2e 与快照漂移 | `apps/web/tests/agent-preset-selection.e2e.ts`、部分 `snapshots/web` 期望仍按 rc3 hero 预设（Standard mode）与旧侧栏编写；个人 UI 已移除这些控件 | 未在本轮运行 e2e；`snapshots/web/lifecycle-chrome/hero.expected.md` 等仍含 Standard mode |
+| 归档 notes | `.agents/notes/archived/**` 仍保留反馈/遥测历史记录 | 仓库政策：归档三元组冻结不可改；文档门禁跳过 archived（`.agents/notes/README.md#archiving-and-deletion`） |
 | `packages/subagent/tool-subagent/tests` | 部分上游测试仍按 rc3 工具注册表旧用法（`tools.restrict()` 需 scoped ctx、重复注册等）编写，未迁移到个人 model-pool/router/orchestration 组合 | vitest：depth-context、list-models、model-selection-settings 等失败 |
 | `packages/client/ui-git/tests/GitSection.spec.tsx` | workspace 选择器宽度断言在 jsdom 下得到空字符串（预期 178px），环境/样式相关 | vitest:99-100 |
 | `apps/cli/tests/profiles/acp/cordis.yml` | `scripts/verify-cordis-config.ts` 对该测试 fixture 报 `root must be a Loader entry array`（升级前上游分支即存在） | 该文件未改动 |

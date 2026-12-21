@@ -59,12 +59,24 @@
 - **指令菜单与小组件样式**：`+` 菜单的「指令」段按 `compact/permission/model/export/discussion` 排列，「添加」段只保留 `file/goal/plan`；`interaction/commands` 内置指令表加入 `discussion` 并移除 `feedback`；`ui-plugin-manager` 分组标题 `h3` → `h2`。输入栏 min-height 个人改动已被 rc3 的 `.root:not(.hero) > .dock` 预留行规则覆盖，保留 rc3 实现。
 - 验证：`build:artifacts` 8/8 gate；`ui-sidebar` 107/107、`ui-plugin-manager` 383/383、`ui-brand-official` 28/28、`session-log-deepseek` 87/87、`interaction/commands` + `ui-commands` + `session-log-export` + `session-telemetry-otel` 全部通过；隔离浏览器冒烟（`tmp/smoke-ui3.mjs`、`tmp/debug-plus.mjs`）确认侧栏无品牌/新会话行、设置面板 1200×880 且缩放 1.175、分区图标齐全、账号菜单无反馈项、Models 页有「刷新模型」、`/` 菜单含「讨论」且无「反馈」、0 页面/控制台错误。
 
+### 个人 UI 同步第三批（2026-12-21）
+
+按用户要求继续把旧 RC 的个人前端与新版同步（保留 rc3 新功能）：
+
+- **空态 hero 与鲸鱼动画**：`EmptyHero` 移除标题、预览徽标、鱼形品牌标记与 hover swim 动画；`ConversationContentInputProps` 的 `headline` 字段、`conversation.hero.frame` 与 `conversation.hero.agentPreset` 席位一并移除；`ui-brand-official` 删除 `home-whale/`（`PixelWhale`、`artwork`、`code-fill`、`renderer`）与 `assets/breach-atlas.webp`，恢复为只注册官方侧栏品牌；`ui-forge` ReviewChat 不再向会话传入 headline。`apps/web/tests/home-whale.e2e.ts` 删除；hero 相关 e2e、快照与 README 更新。
+- **账号入口移到侧栏顶部**：`AccountMenu` 改为占用 `sidebar.account`，使用打包的个人头像 `assets/the_kulo_avatar.jpg`（24px）与 `username: 'the_kulo'` 提示；菜单只保留登录/退出登录（设置回到侧栏底部触发按钮）；`AccountNotices` 删除，`settings.launcher.notifications` 由 `AccountMenu` 声明并传入 `anchor`；`ui-account-notifications` 用 fixed portal 栈锚定在入口上方 4px（280px 宽，跟随展开/收起）。`ui-sidebar` 收起轨道的账号席位与折叠开关改为纵向排列。
+- **设置外壳与文案**：`ui-settings` 移除 `settings.launcher`/`settings.notice` 及对应 owner props；`ui-settings-general` 在设置访问授权前创建共享 shell store 并提供 `settingsShell`（`openOnboarding`/`openSettings`），底部直接渲染设置触发按钮，`SettingsRoot` 的 onboarding 请求改由 store 管理。账号文案：`username: 'the_kulo'`（8 种语言）、中文 `nav` 回到「账号」、余额提示指向「设置 → 账号」。
+- **文档与归档清理**：删除 `docs/subsystems/feedback*` 及索引行；重新生成 `docs/config-catalog*`、`docs/persistence-catalog*`、`docs/experimental-persistence-catalog*`、`docs/persistence-schema.json`、`packages/core/session/src/known-event-types.ts`（反馈事件移除、个人事件补齐）与 `docs/capability-seams.md`（个人服务节点与中文对侧同步）；`docs/subsystems/slots*`、`scripts/gen-cordis-catalog.ts`（个人类型分类）、`scripts/gen-doc-graphs.ts`（个人服务角色）同步；`discussion-room` 的 catalog 插件记录改用 `pluginRecordOf` + 字段校验，使 persistence catalog 可再生成。当前 README/active notes 中的反馈/OTel 残留清理；删除 `snapshots/web/{feedback-command,feedback-release,message-feedback-protocol}`、seeded-history 的反馈用例与快照、`type-equiv.manifest.json` 的反馈条目、`verify-package-readme-model-experience.ts` 的已删包例外等；`workspace-new-session-folding` 的种子改放 `apps/web/tests/fixtures/session-protocol.v3.jsonl`。归档 notes 按 `.agents/notes/README.md` 的冻结策略不修改。
+- **验证**：`tsc -b tsconfig.host.json tsconfig.client.json` exit 0；`build:artifacts` 8/8 gate（497 client artifacts）；vitest 聚焦 10 个测试文件 285/285 通过（skeleton 43、review-chat 26、account 55、access-revocation 4、account-menu-styles 2、notices 17+1、brand 5、settings-root 34、session-controller manager、discussion-room）；隔离冒烟 `tmp/smoke-ui4.mjs`：hero 无标题/预览/鱼/hero.frame，侧栏顶部账号入口+折叠开关，未登录账号菜单仅「登录」且无通知栈，设置底部触发可打开 1200×880 / zoom 1.175 面板，收起轨道账号席位在折叠开关上方，0 页面/控制台错误；截图 `tmp/smoke-ui4-hero.png`、`smoke-ui4-account-menu.png`、`smoke-ui4-settings.png`、`smoke-ui4-rail.png`。
+- **附带修复**：Host 会话实例被移除但 durable 行仍在时，客户端在移除帧后重新拉取列表，使仍在列表中的常驻会话恢复可用（`packages/api/session-controller`，新增 `manager.client.spec.ts` 用例）。
+
 ### 已知降级 / 待跟进（0.3.0）
 
 - 会话删除的 durable 部分未实现：Host 删除接口会停止 Agent、移出 workspace、发 `removed`、客户端删行，但磁盘上的 Session 日志/投影缓存不删除，重启后该行会回来（完整删除需要 `session-persistence` 增加 delete 抽象）。
 - 构建类型检查聚合已排除 tests（`tsconfig.host.json` / `tsconfig.client.json`），测试文件保留供 vitest 使用；部分上游测试与个人 API 改造不匹配，未逐一迁移（见 PENDING.md）。
 - `ui-settings-subagent` 旧测试仍按上游「默认模型」语义编写，与个人模型池 UI 不匹配（待重写）。
-- 以下旧个人 UI 调整尚未接回：空态 hero 标题与鲸鱼动画（`EmptyHero`）、账号菜单移到侧栏顶部并使用个人头像/通知栈（`sidebar.account` 占用与 `AccountNoticeStack`）、`ui-settings-account` 其余自定义文案/尺寸；`docs/subsystems/feedback.md`、`docs/config-catalog.md`、`apps/cli/reference/README.md` 等文档/归档 notes 仍提到已移除的反馈与 OTel 上传。
+- 仍存在的测试/快照漂移：SDK `snapshots/sdk/text-turn` 场景与 `scripts/smoke-python-runtime.py` 仍带 `message-feedback` 插件/producer 与期望日志（需重录或删除该场景）；`scripts/no-unknown-casts.baseline.json` / `typed-errors.baseline.json` 还留有已删包的 stale 条目（基线策略容忍）；`agent-preset-selection` 等 rc3 e2e 仍按新版 hero 预设/更多菜单编写。
+- 归档 notes（`.agents/notes/archived/**`）仍保留反馈/遥测历史记录：仓库政策规定归档三元组一经封存不得编辑/移动/删除，文档门禁跳过 archived；当前文档与 active notes 已同步清理。
 - 3080 上运行的 `dsh web` 进程仍是改前启动的 Host 组合：刷新页面能拿到新客户端 bundle，但反馈指令/遥测行/旧客户端缓存等 Host 侧改动需重启 `dsh web` 才完全一致（未重启）。
 
 ## 定制功能模块

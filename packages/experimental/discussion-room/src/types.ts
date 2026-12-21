@@ -113,13 +113,6 @@ declare module '@deepseek-ai/dsh-session/types' {
     'plugin:discussion-room/catalog': { readonly version: 1; readonly children: readonly DiscussionCatalogChild[] }
   }
 
-  interface SessionEventMap {
-    /**
-     * Complete parent-catalog record appended with each room checkpoint;
-     * replayed idempotently into own-suffix `subagent/catalog` facts.
-     */
-    'plugin:discussion-room/catalog': { readonly version: 1; readonly children: readonly DiscussionCatalogChild[] }
-  }
 }
 
 declare module '@deepseek-ai/dsh-session-projection/types' {

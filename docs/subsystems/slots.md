@@ -268,12 +268,9 @@ Factory: conversation.content [ConversationContent]
 ├─ conversation.input.dock
 │  └─ id=queue [QueueDock]
 │     └─ calls Factory: conversation.user.text
-├─ conversation.hero.frame [hoc]
-│  └─ id=pixel-whale [PixelWhale]
 ├─ conversation.hero.brand.mark
 ├─ conversation.hero.workspace
 │  └─ conversation.hero.workspace.directoryFlow
-├─ conversation.hero.agentPreset
 └─ conversation.hero.options
 
 Factory: conversation.chat.user.content [UserContent]

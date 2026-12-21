@@ -9,7 +9,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { SubagentActivation, SubagentResult } from '@deepseek-ai/dsh-subagent'
 import type {} from '@deepseek-ai/dsh-session-persistence'
 import { SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
-import { appendPluginRecord } from '@deepseek-ai/dsh-session-store'
+import { appendPluginRecord, pluginRecordOf } from '@deepseek-ai/dsh-session-store'
 import type { Session } from '@deepseek-ai/dsh-session'
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
@@ -142,12 +142,32 @@ function catalogChildren(session: Session): DiscussionCatalogChild[] {
   }
   // oxlint-disable-next-line typescript/no-deprecated -- Inherited records restore a fork's listing without facts.
   for (const event of session.snapshotEvents(SessionLogOffset(0), session.inheritedEventCount)) {
-    if (event.type !== 'plugin:discussion-room/catalog' || event.data.version !== 1) continue
-    for (const child of event.data.children) {
+    const record = pluginRecordOf(event)
+    if (record?.type !== 'plugin:discussion-room/catalog') continue
+    for (const child of catalogRecordChildren(record.data)) {
       if (seen.has(child.childId)) continue
       seen.add(child.childId)
       children.push(child)
     }
+  }
+  return children
+}
+
+/**
+ * Validate one inherited catalog record's payload before restoring its listing.
+ * @param data - committed plugin-record payload.
+ * @returns the catalog children the record carries; malformed entries are ignored.
+ */
+function catalogRecordChildren(data: unknown): DiscussionCatalogChild[] {
+  if (typeof data !== 'object' || data === null) return []
+  const record = data as { version?: unknown; children?: unknown }
+  if (record.version !== 1 || !Array.isArray(record.children)) return []
+  const children: DiscussionCatalogChild[] = []
+  for (const entry of record.children) {
+    if (typeof entry !== 'object' || entry === null) continue
+    const child = entry as { childId?: unknown; childCreatedAt?: unknown; label?: unknown }
+    if (typeof child.childId !== 'string' || typeof child.childCreatedAt !== 'number' || typeof child.label !== 'string') continue
+    children.push({ childId: child.childId as SessionId, childCreatedAt: child.childCreatedAt, label: child.label })
   }
   return children
 }

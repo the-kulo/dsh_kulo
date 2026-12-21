@@ -70,6 +70,11 @@
 - **验证**：`tsc -b tsconfig.host.json tsconfig.client.json` exit 0；`build:artifacts` 8/8 gate（497 client artifacts）；vitest 聚焦 10 个测试文件 285/285 通过（skeleton 43、review-chat 26、account 55、access-revocation 4、account-menu-styles 2、notices 17+1、brand 5、settings-root 34、session-controller manager、discussion-room）；隔离冒烟 `tmp/smoke-ui4.mjs`：hero 无标题/预览/鱼/hero.frame，侧栏顶部账号入口+折叠开关，未登录账号菜单仅「登录」且无通知栈，设置底部触发可打开 1200×880 / zoom 1.175 面板，收起轨道账号席位在折叠开关上方，0 页面/控制台错误；截图 `tmp/smoke-ui4-hero.png`、`smoke-ui4-account-menu.png`、`smoke-ui4-settings.png`、`smoke-ui4-rail.png`。
 - **附带修复**：Host 会话实例被移除但 durable 行仍在时，客户端在移除帧后重新拉取列表，使仍在列表中的常驻会话恢复可用（`packages/api/session-controller`，新增 `manager.client.spec.ts` 用例）。
 
+### 即梦同步修复与插件化审计（2026-12-21）
+
+- `ui-settings-account` 客户端 `inject` 补 `remote.dreaminaAccount`（rc3 将即梦读取从 `account/getDreaminaAccount` 拆为独立 `dreaminaAccount/getAccount` Remote；此前 Cordis 拒绝 `ctx.remote.dreaminaAccount` 访问，导致初始读取和 Sync 都显示同步失败）。新增 remote-mock 默认响应与 `apply.client.spec.ts` 回归用例；`apply.client.spec` 25/25 通过，隔离浏览器验证即梦卡片加载 675 积分且 Sync 正常。
+- 插件化审计结论：Cordis 加载、槽位与 Host Remote 机制正常；升级问题主要来自个人模块移植时的契约/元数据漂移（重复槽位声明 18 项、Host 错误类未分类 6 项、catalog 元数据缺失、Typert 生成产物陈旧、profile 链接指向旧 checkout、rc3 测试/快照未迁移），详见 PENDING.md「插件化与升级问题审计」。
+
 ### 已知降级 / 待跟进（0.3.0）
 
 - 会话删除的 durable 部分未实现：Host 删除接口会停止 Agent、移出 workspace、发 `removed`、客户端删行，但磁盘上的 Session 日志/投影缓存不删除，重启后该行会回来（完整删除需要 `session-persistence` 增加 delete 抽象）。

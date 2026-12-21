@@ -92,8 +92,9 @@ export const Config: z<Config> = z.object({
  * and install the auto-commit consumer when enabled.
  * @param ctx - Host context with `subprocess`.
  * @param config - Validated bounds.
+ * @returns after `ctx.git` is registered and auto-commit is installed.
  */
-export function apply(ctx: Context, config: Config): void {
+export async function apply(ctx: Context, config: Config): Promise<void> {
   // Validate config bounds.
   for (const [field, value] of [
     ['timeoutMs', config.timeoutMs],
@@ -136,34 +137,31 @@ export function apply(ctx: Context, config: Config): void {
     cleanupAutocommit?.()
   })
 
-  // Resolve the git executable.
-  resolveGitExecutable(ctx, ctx.subprocess, { executable: config.executable }, lifetime.signal).then((executable) => {
-    if (disposed) return
-    if (executable === null) {
-      ctx.logger.info('dsh-git: git executable is not available; git operations will throw GitUnavailableError')
-    }
+  // Resolve the git executable before registering the service so dependents
+  // never observe a missing `git` during startup.
+  const executable = await resolveGitExecutable(ctx, ctx.subprocess, { executable: config.executable }, lifetime.signal)
+  if (disposed) return
+  if (executable === null) {
+    ctx.logger.info('dsh-git: git executable is not available; git operations will throw GitUnavailableError')
+  }
 
-    // The Service base constructor registers `ctx.git`; providing it again throws.
-    new LocalGitService(ctx, {
-      timeoutMs: config.timeoutMs,
-      outputMaxBytes: config.outputMaxBytes,
-      stderrTailBytes: config.stderrTailBytes,
-      terminateGraceMs: config.terminateGraceMs,
-      authorName: config.autoCommit.authorName,
-      authorEmail: config.autoCommit.authorEmail,
-    }, executable)
+  // The Service base constructor registers `ctx.git`; providing it again throws.
+  new LocalGitService(ctx, {
+    timeoutMs: config.timeoutMs,
+    outputMaxBytes: config.outputMaxBytes,
+    stderrTailBytes: config.stderrTailBytes,
+    terminateGraceMs: config.terminateGraceMs,
+    authorName: config.autoCommit.authorName,
+    authorEmail: config.autoCommit.authorEmail,
+  }, executable)
 
-    // Install auto-commit consumer if enabled.
-    if (config.autoCommit.enabled) {
-      cleanupAutocommit = installAutoCommit(ctx, workspaceRegistry!, {
-        ...config.autoCommit,
-        message: config.autoCommit.message ?? 'ai',
-        planAttempts,
-        planTimeoutMs,
-      })
-    }
-  }).catch((error: unknown) => {
-    if (disposed) return
-    ctx.logger.warn(`dsh-git: failed to resolve git executable: ${String(error)}`)
-  })
+  // Install auto-commit consumer if enabled.
+  if (config.autoCommit.enabled) {
+    cleanupAutocommit = installAutoCommit(ctx, workspaceRegistry!, {
+      ...config.autoCommit,
+      message: config.autoCommit.message ?? 'ai',
+      planAttempts,
+      planTimeoutMs,
+    })
+  }
 }

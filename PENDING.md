@@ -12,6 +12,10 @@
 |---|---|---|
 | `packages/client/ui-settings-models` | 已解决（2026-12-21）：刷新模型按钮、runtime-only 提示/加入列表、同步写入已声明列表已接回 | `provider-form.client.spec.tsx` 的 `models refresh` 三例 |
 | `packages/client/ui-model-selection` | 已解决（2026-12-21）：`EffortSlider` 旋钮已接回 rc3 `ModelSelect`（单等级行、未选等级时停靠起点） | `model-select.client.spec.tsx` effort 用例 + `EffortSlider.spec.tsx` |
+| 反馈与遥测 | 已解决（2026-12-21）：删除 `ui-message-feedback`、`feedback/*` 包；`session-telemetry-otel` 改为 DISABLED-only；账号菜单/Header/指令/remotes/bundle/目录与文档引用同步清理 | `ui-commands`、`session-log-export`、`session-telemetry-otel` 测试通过；隔离冒烟 `/` 菜单含「讨论」无「反馈」 |
+| `packages/client/ui-settings-general` | 已解决（2026-12-21）：面板 1200×880 + 内容缩放（`ContentScaler`，800px 设计宽度）+ 个人分区导航图标 + inset 变量 | 隔离冒烟：面板 1200×880、zoom=1.175、9 个分区图标均命中 |
+| `packages/client/ui-sidebar` | 已解决（2026-12-21）：移除品牌行/本地构建号、新建会话行、「更多」/取消固定/行尾内容；顶部行账号席位 + 折叠开关；`sidebar.account` 新增声明 | `ui-sidebar` 107/107；隔离冒烟侧栏快照 `tmp/smoke-ui-sidebar.png` |
+| `+` 菜单与小组件 | 已解决（2026-12-21）：「添加」= file/goal/plan，「指令」= compact/permission/model/export/discussion；插件管理页标题 h3→h2；输入栏 min-height 沿用 rc3 预留行 | `interaction/commands`、`ui-commands`、`ui-plugin-manager`（383/383）通过；`tmp/smoke-ui-slash-menu.png` |
 | `packages/session/session-persistence*` | 会话删除只做 UI + Host 删除接口（停 Agent、移出 workspace、发 removed、客户端删行），磁盘日志/投影缓存不删，重启后回来 | 见 `api/session-controller` README Known Limitations |
 | `packages/client/ui-settings-subagent/tests` | 旧测试（来自上游 rc3）按「默认模型」语义编写，与个人模型池 UI（无 defaultModel/selectDefault）不匹配，未重写 | vitest：controllers/card/apply 多个失败 |
 | `packages/subagent/tool-subagent/tests` | 部分上游测试仍按 rc3 工具注册表旧用法（`tools.restrict()` 需 scoped ctx、重复注册等）编写，未迁移到个人 model-pool/router/orchestration 组合 | vitest：depth-context、list-models、model-selection-settings 等失败 |

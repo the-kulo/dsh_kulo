@@ -49,11 +49,23 @@
 - `ui-settings-models`：Models 页重新提供「刷新模型」按钮（调用 `llm.refreshModels`，汇总新增数量与失败路由），并把刷新发现的模型写回已声明列表的 pi-ai 路由（`syncDiscoveredModels`，容量取端点公布值或路由默认值）；Provider 卡片对运行目录中多出、但存储列表未列的模型显示提示和「加入列表」按钮。`store.ts` 的 `runtimeModels`、`operations.ts` 的 `refreshModels` 沿用升级时已移植的版本。
 - 对应测试已补齐：`provider-form.client.spec.tsx` 增加「models refresh」三例；`model-select.client.spec.tsx` 的 effort 用例改为旋钮语义；`ui-settings-models` 的测试 mock 补上 `remote.models.catalog`。
 
+### 个人 UI 同步第二批（2026-12-21）
+
+按用户确认，把第一批清单外的个人 UI 调整继续接回新版：
+
+- **反馈与遥测移除**：删除 `packages/client/ui-message-feedback`、`packages/feedback/`（`command-feedback`、`message-feedback`）三个包；`packages/session/session-telemetry-otel` 重写为 DISABLED-only 后端（保留旧配置字段以便校验，不再构造 SDK、不再上传）；`ui-settings-account` 移除意见反馈入口、`contact-url`/`contact-config` 与 `contactFormUrl`/`contactSource` 配置；`ui-commands`/`interaction/commands` 移除 `feedback` 内置指令；`session-log-export` 移除 Header 反馈菜单；remotes、bundle 行、tsconfig、`pnpm-lock.yaml`、liveshare 端点分类/可分享目录、`cordis-host-runner`/`cordis-client-runner` 目录与 `dsh-doc` 包清单同步更新；反馈相关测试与 e2e 文件删除或改写。`hero` 标题、账号头像/通知栈等 `ui-settings-account` 个人改造不在本批。
+- **设置面板放大与内容缩放**：`ui-settings-general/SettingsRoot` 的 `ContentScaler` 把内容栏里的页面从 800px 设计宽度按可用宽度等比缩放；面板从 824×800 放大到 1200×880；`--dsh-settings-content-inset` / `--dsh-settings-action-inset` 变量与移动端覆盖接回；`navIcon` 为账号、通用、模型、模型网关、模型池、插件、技能、MCP、Token 用量、Git 等个人分区提供语义图标。
+- **侧栏 chrome 精简**：`ui-sidebar` 移除品牌行（本地构建号徽标、品牌名与品牌新建会话快捷方式）、新建会话行、面板「更多」菜单、取消固定/行尾内容渲染；顶部行改为账号席位 + 折叠开关（`sidebar.account` 席位新增并声明，收起轨道保留鲸鱼标记与角标）；`sidebar.brand.name`、`sidebar.panellist.actions`、`sidebar.panellist.trailing`、`sidebar.session.action` 声明暂留以兼容占用方。对应 `sidebar-root`、`panel-list`、`sidebar-styles`、`sidebar-snapshot` 测试与快照已更新。
+- **指令菜单与小组件样式**：`+` 菜单的「指令」段按 `compact/permission/model/export/discussion` 排列，「添加」段只保留 `file/goal/plan`；`interaction/commands` 内置指令表加入 `discussion` 并移除 `feedback`；`ui-plugin-manager` 分组标题 `h3` → `h2`。输入栏 min-height 个人改动已被 rc3 的 `.root:not(.hero) > .dock` 预留行规则覆盖，保留 rc3 实现。
+- 验证：`build:artifacts` 8/8 gate；`ui-sidebar` 107/107、`ui-plugin-manager` 383/383、`ui-brand-official` 28/28、`session-log-deepseek` 87/87、`interaction/commands` + `ui-commands` + `session-log-export` + `session-telemetry-otel` 全部通过；隔离浏览器冒烟（`tmp/smoke-ui3.mjs`、`tmp/debug-plus.mjs`）确认侧栏无品牌/新会话行、设置面板 1200×880 且缩放 1.175、分区图标齐全、账号菜单无反馈项、Models 页有「刷新模型」、`/` 菜单含「讨论」且无「反馈」、0 页面/控制台错误。
+
 ### 已知降级 / 待跟进（0.3.0）
 
 - 会话删除的 durable 部分未实现：Host 删除接口会停止 Agent、移出 workspace、发 `removed`、客户端删行，但磁盘上的 Session 日志/投影缓存不删除，重启后该行会回来（完整删除需要 `session-persistence` 增加 delete 抽象）。
 - 构建类型检查聚合已排除 tests（`tsconfig.host.json` / `tsconfig.client.json`），测试文件保留供 vitest 使用；部分上游测试与个人 API 改造不匹配，未逐一迁移（见 PENDING.md）。
 - `ui-settings-subagent` 旧测试仍按上游「默认模型」语义编写，与个人模型池 UI 不匹配（待重写）。
+- 以下旧个人 UI 调整尚未接回：空态 hero 标题与鲸鱼动画（`EmptyHero`）、账号菜单移到侧栏顶部并使用个人头像/通知栈（`sidebar.account` 占用与 `AccountNoticeStack`）、`ui-settings-account` 其余自定义文案/尺寸；`docs/subsystems/feedback.md`、`docs/config-catalog.md`、`apps/cli/reference/README.md` 等文档/归档 notes 仍提到已移除的反馈与 OTel 上传。
+- 3080 上运行的 `dsh web` 进程仍是改前启动的 Host 组合：刷新页面能拿到新客户端 bundle，但反馈指令/遥测行/旧客户端缓存等 Host 侧改动需重启 `dsh web` 才完全一致（未重启）。
 
 ## 定制功能模块
 

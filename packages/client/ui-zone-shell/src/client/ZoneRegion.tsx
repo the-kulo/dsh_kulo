@@ -21,7 +21,7 @@ export function ZoneRegion({
 }: PropsRuntime<'sidebar.workspaces'> & { renderSlot: ZoneRegionRenderSlot }) {
   const owner: ZoneOwnerProps = { wide, expandSidebar, renderSlot }
   return (
-    <div className={css.root}>
+    <div className={clsx(css.root, !wide && css.rail)}>
       <div className={clsx(css.zones, !wide && css.railZones)}>
         {renderSlot('sidebar.workspaces.zone', owner)}
       </div>

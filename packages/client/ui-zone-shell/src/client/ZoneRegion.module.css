@@ -12,6 +12,19 @@
   padding-right: var(--dsh-session-list-edge-inset);
 }
 
+/* The sidebar shell seats this region in a max-content grid row, so an
+   auto-height flex basis collapses to zero and hides every zone body. One
+   shell viewport from the shell's size container gives the expanded zone a
+   definite height to share; the rail keeps flex growth. */
+.root:not(.rail) {
+  flex: none;
+  height: 100cqh;
+}
+
+.rail {
+  flex: 1 1 0;
+}
+
 .zones {
   flex: 1 1 0;
   min-height: 0;

@@ -107,6 +107,10 @@ function scriptedFace(options: {
   /** Routes the adapter reports as hand-declared; the rest come back as shipped. */
   declaredRoutes?: readonly string[]
   discover?: ReturnType<typeof vi.fn>
+  /** Runtime model catalog answer; empty by default. */
+  catalog?: ReturnType<typeof vi.fn>
+  /** Runtime model refresh answer; no routes by default. */
+  refresh?: ReturnType<typeof vi.fn>
   mutate?: ReturnType<typeof vi.fn>
   set?: ReturnType<typeof vi.fn>
 } = {}) {
@@ -115,6 +119,8 @@ function scriptedFace(options: {
   }
   const namespace = piAiNamespace(providers, options.userProviders ?? providers, options.baseProviders ?? {})
   const discover = options.discover ?? vi.fn(() => Promise.resolve(ok([])))
+  const catalog = options.catalog ?? vi.fn(() => Promise.resolve(ok({ groups: [] })))
+  const refresh = options.refresh ?? vi.fn(() => Promise.resolve(ok([])))
   const mutate = options.mutate ?? vi.fn(() => Promise.resolve(remoteOk(namespace)))
   const set = options.set ?? vi.fn(() => Promise.resolve(remoteOk(undefined)))
   const face = {
@@ -132,6 +138,11 @@ function scriptedFace(options: {
         })),
       ))),
       discoverModels: discover,
+      refreshModels: refresh,
+    },
+    models: {
+      initializeDefaultModel: async () => ({ ok: true, value: undefined }),
+      catalog,
     },
     settings: {
       describe: vi.fn(() => Promise.resolve(remoteOk({ writable: true, namespaces: [namespace] }))),
@@ -145,7 +156,7 @@ function scriptedFace(options: {
       unset: vi.fn(),
     },
   }
-  return { face, discover, mutate, set, namespace }
+  return { face, discover, catalog, refresh, mutate, set, namespace }
 }
 
 type PageContext = ConstructorParameters<typeof ModelsSettingsStore>[0]
@@ -159,9 +170,7 @@ const contexts = new WeakMap<object, PageContext>()
 function ctxWith(face: object): PageContext {
   const existing = contexts.get(face)
   if (existing !== undefined) return existing
-  const ctx = Object.assign(new Context(), { remote: { ...face,
-    models: { initializeDefaultModel: async () => ({ ok: true, value: undefined }) },
-  } })
+  const ctx = Object.assign(new Context(), { remote: { ...face } })
   contexts.set(face, ctx)
   return ctx
 }
@@ -2358,5 +2367,79 @@ describe('API key field', () => {
     await waitFor(() => { expect(mutate).toHaveBeenCalledOnce() })
     await waitFor(() => { expect(load).toHaveBeenCalledOnce() })
     expect(screen.queryByRole('textbox', { name: en.customRoute })).toBeNull()
+  })
+})
+
+describe('models refresh', () => {
+  const route = (): Record<string, JsonValue> => ({
+    apiKeyEnv: 'OPENAI_API_KEY',
+    baseURL: 'https://proxy.example/v1',
+    defaultContextWindow: 32_000,
+    defaultMaxTokens: 16_000,
+    models: [{ id: 'kept' }],
+  })
+
+  it('refreshes the runtime catalog and writes the discovered models into a declared list', async () => {
+    const openai = route()
+    const mutate = vi.fn(() => Promise.resolve(remoteOk(piAiNamespace({ openai }, { openai }, {}))))
+    const refresh = vi.fn(() => Promise.resolve(ok([
+      { provider: 'openai', status: 'refreshed', added: 2 },
+    ])))
+    const catalog = vi.fn(() => Promise.resolve(ok({
+      groups: [{ id: 'openai', models: [{ id: 'kept' }, { id: 'new-one' }, { id: 'new-two' }] }],
+    })))
+    const discover = vi.fn(() => Promise.resolve(ok([
+      { id: 'new-one', name: 'New One', contextWindow: 64_000, maxTokens: 32_000 },
+      { id: 'new-two' },
+    ])))
+    await mountSection({ providers: { openai }, catalog, refresh, discover, mutate })
+
+    fireEvent.click(screen.getByRole('button', { name: en.refreshModels }))
+    await waitFor(() => { expect(screen.getByText('Added 2 model(s).')).toBeTruthy() })
+    expect(refresh).toHaveBeenCalledOnce()
+    // One write per namespace: only the newly advertised ids are added, the
+    // stored row keeps its own fields, and capacities come from the listing or
+    // the route defaults.
+    expect(firstMutate(mutate).ops).toEqual([{
+      op: 'set',
+      path: ['providers', 'openai', 'models'],
+      value: [
+        { id: 'kept', contextWindow: 32_000, maxTokens: 16_000 },
+        { id: 'new-one', name: 'New One', contextWindow: 64_000, maxTokens: 32_000 },
+        { id: 'new-two', contextWindow: 32_000, maxTokens: 16_000 },
+      ],
+    }])
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('reports a route the refresh failed and keeps the button usable', async () => {
+    const refresh = vi.fn(() => Promise.resolve(ok([
+      { provider: 'openai', status: 'failed', added: 0, reason: 'endpoint refused' },
+    ])))
+    await mountSection({ refresh })
+
+    fireEvent.click(screen.getByRole('button', { name: en.refreshModels }))
+    await waitFor(() => { expect(screen.getByText('openai: endpoint refused')).toBeTruthy() })
+    expect(buttonNamed(en.refreshModels).disabled).toBe(false)
+  })
+
+  it('adds runtime-only models to the list from the provider card', async () => {
+    const openai = route()
+    const mutate = vi.fn(() => Promise.resolve(remoteOk(piAiNamespace({ openai }, { openai }, {}))))
+    const catalog = vi.fn(() => Promise.resolve(ok({
+      groups: [{ id: 'openai', models: [{ id: 'kept' }, { id: 'listed-only' }] }],
+    })))
+    await mountSection({ providers: { openai }, catalog, mutate })
+
+    openRow('openai')
+    expect(screen.getByText(en.runtimeOnlyModels.replace('{models}', 'listed-only'))).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: en.runtimeOnlyAdd }))
+    expect(screen.queryByText(en.runtimeOnlyModels.replace('{models}', 'listed-only'))).toBeNull()
+    fireEvent.click(screen.getByText(en.apply))
+    await waitFor(() => { expect(mutate).toHaveBeenCalled() })
+    expect(firstMutate(mutate).ops[0]?.value).toEqual([
+      { id: 'kept' },
+      { id: 'listed-only', contextWindow: 32_000, maxTokens: 16_000 },
+    ])
   })
 })

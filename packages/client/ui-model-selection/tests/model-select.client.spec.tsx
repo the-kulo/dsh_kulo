@@ -211,7 +211,7 @@ describe('ModelSelect catalog badges', () => {
 })
 
 describe('ModelSelect reasoning effort', () => {
-  it('renders effort names without descriptions and submits the effort as part of the session selection', async () => {
+  it('shows the model levels on the effort dial and submits the chosen level', async () => {
     const directory = createSnapshotStore<ModelDirectoryState>(state())
     const select = vi.fn(async (selection: ModelSelection) => {
       directory.set(state({ current: selection }))
@@ -231,11 +231,19 @@ describe('ModelSelect reasoning effort', () => {
     })
     fireEvent.click(trigger)
     fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
-    expect(screen.getAllByRole('menuitemradio').map(item => item.textContent))
-      .toEqual(['Low', 'High', 'Max'])
+    // The pane is a dial over the model's levels, opened on the effort in use:
+    // Low, High (default, selected) and Max; no provider-default stop and no
+    // row descriptions.
+    const slider = screen.getByRole('slider', { name: '推理等级' })
+    expect(slider.getAttribute('aria-valuemin')).toBe('0')
+    expect(slider.getAttribute('aria-valuemax')).toBe('2')
+    expect(slider.getAttribute('aria-valuenow')).toBe('1')
+    expect(slider.getAttribute('aria-valuetext')).toBe('High')
+    expect(screen.queryByRole('menuitemradio')).toBeNull()
     expect(screen.queryByText('Largest budget')).toBeNull()
+    expect(screen.getByRole('group', { name: '推理等级' })).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /Max/ }))
+    fireEvent.keyDown(slider, { key: 'ArrowRight' })
     await waitFor(() => {
       expect(select).toHaveBeenCalledWith({
         provider: 'deepseek-official',
@@ -247,7 +255,7 @@ describe('ModelSelect reasoning effort', () => {
     })
   })
 
-  it('offers provider default only when the adapter does not configure a model default', () => {
+  it('keeps a single checkable row for a one-level model and no provider-default stop', () => {
     const directory = createSnapshotStore(state({
       groups: [{
         id: 'provider',
@@ -273,8 +281,44 @@ describe('ModelSelect reasoning effort', () => {
       name: '选择模型，当前 Model，推理等级 默认',
     }))
     fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
-    expect(screen.getAllByRole('menuitemradio').map(item => item.textContent))
-      .toEqual(['默认', 'Standard'])
+    const rows = screen.getAllByRole('menuitemradio')
+    expect(rows.map(item => item.textContent)).toEqual(['Standard'])
+    expect(rows[0]!.getAttribute('aria-checked')).toBe('false')
+    expect(screen.queryByRole('slider')).toBeNull()
+  })
+
+  it('rests the dial when the adapter configures no model default and the session chose none', () => {
+    const directory = createSnapshotStore(state({
+      groups: [{
+        id: 'provider',
+        name: 'Provider',
+        models: [{
+          id: 'model',
+          name: 'Model',
+          reasoning: { efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }] },
+        }],
+      }],
+      current: { provider: 'provider', model: 'model' },
+    }))
+    const select = vi.fn().mockResolvedValue({ ok: true, value: undefined })
+    render(<ModelSelect {...responsiveHooks()} renderSlot={renderLabel}
+      locked={false}
+      available
+      directory={directory}
+      load={vi.fn()} resolveText={resolveText}
+      select={select}
+      t={t}
+    />)
+
+    fireEvent.click(screen.getByRole('button', {
+      name: '选择模型，当前 Model，推理等级 默认',
+    }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
+    const slider = screen.getByRole('slider', { name: '推理等级' })
+    expect(slider.getAttribute('aria-valuemax')).toBe('1')
+    expect(slider.getAttribute('aria-valuetext')).toBe('默认')
+    fireEvent.keyDown(slider, { key: 'ArrowRight' })
+    expect(select).toHaveBeenCalledWith({ provider: 'provider', model: 'model', reasoningEffort: 'low' })
   })
 
   const withOff = (provider: string, defaultEffort: string): ModelDirectoryState['groups'] => [{
@@ -291,14 +335,15 @@ describe('ModelSelect reasoning effort', () => {
   }]
 
   it.each([
-    { provider: 'deepseek-official', defaultEffort: 'high', rows: ['Low', 'High'] },
-    { provider: 'deepseek-account', defaultEffort: 'high', rows: ['Low', 'High'] },
-    { provider: 'deepseek-official', defaultEffort: 'off', rows: ['Off', 'Low', 'High'] },
-    { provider: 'gateway', defaultEffort: 'high', rows: ['Off', 'Low', 'High'] },
-  ])('lists $rows for $provider with the model default $defaultEffort', ({ provider, defaultEffort, rows }) => {
+    { provider: 'deepseek-official', defaultEffort: 'high', offered: ['low', 'high'] },
+    { provider: 'deepseek-account', defaultEffort: 'high', offered: ['low', 'high'] },
+    { provider: 'deepseek-official', defaultEffort: 'off', offered: ['off', 'low', 'high'] },
+    { provider: 'gateway', defaultEffort: 'high', offered: ['off', 'low', 'high'] },
+  ])('offers $offered on the effort dial for $provider with the model default $defaultEffort', ({ provider, defaultEffort, offered }) => {
     const directory = createSnapshotStore(state({
       groups: withOff(provider, defaultEffort),
-      current: { provider, model: 'model' },
+      // Open on the first offered stop so the dial reports the listed levels.
+      current: { provider, model: 'model', reasoningEffort: offered[0]! },
     }))
     render(<ModelSelect {...responsiveHooks()} renderSlot={renderLabel}
       locked={false}
@@ -311,10 +356,13 @@ describe('ModelSelect reasoning effort', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /^选择模型/ }))
     fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
-    expect(screen.getAllByRole('menuitemradio').map(item => item.textContent)).toEqual(rows)
+    const slider = screen.getByRole('slider', { name: '推理等级' })
+    expect(slider.getAttribute('aria-valuemax')).toBe(String(offered.length - 1))
+    expect(slider.getAttribute('aria-valuenow')).toBe('0')
+    expect(slider.getAttribute('aria-valuetext')).toBe(offered[0]!.replace(/^./, first => first.toUpperCase()))
   })
 
-  it('names a saved off selection on a DeepSeek route without listing it', () => {
+  it('names a saved off selection on a DeepSeek route while the dial rests without listing it', () => {
     const directory = createSnapshotStore(state({
       groups: withOff('deepseek-official', 'high'),
       current: { provider: 'deepseek-official', model: 'model', reasoningEffort: 'off' },
@@ -330,9 +378,10 @@ describe('ModelSelect reasoning effort', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '选择模型，当前 Model，推理等级 Off' }))
     fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
-    const rows = screen.getAllByRole('menuitemradio')
-    expect(rows.map(item => item.textContent)).toEqual(['Low', 'High'])
-    expect(rows.map(item => item.getAttribute('aria-checked'))).toEqual(['false', 'false'])
+    const slider = screen.getByRole('slider', { name: '推理等级' })
+    expect(slider.getAttribute('aria-valuemax')).toBe('1')
+    expect(slider.getAttribute('aria-valuetext')).toBe('默认')
+    expect(screen.queryByRole('menuitemradio')).toBeNull()
   })
 
   it('opens model choices without exposing a saved route absent from the catalog', () => {
@@ -495,7 +544,7 @@ describe('ModelSelect reasoning effort', () => {
     expect(trigger.getAttribute('aria-busy')).toBe('false')
   })
 
-  it('spins on the chosen effort row only', () => {
+  it('locks the effort dial while the chosen level is in flight', () => {
     const directory = createSnapshotStore<ModelDirectoryState>(state())
     const select = vi.fn((selection: ModelSelection) => {
       directory.set(state({ status: 'selecting', pending: selection }))
@@ -506,10 +555,11 @@ describe('ModelSelect reasoning effort', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /选择模型|当前/ }))
     fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /Max/ }))
-    expect(screen.getAllByRole('menuitemradio')
-      .filter(row => row.querySelector('[data-state="ongoing"]') !== null)
-      .map(row => row.textContent)).toEqual(['Max'])
+    const slider = screen.getByRole('slider', { name: '推理等级' })
+    fireEvent.keyDown(slider, { key: 'ArrowRight' })
+    expect(screen.getByRole('slider', { name: '推理等级' }).getAttribute('aria-disabled')).toBe('true')
+    expect(screen.getByRole('slider', { name: '推理等级' }).getAttribute('tabindex')).toBe('-1')
+    expect(document.querySelector('[data-state="ongoing"]')).not.toBeNull()
   })
 
   it('anchors the body portal with CSS and closes only on truly-outside mousedown', () => {
@@ -594,12 +644,11 @@ describe('ModelSelect keyboard walk', () => {
       fireEvent.keyDown(modelCell, { key: 'ArrowDown' })
       expect(document.activeElement).toBe(effortCell)
       fireEvent.keyDown(effortCell, { key: 'Tab' })
-      const high = screen.getByRole('menuitemradio', { name: 'High' })
-      const max = screen.getByRole('menuitemradio', { name: /Max/ })
-      expect(document.activeElement).toBe(high)
-      fireEvent.keyDown(high, { key: 'ArrowDown' })
-      expect(document.activeElement).toBe(max)
-      fireEvent.keyDown(max, { key: 'Escape' })
+      // The effort pane's one focus stop is its dial; a mobile Tab does not
+      // jump into the model search field.
+      const slider = screen.getByRole('slider', { name: '推理等级' })
+      expect(document.activeElement).toBe(slider)
+      fireEvent.keyDown(slider, { key: 'Escape' })
 
       const restoredEffortCell = screen.getByRole('menuitem', { name: /推理等级/ })
       expect(document.activeElement).toBe(restoredEffortCell)
@@ -626,9 +675,9 @@ describe('ModelSelect keyboard walk', () => {
     },
   )
 
-  it.each(['model', 'effort'])('prevents button mousedown defaults in the %s pane without selecting it', (pane) => {
+  it('prevents button mousedown defaults in the model pane without selecting it', () => {
     const select = mountOpen()
-    const cell = screen.getByRole('menuitem', { name: pane === 'model' ? /^模型/ : /推理等级/ })
+    const cell = screen.getByRole('menuitem', { name: /^模型/ })
     expect(fireEvent.mouseDown(cell.firstElementChild!)).toBe(false)
     fireEvent.click(cell)
     const rows = screen.getAllByRole('menuitemradio')
@@ -637,7 +686,7 @@ describe('ModelSelect keyboard walk', () => {
     fireEvent.mouseUp(screen.getByRole('menu'))
     expect(select).not.toHaveBeenCalled()
     fireEvent.keyDown(focused!, { key: 'Escape' })
-    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: pane === 'model' ? /^模型/ : /推理等级/ }))
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: /^模型/ }))
   })
 
   it('keeps focus and the card open when non-focusable model pane content is pressed', () => {
@@ -682,7 +731,7 @@ describe('ModelSelect keyboard walk', () => {
     expect(select).toHaveBeenCalledWith({ provider: 'deepseek-official', model: 'model-2' })
   })
 
-  it('↑↓ walk the rows of the shown pane, wrapping, and stay open', () => {
+  it('↑↓ walk the root cells, and a drilled pane opens on its dial', () => {
     mountOpen()
     // The trigger holds focus while the menu opens: the first forward step
     // enters at the first cell instead of skipping it. false = preventDefault ran.
@@ -691,26 +740,32 @@ describe('ModelSelect keyboard walk', () => {
     expect(document.activeElement).toBe(cells[0])
 
     fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
-    const rows = screen.getAllByRole('menuitemradio')
-    expect(rows.map(row => row.textContent)).toEqual(['Low', 'High', 'Max'])
-    // The pane opens on its checked row, so walking starts from High.
-    fireEvent.keyDown(rows[1]!, { key: 'ArrowDown' })
-    expect(document.activeElement).toBe(rows[2])
-    fireEvent.keyDown(rows[2]!, { key: 'ArrowDown' }) // wraps to the top
-    expect(document.activeElement).toBe(rows[0])
-    fireEvent.keyDown(rows[0]!, { key: 'ArrowUp' }) // wraps to the bottom
-    expect(document.activeElement).toBe(rows[2])
-    expect(screen.getByRole('menu')).toBeTruthy()
+    const slider = screen.getByRole('slider', { name: '推理等级' })
+    // The pane opens on its dial, at the effort in use, and stays open.
+    expect(document.activeElement).toBe(slider)
+    expect(slider.getAttribute('aria-valuenow')).toBe('1')
+    expect(slider.getAttribute('aria-valuetext')).toBe('High')
+    expect(screen.getByRole('group', { name: '推理等级' })).toBeTruthy()
   })
 
   it('Tab settles the focused row like Enter and closes the menu', async () => {
-    const select = mountOpen()
-    fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
+    const select = vi.fn().mockResolvedValue({ ok: true, value: undefined })
+    render(<ModelSelect {...responsiveHooks()} renderSlot={renderLabel}
+      locked={false}
+      available
+      directory={createSnapshotStore(state({ groups: modelGroups(2) }))}
+      load={vi.fn()} resolveText={resolveText}
+      select={select}
+      t={t}
+    />)
+    fireEvent.click(screen.getByRole('button', { name: /选择模型/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /^模型/ }))
     const rows = screen.getAllByRole('menuitemradio')
-    fireEvent.keyDown(rows[1]!, { key: 'ArrowDown' }) // High → Max
-    expect(fireEvent.keyDown(rows[2]!, { key: 'Tab' })).toBe(false)
+    fireEvent.keyDown(rows[0]!, { key: 'ArrowDown' }) // current model → model-2
+    expect(document.activeElement).toBe(rows[1])
+    expect(fireEvent.keyDown(rows[1]!, { key: 'Tab' })).toBe(false)
     expect(select).toHaveBeenCalledWith({
-      provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: 'max',
+      provider: 'deepseek-official', model: 'model-2',
     })
     await waitFor(() => { expect(screen.queryByRole('menu')).toBeNull() })
   })
@@ -718,8 +773,8 @@ describe('ModelSelect keyboard walk', () => {
   it('Shift+Tab leaves a drilled pane and then closes, like Escape', () => {
     mountOpen()
     fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
-    const rows = screen.getAllByRole('menuitemradio')
-    expect(fireEvent.keyDown(rows[0]!, { key: 'Tab', shiftKey: true })).toBe(false)
+    const slider = screen.getByRole('slider', { name: '推理等级' })
+    expect(fireEvent.keyDown(slider, { key: 'Tab', shiftKey: true })).toBe(false)
     // Back on the drilled cell, then closed on the second press.
     const cells = screen.getAllByRole('menuitem')
     expect(document.activeElement).toBe(cells[1])
@@ -760,14 +815,12 @@ describe('ModelSelect keyboard walk', () => {
   it('hands a drilled pane the focus its unmounted cell left behind, on the value in use', () => {
     mountOpen()
     fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
-    const rows = screen.getAllByRole('menuitemradio')
-    // The fixture's model defaults to the High effort: the checked row is where
-    // the keyboard lands, not the top of the list.
-    expect(rows[1]!.getAttribute('aria-checked')).toBe('true')
-    expect(document.activeElement).toBe(rows[1])
-    // The walk continues from there.
-    fireEvent.keyDown(rows[1]!, { key: 'ArrowDown' })
-    expect(document.activeElement).toBe(rows[2])
+    // The fixture's model defaults to the High effort: the dial opens there,
+    // not at the start of the track, and takes the keyboard.
+    const slider = screen.getByRole('slider', { name: '推理等级' })
+    expect(slider.getAttribute('aria-valuenow')).toBe('1')
+    expect(slider.getAttribute('aria-valuetext')).toBe('High')
+    expect(document.activeElement).toBe(slider)
   })
 
   it('keeps the card navigable when a pane has no rows, and leaves a retry its Tab', () => {
@@ -812,8 +865,8 @@ describe('ModelSelect keyboard walk', () => {
   it('Escape returns to the root pane with the keyboard on the cell that drilled in', () => {
     mountOpen()
     fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
-    const rows = screen.getAllByRole('menuitemradio')
-    fireEvent.keyDown(rows[0]!, { key: 'Escape' })
+    const slider = screen.getByRole('slider', { name: '推理等级' })
+    fireEvent.keyDown(slider, { key: 'Escape' })
     // The root pane is back with its two cells.
     const cells = screen.getAllByRole('menuitem')
     // Back on the drilled cell, so the next keystroke still reaches the menu.

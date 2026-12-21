@@ -12,8 +12,6 @@ DeepSeek Harness（`dsh`）是由 [DeepSeek AI](https://deepseek.com) 开发的�
 
 DeepSeek Harness 处于 _开发者预览_ 阶段，正在快速迭代。**未来将出现破坏兼容性的变更。**
 
-运行本项目前，请阅读[安全说明](SAFETY.zh.md)。
-
 <a id="run"></a>
 
 ## 运行
@@ -64,10 +62,6 @@ pnpm dsh web
     </tr>
   </tbody>
 </table>
-
-## 参与贡献
-
-参见 [CONTRIBUTING.md](CONTRIBUTING.zh.md)。
 
 ## 开发
 

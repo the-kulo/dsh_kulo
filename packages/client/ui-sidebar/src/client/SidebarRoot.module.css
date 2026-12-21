@@ -256,13 +256,25 @@
   flex: none;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 8px;
-  height: 60px;
-  padding: 8px 0 8px 8px;
-  margin-bottom: 0;
+  height: 48px;
+  padding: 6px 0 6px 4px;
+  margin-bottom: 4px;
   box-sizing: border-box;
   overflow: hidden;
+}
+
+/* Top account seat: the launcher sits at the left edge beside the collapse
+   toggle. Unoccupied, the row keeps the toggle at the right edge. */
+.accountSeat {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+
+.collapsed .accountSeat {
+  order: 1;
 }
 
 .collapsed .logoRow {
@@ -685,7 +697,6 @@
   width: 100%;
   margin: 0;
   border-inline: 0;
-  padding-right: 38px;
   background: transparent;
 }
 
@@ -748,7 +759,6 @@
   /* The unpin action shows only while its row is hovered or holds keyboard focus, so trailing content rests in the
      action's place, as a Session row's time rests in the place of its actions: its trailing edge is the unpin glyph's,
      7px from the row's, and its box fills the rest of the 38px the row keeps for the action. */
-  .panelEntryWide .panelRow { padding-right: 7px; }
   .panelEntryWide .panelTrailing {
     justify-content: flex-end;
     min-width: 31px;

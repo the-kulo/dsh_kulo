@@ -65,11 +65,12 @@ export class SessionCorpus {
     const persisted = persistence === undefined ? [] : await listPersisted(persistence, signal)
     signal?.throwIfAborted()
     const records = new Map<SessionId, SessionRecord>()
-    for (const { header, formatStatus } of persisted) {
+    for (const { header, formatStatus, revision } of persisted) {
       records.set(header.id, {
         header: structuredClone(header),
         live: false,
         persisted: true,
+        revision,
         ...(formatStatus === undefined ? {} : { formatStatus }),
       })
     }
@@ -81,6 +82,7 @@ export class SessionCorpus {
         live: true,
         persisted: durable !== undefined,
         formatStatus: 'current',
+        ...(durable?.revision === undefined ? {} : { revision: durable.revision }),
       })
     }
     return [...records.values()].sort(compareSessions)

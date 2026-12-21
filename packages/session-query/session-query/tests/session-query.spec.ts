@@ -572,7 +572,7 @@ describe('session-query exact reads', () => {
     await expect(ctx.sessionQuery.readTitle(shared.id)).resolves.toMatchObject({
       title: 'Live title', eventSeq: 0,
     })
-    expect(Object.keys((await ctx.sessionQuery.listSessions())[0]!)).toEqual(['header', 'live', 'persisted', 'formatStatus'])
+    expect(Object.keys((await ctx.sessionQuery.listSessions())[0]!)).toEqual(['header', 'live', 'persisted', 'formatStatus', 'revision'])
   })
 
   it('batches unique persisted title observations through one cancellable corpus scan', async () => {
@@ -985,6 +985,7 @@ describe('session-query exact reads', () => {
       header: durable,
       live: false,
       persisted: true,
+      revision: 'events:1',
     }])
 
     const surfaces: SessionEventSurface[] = ['current']

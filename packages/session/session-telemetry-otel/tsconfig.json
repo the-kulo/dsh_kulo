@@ -18,31 +18,7 @@
       "path": "../../../vendor/schemastery"
     },
     {
-      "path": "../../core/session"
-    },
-    {
-      "path": "../../core/session-store"
-    },
-    {
-      "path": "../../feedback/command-feedback"
-    },
-    {
-      "path": "../../feedback/message-feedback"
-    },
-    {
-      "path": "../../llm/llm"
-    },
-    {
       "path": "../session-telemetry"
-    },
-    {
-      "path": "../../identity/anonymous-user-id"
-    },
-    {
-      "path": "../../telemetry/otel"
-    },
-    {
-      "path": "../../telemetry/host-environment"
     }
   ]
 }

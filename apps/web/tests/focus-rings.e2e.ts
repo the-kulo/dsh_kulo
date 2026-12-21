@@ -211,8 +211,7 @@ async function compileFixture(): Promise<{ script: string; css: string }> {
     import ${source('ui-theme/src/styles/focus.css')}
     import ${source('ui-theme/src/styles/gradient-shadow-text.css')}
     import triggerCss from ${source('ui-permission-presets/src/client/PermissionSelect.module.css')}
-    import feedbackCss from ${source('ui-message-feedback/src/client/FeedbackDialog.module.css')}
-    import workflowCss from ${source('ui-workflow-run/src/client/WorkflowRunPanel.module.css')}
+import workflowCss from ${source('ui-workflow-run/src/client/WorkflowRunPanel.module.css')}
     import cardCss from ${source('ui-primitives/src/client/HoverCard.module.css')}
     import pillCss from ${source('ui-primitives/src/client/Pill.module.css')}
     import trajectoryCss from ${source('ui-trajectory/src/client/TrajectoryTable.module.css')}
@@ -230,7 +229,7 @@ async function compileFixture(): Promise<{ script: string; css: string }> {
         <Menu open={open} autoFocus onClose={() => setOpen(false)}
           anchor={<button className={triggerCss.trigger} onClick={() => setOpen(!open)}>Open menu</button>}
           items={[{ id: 'first', label: 'First item' }, { id: 'last', label: 'Last item' }]} />
-        <textarea aria-label="Feedback" className={feedbackCss.detail} />
+  <textarea aria-label="Feedback" />
         <button aria-label="Workflow member" className={workflowCss.memberButton}>
           <span data-member-ring className={workflowCss.memberLabelWrap}>
             <span className={workflowCss.memberLabel}>Member</span>

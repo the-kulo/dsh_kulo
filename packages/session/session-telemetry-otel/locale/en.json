@@ -1,5 +1,6 @@
 {
   "meta": {
-    "title": "session-telemetry-otel"
+    "title": "session-telemetry-otel",
+    "description": "Registers the sessionTelemetry service as DISABLED-only; no Session content is exported."
   }
 }

@@ -9,5 +9,7 @@
         env:
           UV_PYTHON_PREFERENCE: only-managed
           UV_DEFAULT_INDEX: 'https://pypi.tuna.tsinghua.edu.cn/simple'
+          HTTP_PROXY: 'http://127.0.0.1:7890'
+          HTTPS_PROXY: 'http://127.0.0.1:7890'
         startupTimeoutMs: 120000
         failOnStartupError: true

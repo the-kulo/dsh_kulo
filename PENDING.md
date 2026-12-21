@@ -3,15 +3,15 @@
 本文件是**专门的跟进清单**，记录测试/排查中发现、但本轮**尚未修改**的项，按项目结构分区。
 每条含：位置、问题、证据。CSS Modules 的哈希类名只能定位到包，标 `推断` 的需按语义类名再确认。
 
-- 最后更新：2026-12-21（0.3.0-rc.3 升级）
+- 最后更新：2026-12-21（0.3.0-rc.3 升级 + UI 回归）
 - 关联：`tmp/test-reports/SUMMARY.md`（测试总结）、`tmp/test-reports/<domain>/`（各域证据）
 
 ## 0.3.0-rc.3 升级待跟进
 
 | 位置 | 问题 | 证据 |
 |---|---|---|
-| `packages/client/ui-settings-models` | 「刷新模型」按钮 / runtime-only 模型提示 UI 未接回（API 层已就绪：`llm.refreshModels`、`operations.refreshModels`、`store.runtimeModels`） | 本轮只恢复上游 `ModelsSection`/`ProviderEditor` |
-| `packages/client/ui-model-selection` | 个人版推理强度滑块未接回 rc3 新 `ModelSelect`（`EffortSlider.tsx` 文件保留，无引用） | model-select 相关旧测试已删两个文件 |
+| `packages/client/ui-settings-models` | 已解决（2026-12-21）：刷新模型按钮、runtime-only 提示/加入列表、同步写入已声明列表已接回 | `provider-form.client.spec.tsx` 的 `models refresh` 三例 |
+| `packages/client/ui-model-selection` | 已解决（2026-12-21）：`EffortSlider` 旋钮已接回 rc3 `ModelSelect`（单等级行、未选等级时停靠起点） | `model-select.client.spec.tsx` effort 用例 + `EffortSlider.spec.tsx` |
 | `packages/session/session-persistence*` | 会话删除只做 UI + Host 删除接口（停 Agent、移出 workspace、发 removed、客户端删行），磁盘日志/投影缓存不删，重启后回来 | 见 `api/session-controller` README Known Limitations |
 | `packages/client/ui-settings-subagent/tests` | 旧测试（来自上游 rc3）按「默认模型」语义编写，与个人模型池 UI（无 defaultModel/selectDefault）不匹配，未重写 | vitest：controllers/card/apply 多个失败 |
 | `packages/subagent/tool-subagent/tests` | 部分上游测试仍按 rc3 工具注册表旧用法（`tools.restrict()` 需 scoped ctx、重复注册等）编写，未迁移到个人 model-pool/router/orchestration 组合 | vitest：depth-context、list-models、model-selection-settings 等失败 |

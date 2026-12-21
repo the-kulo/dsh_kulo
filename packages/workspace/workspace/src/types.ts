@@ -161,6 +161,15 @@ export interface Workspace {
   setGitAutoPush(autoPush: boolean): Promise<void>
 
   /**
+   * Update only the remote URL of an existing binding; rejects when the
+   * workspace is unbound. The promotion chain, the active branch, the
+   * commit/push policies, and `boundAt` stay untouched — unlike `bindGit`,
+   * no repository command runs and no branch is checked out.
+   * @param remote - New remote URL.
+   */
+  setGitRemote(remote: string): Promise<void>
+
+  /**
    * Replace the promotion chain; rejects when the workspace is unbound. The
    * active branch is kept when it remains on the chain, else the first entry.
    * @param branches - ordered promotion chain.

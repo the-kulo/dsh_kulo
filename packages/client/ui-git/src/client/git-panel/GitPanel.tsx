@@ -126,7 +126,7 @@ function TreeNode({
           className={css.row}
           aria-expanded={hasChildren ? open : undefined}
           tabIndex={node.path === activePath ? 0 : -1}
-          ref={el => { registerRow(node.path, el) }}
+          ref={(el) => { registerRow(node.path, el) }}
           onFocus={() => { onRowFocus(node.path) }}
           onClick={() => { if (hasChildren) onToggle(node.path) }}
         >
@@ -167,7 +167,7 @@ function TreeNode({
         role="treeitem"
         className={css.row}
         tabIndex={node.path === activePath ? 0 : -1}
-        ref={el => { registerRow(node.path, el) }}
+        ref={(el) => { registerRow(node.path, el) }}
         onFocus={() => { onRowFocus(node.path) }}
       >
         {node.staged && <span className={css.stagedDot} title={t('staged')} />}
@@ -248,7 +248,7 @@ function UnboundForm({ gitPanel, error, t }: {
             type="text"
             value={remote}
             placeholder={t('unbound.remotePlaceholder')}
-            onChange={e => { setRemote(e.target.value) }}
+            onChange={(e) => { setRemote(e.target.value) }}
             disabled={busy}
           />
         </div>
@@ -260,7 +260,7 @@ function UnboundForm({ gitPanel, error, t }: {
             type="text"
             value={chain}
             placeholder={t('unbound.branchChainPlaceholder')}
-            onChange={e => { setChain(e.target.value) }}
+            onChange={(e) => { setChain(e.target.value) }}
             disabled={busy}
           />
           <p className={css.hint}>{t('unbound.branchChainHint')}</p>
@@ -270,7 +270,7 @@ function UnboundForm({ gitPanel, error, t }: {
             type="checkbox"
             id="git-auto-commit"
             checked={autoCommit}
-            onChange={e => { setAutoCommit(e.target.checked) }}
+            onChange={(e) => { setAutoCommit(e.target.checked) }}
             disabled={busy}
           />
           <label className={css.checkboxLabel} htmlFor="git-auto-commit">{t('unbound.autoCommitLabel')}</label>
@@ -280,7 +280,7 @@ function UnboundForm({ gitPanel, error, t }: {
             type="checkbox"
             id="git-auto-push"
             checked={autoPush}
-            onChange={e => { setAutoPush(e.target.checked) }}
+            onChange={(e) => { setAutoPush(e.target.checked) }}
             disabled={busy}
           />
           <label className={css.checkboxLabel} htmlFor="git-auto-push">{t('unbound.autoPushLabel')}</label>
@@ -340,7 +340,7 @@ function BoundView({
   }, [activePath, effectiveActivePath])
 
   const toggleExpanded = useCallback((path: string) => {
-    setExpanded(prev => {
+    setExpanded((prev) => {
       const next = new Set(prev)
       if (next.has(path)) next.delete(path)
       else next.add(path)
@@ -414,6 +414,19 @@ function BoundView({
   const promote = useCallback(() => { void gitPanel.promote() }, [gitPanel])
   const checkoutBranch = useCallback((branch: string) => { void gitPanel.checkoutBranch(branch) }, [gitPanel])
 
+  const [commitMessage, setCommitMessage] = useState('')
+  const submitCommit = useCallback(async () => {
+    const message = commitMessage.trim()
+    if (message === '') return
+    try {
+      await gitPanel.commit(message)
+      setCommitMessage('')
+    } catch (error) {
+      // The model already reports the failure through the panel's error line.
+      void error
+    }
+  }, [commitMessage, gitPanel])
+
   const binding = status.binding
   const branches = binding?.branches ?? []
   const nextBranch = binding === undefined
@@ -480,6 +493,28 @@ function BoundView({
       </div>
       {view.error !== undefined && (
         <p className={css.error} role="alert">{view.error}</p>
+      )}
+      {binding !== undefined && status.changes.length > 0 && (
+        <div className={css.commitSection}>
+          <form
+            className={css.commitBar}
+            onSubmit={(event) => { event.preventDefault(); void submitCommit() }}
+          >
+            <input
+              className={css.commitInput}
+              type="text"
+              value={commitMessage}
+              placeholder={t('commitPlaceholder')}
+              aria-label={t('commit')}
+              onChange={(e) => { setCommitMessage(e.target.value) }}
+              disabled={busy}
+            />
+            <Button variant="primary" size="sm" type="submit" disabled={busy || commitMessage.trim() === ''}>
+              {t('commit')}
+            </Button>
+          </form>
+          <p className={css.hint}>{t('commitHint')}</p>
+        </div>
       )}
       {binding !== undefined && (
         <div className={css.subheader}>

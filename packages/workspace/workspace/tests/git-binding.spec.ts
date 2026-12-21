@@ -247,6 +247,52 @@ describe('WorkspaceEntity git binding', () => {
     )
   })
 
+  it('setGitRemote updates only the remote and keeps the binding instant', async () => {
+    const host = mockHost()
+    const id = WorkspaceId(randomUUID())
+    const record = makeRecord()
+    await host.table().put(id, record)
+    const entity = new WorkspaceEntity(host, id, record)
+
+    const stored = await entity.bindGit(makeBinding({ remote: 'git@github.com:org/repo.git' }))
+    await entity.setGitRemote('git@gitlab.com:org/next.git')
+
+    assert.equal(entity.git?.remote, 'git@gitlab.com:org/next.git')
+    assert.deepEqual(entity.git?.branches, stored.branches)
+    assert.equal(entity.git?.activeBranch, stored.activeBranch)
+    assert.equal(entity.git?.autoCommit, stored.autoCommit)
+    assert.equal(entity.git?.autoPush, stored.autoPush)
+    assert.equal(entity.git?.boundAt, stored.boundAt)
+  })
+
+  it('setGitRemote rejects with WorkspaceGitUnboundError when unbound', async () => {
+    const host = mockHost()
+    const id = WorkspaceId(randomUUID())
+    const record = makeRecord()
+    await host.table().put(id, record)
+    const entity = new WorkspaceEntity(host, id, record)
+
+    await assert.rejects(
+      () => entity.setGitRemote('git@github.com:org/repo.git'),
+      WorkspaceGitUnboundError,
+    )
+  })
+
+  it('setGitRemote rejects an invalid remote', async () => {
+    const host = mockHost()
+    const id = WorkspaceId(randomUUID())
+    const record = makeRecord()
+    await host.table().put(id, record)
+    const entity = new WorkspaceEntity(host, id, record)
+    await entity.bindGit(makeBinding())
+
+    await assert.rejects(
+      () => entity.setGitRemote('git@github.com:org/re po.git'),
+      WorkspaceGitRemoteInvalidError,
+    )
+    assert.equal(entity.git?.remote, 'git@github.com:org/repo.git')
+  })
+
   it('setGitBranches keeps the active branch when it stays on the chain', async () => {
     const host = mockHost()
     const id = WorkspaceId(randomUUID())

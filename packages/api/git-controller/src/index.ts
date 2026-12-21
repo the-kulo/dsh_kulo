@@ -27,6 +27,7 @@ import type {
   GitCommitView,
   GitFileView,
   GitRepositoryView,
+  GitSetRemoteRequest,
   GitSetBranchesRequest,
   GitStatusView,
   GitWorkspaceRequest,
@@ -139,6 +140,7 @@ export class GitController extends TypertRemoteService {
   async unbind(request: GitWorkspaceRequest, signal: AbortSignal): Promise<GitStatusView> {
     const workspace = this.getWorkspace(request.workspaceId)
     await workspace.unbindGit()
+    this.feed.changed(workspace.path)
     return await this.buildStatus(workspace, signal)
   }
 
@@ -152,6 +154,7 @@ export class GitController extends TypertRemoteService {
   async setAutoCommit(request: GitAutoCommitRequest, signal: AbortSignal): Promise<GitStatusView> {
     const workspace = this.getWorkspace(request.workspaceId)
     await workspace.setGitAutoCommit(request.autoCommit)
+    this.feed.changed(workspace.path)
     return await this.buildStatus(workspace, signal)
   }
 
@@ -165,6 +168,31 @@ export class GitController extends TypertRemoteService {
   async setAutoPush(request: GitAutoPushRequest, signal: AbortSignal): Promise<GitStatusView> {
     const workspace = this.getWorkspace(request.workspaceId)
     await workspace.setGitAutoPush(request.autoPush)
+    this.feed.changed(workspace.path)
+    return await this.buildStatus(workspace, signal)
+  }
+
+  /**
+   * Update the remote URL of an existing binding: the repository's `origin`
+   * and the recorded binding move together. Branches, the checked-out branch,
+   * and the commit/push policies stay untouched, so this is the
+   * non-destructive way to re-point a bound workspace — unlike `bind`, no
+   * checkout runs and `boundAt` keeps the original binding instant.
+   * @param request - target workspace and the new origin URL.
+   * @param signal - caller cancellation.
+   * @returns the status view after the update.
+   */
+  @Remote
+  async setRemote(request: GitSetRemoteRequest, signal: AbortSignal): Promise<GitStatusView> {
+    const workspace = this.getWorkspace(request.workspaceId)
+    this.requireBinding(workspace)
+    try {
+      await this.ctx.git.setRemote({ directory: workspace.path, remote: request.remote }, signal)
+    } catch (error: unknown) {
+      throw mapGitError(error)
+    }
+    await workspace.setGitRemote(request.remote)
+    this.feed.changed(workspace.path)
     return await this.buildStatus(workspace, signal)
   }
 
@@ -276,6 +304,7 @@ export class GitController extends TypertRemoteService {
     const workspace = this.getWorkspace(request.workspaceId)
     this.requireBinding(workspace)
     await workspace.setGitBranches(request.branches, request.activeBranch)
+    this.feed.changed(workspace.path)
     return await this.buildStatus(workspace, signal)
   }
 

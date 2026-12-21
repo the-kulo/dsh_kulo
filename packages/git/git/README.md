@@ -29,6 +29,7 @@ The package bundles three roles in one:
 | `checkout(request, signal?)` | Check out a branch, creating it from HEAD when absent. |
 | `promote(request, signal?)` | Merge `from` into `to` (creating `to` from `from` when absent); a conflict restores `from` and throws `GitPromotionConflictError`. |
 | `push(request, signal?)` | Publish a branch to its origin remote and set that remote as upstream; a rejection (non-fast-forward, credentials, unreachable host) throws `GitCommandError` with git's stderr. |
+| `setRemote(request, signal?)` | Point `origin` at a new URL, adding `origin` when absent; branches, HEAD, and the working tree stay untouched. |
 
 ## Events
 

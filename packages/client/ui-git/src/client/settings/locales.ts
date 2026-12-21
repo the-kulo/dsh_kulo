@@ -11,12 +11,16 @@ export type GitSettingsKey =
   | 'workspaceSearch'
   | 'noWorkspace'
   | 'noWorkspaceHint'
+  | 'boundBadge'
+  | 'boundSummary'
   | 'remoteUrl'
   | 'remoteUrlPlaceholder'
   | 'branch'
   | 'branchChain'
   | 'branchChainPlaceholder'
   | 'branchChainHint'
+  | 'branchChainEditHint'
+  | 'bindFormHint'
   | 'autoCommit'
   | 'autoCommitHint'
   | 'autoPush'
@@ -28,6 +32,8 @@ export type GitSettingsKey =
   | 'unbind'
   | 'editBinding'
   | 'cancelEdit'
+  | 'saveChanges'
+  | 'chainRequired'
   | 'currentBinding'
   | 'boundTo'
   | 'loading'
@@ -58,12 +64,16 @@ export const en: Record<GitSettingsKey, string> = {
   workspaceSearch: 'Search workspaces',
   noWorkspace: 'Select a workspace to configure its git binding.',
   noWorkspaceHint: 'The git binding is per workspace. Choose a workspace above, then bind it to a remote repository.',
+  boundBadge: 'Bound',
+  boundSummary: '{bound}/{total} workspaces bound',
   remoteUrl: 'Remote URL',
   remoteUrlPlaceholder: 'git@github.com:org/repo.git',
   branch: 'Branch',
   branchChain: 'Branch chain',
   branchChainPlaceholder: 'feature, verify, stable',
   branchChainHint: 'Ordered promotion chain. Changes flow from the first branch to the last.',
+  branchChainEditHint: 'Replaces the recorded promotion chain. Repository branches are not touched; switch branches from the binding card.',
+  bindFormHint: 'Binding initializes git in the workspace directory when needed, configures the origin remote, and checks out the entry branch.',
   autoCommit: 'Auto-commit after each agent turn',
   autoCommitHint: 'The harness commits changes after every agent turn that modified files in the workspace.',
   autoPush: 'Auto-push to the remote',
@@ -75,6 +85,8 @@ export const en: Record<GitSettingsKey, string> = {
   unbind: 'Unbind',
   editBinding: 'Edit',
   cancelEdit: 'Cancel',
+  saveChanges: 'Save changes',
+  chainRequired: 'The branch chain cannot be empty.',
   currentBinding: 'Current binding',
   boundTo: 'Bound to {remote} on branch {branch}',
   loading: 'Working…',
@@ -99,12 +111,16 @@ export const zh: Record<GitSettingsKey, string> = {
   workspaceSearch: '搜索工作区',
   noWorkspace: '请选择一个工作区以配置 Git 绑定。',
   noWorkspaceHint: 'Git 绑定以工作区为单位。请先在上方选择一个工作区，然后将其绑定到远程仓库。',
+  boundBadge: '已绑定',
+  boundSummary: '已绑定 {bound}/{total} 个工作区',
   remoteUrl: '远程地址',
   remoteUrlPlaceholder: 'git@github.com:org/repo.git',
   branch: '分支',
   branchChain: '分支链',
   branchChainPlaceholder: 'feature, verify, stable',
   branchChainHint: '按顺序晋升的分支链，改动从第一个分支流向最后一个分支。',
+  branchChainEditHint: '替换记录的晋升链；仓库分支不受影响，切换分支请在绑定卡片中操作。',
+  bindFormHint: '绑定会在需要时在工作区目录初始化 Git、配置 origin 远程，并检出入口分支。',
   autoCommit: '每次 Agent 轮次后自动提交',
   autoCommitHint: '每次 Agent 轮次修改工作区文件后，自动执行 Git 提交。',
   autoPush: '自动推送到远端',
@@ -116,6 +132,8 @@ export const zh: Record<GitSettingsKey, string> = {
   unbind: '解绑',
   editBinding: '编辑',
   cancelEdit: '取消',
+  saveChanges: '保存修改',
+  chainRequired: '分支链不能为空。',
   currentBinding: '当前绑定',
   boundTo: '已绑定至 {remote}（分支 {branch}）',
   loading: '处理中…',

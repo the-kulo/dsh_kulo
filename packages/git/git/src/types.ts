@@ -109,6 +109,14 @@ export interface GitPushRequest {
   readonly branch: string
 }
 
+/** A request to update the origin remote URL of a repository. */
+export interface GitSetRemoteRequest {
+  /** Absolute directory of the repository. */
+  readonly directory: string
+  /** New origin URL; must not contain whitespace. */
+  readonly remote: string
+}
+
 /** The result of a commit attempt. */
 export interface GitCommitResult {
   /** True when a commit was created. */

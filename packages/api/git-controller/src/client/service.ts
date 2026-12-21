@@ -35,6 +35,8 @@ export interface IGitPanel {
   setAutoCommit(autoCommit: boolean): Promise<void>
   /** Update the auto-push policy of the current workspace. */
   setAutoPush(autoPush: boolean): Promise<void>
+  /** Update the remote URL of the current workspace's binding. */
+  setRemote(remote: string): Promise<void>
   /** Stage all changes and commit with the given message. */
   commit(message: string): Promise<void>
   /** Publish the active branch of the current workspace to its remote. */
@@ -85,6 +87,9 @@ export class GitPanel extends Service implements IGitPanel {
   }
 
   async follow(workspaceId: WorkspaceId): Promise<void> {
+    // Already streaming this workspace: keep the live stream instead of
+    // recycling it, so repeat effect runs and command pre-follows are no-ops.
+    if (this.model.getSnapshot().workspaceId === workspaceId && this.stream !== undefined) return
     // Dispose the previous stream before opening the new one.
     this.disposeStream()
     this.model.setWorkspace(workspaceId)
@@ -100,8 +105,7 @@ export class GitPanel extends Service implements IGitPanel {
 
     // Drive the stream asynchronously; do not block follow() on the first frame.
     this.driveStream(stream).catch((error: unknown) => {
-      if (this.stream !== stream) return
-      this.model.handleStreamFailure(error)
+      if (this.stream === stream) this.model.handleStreamFailure(error)
     })
   }
 
@@ -134,6 +138,12 @@ export class GitPanel extends Service implements IGitPanel {
     const workspaceId = this.requireWorkspace('setAutoPush')
     this.model.setLoading()
     await this.model.setAutoPush(workspaceId, autoPush)
+  }
+
+  async setRemote(remote: string): Promise<void> {
+    const workspaceId = this.requireWorkspace('setRemote')
+    this.model.setLoading()
+    await this.model.setRemote(workspaceId, remote)
   }
 
   async commit(message: string): Promise<void> {
@@ -182,10 +192,17 @@ export class GitPanel extends Service implements IGitPanel {
 
   /** Iterate the reconnecting stream and install each frame into the model. */
   private async driveStream(stream: RemoteStream<GitStatusView>): Promise<void> {
-    for await (const item of stream) {
-      if (this.stream !== stream) break
-      this.model.installView(item.value)
-      item.accept()
+    try {
+      for await (const item of stream) {
+        if (this.stream !== stream) return
+        this.model.installView(item.value)
+        item.accept()
+      }
+    } finally {
+      // A stream that finished on its own no longer counts as live, so a later
+      // follow() for the same workspace reopens instead of reusing a dead one.
+      // A replaced stream must not clear its successor.
+      if (this.stream === stream) this.stream = undefined
     }
   }
 }

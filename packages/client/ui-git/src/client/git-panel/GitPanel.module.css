@@ -145,6 +145,39 @@
   margin-left: auto;
 }
 
+.commitSection {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 10px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l3);
+}
+
+.commitBar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.commitInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-layer-1);
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-sm);
+  outline: none;
+}
+
+.commitInput:focus {
+  border-color: var(--dsw-alias-state-business-primary);
+}
+
 .chainSwitch {
   display: inline-flex;
   gap: 2px;

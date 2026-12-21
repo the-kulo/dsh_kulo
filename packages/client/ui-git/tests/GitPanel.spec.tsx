@@ -214,4 +214,42 @@ describe('GitPanelBody bound view', () => {
 
     expect(screen.getByRole('button', { name: en.retry })).toBeTruthy()
   })
+
+  it('offers no commit bar while the tree is clean', () => {
+    const { panel } = makePanel(view())
+
+    render(<GitPanelBody gitPanel={panel} workspaceId={workspaceId} t={t} />)
+
+    expect(screen.queryByLabelText(en.commit)).toBeNull()
+  })
+
+  it('commits the working tree with the typed message and clears the input', async () => {
+    const { panel } = makePanel(view({
+      view: {
+        bound: true,
+        binding: {
+          remote: 'git@github.com:org/repo.git',
+          branches: ['feature'],
+          activeBranch: 'feature',
+          autoCommit: true,
+          autoPush: false,
+          boundAt: '2026-01-01T00:00:00.000Z',
+        },
+        clean: false,
+        ahead: 0,
+        behind: 0,
+        changes: [{ path: 'a.ts', state: 'modified', staged: false }],
+        commits: [],
+      },
+    }))
+    ;(panel.commit as ReturnType<typeof vi.fn>).mockResolvedValue(undefined)
+
+    render(<GitPanelBody gitPanel={panel} workspaceId={workspaceId} t={t} />)
+
+    fireEvent.change(screen.getByLabelText(en.commit), { target: { value: 'fix the retry' } })
+    fireEvent.click(screen.getByRole('button', { name: en.commit }))
+
+    await vi.waitFor(() => expect((screen.getByLabelText(en.commit) as HTMLInputElement).value).toBe(''))
+    expect(panel.commit).toHaveBeenCalledWith('fix the retry')
+  })
 })

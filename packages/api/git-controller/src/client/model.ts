@@ -201,6 +201,21 @@ export class GitPanelModel {
   }
 
   /**
+   * Update only the remote URL of an existing binding.
+   * @param workspaceId - target workspace.
+   * @param remote - new origin URL.
+   * @returns the status view after the update.
+   */
+  async setRemote(workspaceId: WorkspaceId, remote: string): Promise<GitStatusView> {
+    const result = await this.remote.setRemote({ workspaceId, remote })
+    if (result.ok) {
+      this.installView(result.value)
+      return result.value
+    }
+    throw this.handleRemoteFailure(result.error, 'setRemote')
+  }
+
+  /**
    * Stage all changes and commit with the given message.
    * @param workspaceId - target workspace.
    * @param message - commit message.

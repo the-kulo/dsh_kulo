@@ -296,7 +296,7 @@ export class WorkspaceEntity implements Workspace {
 
   async unbindGit(): Promise<void> {
     if (this.record.git === undefined) return
-    await this.mutate(record => {
+    await this.mutate((record) => {
       const { git: _removed, ...rest } = record
       return rest as WorkspaceRecord
     })
@@ -319,6 +319,19 @@ export class WorkspaceEntity implements Workspace {
     await this.mutate(record => ({
       ...record,
       git: { ...(record.git as WorkspaceGitBinding), autoPush },
+    }))
+  }
+
+  /**
+   * Update only the remote URL of an existing binding.
+   * @param remote - New remote URL.
+   */
+  async setGitRemote(remote: string): Promise<void> {
+    if (this.record.git === undefined) throw new WorkspaceGitUnboundError()
+    validateGitRemote(remote)
+    await this.mutate(record => ({
+      ...record,
+      git: { ...(record.git as WorkspaceGitBinding), remote },
     }))
   }
 

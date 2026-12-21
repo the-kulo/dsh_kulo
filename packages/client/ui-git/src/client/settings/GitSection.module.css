@@ -84,6 +84,29 @@
   word-break: break-all;
 }
 
+.pickerLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.boundBadge {
+  flex: none;
+  padding: 0 5px;
+  border-radius: var(--dsw-radius-sm, 4px);
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.boundSummary {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: var(--dsw-font-size-xs, 11px);
+}
+
 .error {
   margin: 0;
   color: var(--dsw-alias-state-error-primary);

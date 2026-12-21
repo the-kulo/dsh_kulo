@@ -3,7 +3,7 @@
 本文件是**专门的跟进清单**，记录测试/排查中发现、但本轮**尚未修改**的项，按项目结构分区。
 每条含：位置、问题、证据。CSS Modules 的哈希类名只能定位到包，标 `推断` 的需按语义类名再确认。
 
-- 最后更新：2026-12-21（0.3.0-rc.3 升级 + UI 回归，含第三批个人 UI 同步）
+- 最后更新：2026-12-21（0.3.0-rc.3 升级 + UI 回归；Git 绑定管理补齐）
 - 关联：`tmp/test-reports/SUMMARY.md`（测试总结）、`tmp/test-reports/<domain>/`（各域证据）
 
 ## 0.3.0-rc.3 升级待跟进
@@ -59,9 +59,15 @@
 | `container/scenarios/mobile.json` | `clickText "Plugins"` 未真正导航（抽屉，命中隐藏元素）→ `24` 与 `23` 截图字节相同 |
 | 场景语言 | 英文 `clickText` 在 zh-CN locale 全落空（留证 `tmp/test-reports/client-ui/desktop-as-is-zh/`） |
 
-## packages/api/git-controller + packages/git/git（未改）
+## packages/api/git-controller + packages/git/git
 
-- 隔离实例启动告警：`git-controller (@deepseek-ai/dsh-api-git-controller): pending (waiting for service: git)`，Git 设置页功能未验证。
+- 已解决（2026-12-21）：隔离实例启动告警 `git-controller: pending (waiting for service: git)` 未再复现（`--port 0` 隔离冒烟，61038，仅 cua-windows 因本机无 .NET SDK 未激活）；Git 设置页管理能力已补齐（见下）。UI 实测仍待用户在 3080 重启 dsh web 后确认。
+- 本轮改动（Git 绑定管理补齐）：
+  - 新增非破坏性编辑链路：`GitService.setRemote`（git/git）→ `git.setRemote` Remote 动词（api/git-controller）→ `Workspace.setGitRemote`（workspace）；设置页「编辑」改为按字段保存（改 remote 走 setRemote、改分支链走 setBranches），不再走会 `checkout -B` 强制切分支的重新绑定。
+  - `WorkspaceView` 携带 `git` 绑定（workspace-controller feed 两个投影），设置页工作区下拉显示「已绑定」徽标与绑定计数。
+  - 设置页绑定卡片新增自动提交开关（原先只有自动推送）；右侧 Git 面板新增手动提交输入框（commit 全链路早已存在，仅缺 UI）。
+  - 修复两个面板健康问题：`GitSection` 的 follow effect 依赖每次渲染都变的注入回调，导致 watch 流被反复重开；`GitPanel.follow` 现在幂等（同 workspace 不重开流），且设置页每条命令先显式 follow 目标工作区，避免侧栏页签切走 follow 后命令打错目标。绑定类变更（unbind/setAutoCommit/setAutoPush/setBranches/setRemote）现在会通知 feed，其他 watch 订阅者能立刻收到新视图。
+- 遗留：3080 进程仍跑旧 Host 代码，`git.setRemote` 要重启 dsh web 才可用；其余新 UI（提交框、自动提交开关、绑定徽标）依赖的动词已在旧 Host 中，但本轮未在 3080 实测。
 
 ## python（未改）
 

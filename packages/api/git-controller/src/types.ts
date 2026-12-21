@@ -136,6 +136,12 @@ export interface GitAutoPushRequest extends GitWorkspaceRequest {
   readonly autoPush: boolean
 }
 
+/** A request to update a binding's remote URL. */
+export interface GitSetRemoteRequest extends GitWorkspaceRequest {
+  /** New origin URL recorded on the binding and the repository. */
+  readonly remote: string
+}
+
 /** A request to commit one workspace's working tree. */
 export interface GitCommitRequest extends GitWorkspaceRequest {
   /** Commit message. */

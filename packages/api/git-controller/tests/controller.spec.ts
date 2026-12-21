@@ -11,6 +11,7 @@ import type {
   GitCommitResult,
   GitPromoteRequest,
   GitPushRequest,
+  GitSetRemoteRequest,
   GitRepository,
   GitStatus,
 } from '@deepseek-ai/dsh-git'
@@ -79,6 +80,10 @@ function makeWorkspace(initialGit: WorkspaceGitBinding | undefined, calls: strin
       calls.push('setActiveBranch')
       if (mutableGit !== undefined) mutableGit = { ...mutableGit, activeBranch: branch }
     },
+    async setGitRemote(remote: string): Promise<void> {
+      calls.push('setGitRemote')
+      if (mutableGit !== undefined) mutableGit = { ...mutableGit, remote }
+    },
   } as Workspace
   return workspace
 }
@@ -111,6 +116,8 @@ class StubGitService extends GitService {
   readonly promotes: GitPromoteRequest[] = []
   readonly checkouts: GitCheckoutRequest[] = []
   readonly pushes: GitPushRequest[] = []
+  readonly remoteUpdates: GitSetRemoteRequest[] = []
+  setRemoteError: Error | undefined = undefined
 
   constructor(ctx: Context) {
     super(ctx)
@@ -172,6 +179,11 @@ class StubGitService extends GitService {
 
   async push(request: GitPushRequest): Promise<void> {
     this.pushes.push(request)
+  }
+
+  async setRemote(request: GitSetRemoteRequest): Promise<void> {
+    if (this.setRemoteError !== undefined) throw this.setRemoteError
+    this.remoteUpdates.push(request)
   }
 }
 
@@ -264,6 +276,52 @@ describe('GitController', () => {
     await controller.commit({ workspaceId, message: 'manual commit' }, signal)
 
     expect(git.commits).toEqual([{ directory: cwd, message: 'manual commit' }])
+  })
+
+  it('setRemote re-points the origin without touching branches', async () => {
+    const calls: string[] = []
+    const workspace = makeWorkspace(binding(), calls)
+    const { git, controller } = makeController(workspace)
+    git.statusResult = status([])
+
+    const view = await controller.setRemote({ workspaceId, remote: 'git@gitlab.com:org/next.git' }, signal)
+
+    expect(git.remoteUpdates).toEqual([{ directory: cwd, remote: 'git@gitlab.com:org/next.git' }])
+    expect(calls).toContain('setGitRemote')
+    expect(view.binding?.remote).toBe('git@gitlab.com:org/next.git')
+    expect(view.binding?.branches).toEqual(['main'])
+    expect(view.binding?.boundAt).toBe('2026-01-01T00:00:00.000Z')
+  })
+
+  it('setRemote rejects an unbound workspace', async () => {
+    const { controller } = makeController(makeWorkspace(undefined, []))
+
+    await expect(controller.setRemote({ workspaceId, remote: 'git@gitlab.com:org/next.git' }, signal))
+      .rejects.toMatchObject({ isDSHRemoteError: true, code: 'git/not-bound' })
+  })
+
+  it('setRemote maps a git argument failure to git/invalid-remote', async () => {
+    const { git, controller } = makeController(makeWorkspace(binding(), []))
+    git.setRemoteError = new GitArgumentError('remote URL must not contain whitespace')
+
+    await expect(controller.setRemote({ workspaceId, remote: 'bad remote' }, signal))
+      .rejects.toMatchObject({ isDSHRemoteError: true, code: 'git/invalid-remote' })
+  })
+
+  it('binding-only mutations push a fresh view to watch followers', async () => {
+    const { controller } = makeController(makeWorkspace(binding(), []))
+
+    const iterator = controller.watch({ workspaceId }, signal)[Symbol.asyncIterator]()
+    const first = await iterator.next()
+    expect(first.done).toBe(false)
+
+    const pending = iterator.next()
+    await controller.setAutoCommit({ workspaceId, autoCommit: false }, signal)
+    const second = await pending
+    expect(second.done).toBe(false)
+    expect(second.value.binding?.autoCommit).toBe(false)
+
+    await iterator.return?.(undefined)
   })
 
   it('maps a clean tree to git/nothing-to-commit', async () => {

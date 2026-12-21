@@ -11,11 +11,14 @@ promote it along the binding's branch chain.
   the git panel for the selected workspace. The binding form takes a
   comma-separated branch chain; once bound, the panel shows the promotion chain
   with the active branch highlighted, promotes into the next entry, switches to
-  another chain branch, and toggles auto-commit/auto-push beside a push action.
-  Failed commands are reported inline, so the tree and chain stay usable.
+  another chain branch, commits the working tree with a typed message, and
+  toggles auto-commit/auto-push beside a push action. Failed commands are
+  reported inline, so the tree and chain stay usable.
 - **Settings section** — registers a `settings.section` contribution for
-  choosing a workspace, editing the remote URL, the ordered branch chain, the
-  commit/push policies, and for promoting or pushing the active branch.
+  choosing a workspace (bound ones are marked in the picker, with a bound
+  count), editing a bound workspace's remote URL and ordered branch chain
+  through the dedicated non-destructive updates, toggling the commit/push
+  policies, and promoting, pushing, re-checking out, or unbinding.
 - **Live status** — follows the Host `git` Remote namespace through the
   reconnecting `gitPanel` client service and renders the projected status view.
 
@@ -25,6 +28,11 @@ This package is presentation-only. It adds no session events, no model-visible
 input, and no token or KV-cache effect. Git status, binding state, and commit
 history reach the browser through the `git` Remote namespace and are never
 written into the Session log.
+
+The section's commands act on the workspace the section selected: each command
+follows that workspace first, and `follow` keeps the live stream when it already
+targets the same workspace, so repeated renders and the sidebar tab's own
+follows never reopen the stream or mis-target a command.
 
 ## Known Limitations and Deferred Work
 

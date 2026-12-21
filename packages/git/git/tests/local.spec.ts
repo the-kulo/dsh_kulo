@@ -236,6 +236,69 @@ describe('LocalGitService.push', () => {
   })
 })
 
+describe('LocalGitService.setRemote', () => {
+  const config = {
+    timeoutMs: 5_000,
+    outputMaxBytes: 1024 * 1024,
+    stderrTailBytes: 16_384,
+    terminateGraceMs: 2_000,
+    authorName: 'DeepSeek Harness',
+    authorEmail: 'dsh@localhost',
+  }
+
+  function serviceForRemote(runs: readonly ScriptedRun[]): { service: LocalGitService; subprocess: ScriptedSubprocess } {
+    const ctx = new Context()
+    const subprocess = new ScriptedSubprocess(ctx, runs)
+    return { service: new LocalGitService(ctx, config, 'git'), subprocess }
+  }
+
+  it('rewrites the origin URL when origin exists', async () => {
+    const { service, subprocess } = serviceForRemote([
+      { exitCode: 0, stdout: 'upstream\norigin\n' },
+      { exitCode: 0 },
+    ])
+
+    await service.setRemote({ directory: '/repo', remote: 'git@github.com:org/next.git' })
+
+    assert.deepEqual(subprocess.specs[0]!.argv, ['git', 'remote'])
+    assert.deepEqual(subprocess.specs[1]!.argv, ['git', 'remote', 'set-url', 'origin', 'git@github.com:org/next.git'])
+  })
+
+  it('adds origin when the repository has no remotes', async () => {
+    const { service, subprocess } = serviceForRemote([
+      { exitCode: 0, stdout: '' },
+      { exitCode: 0 },
+    ])
+
+    await service.setRemote({ directory: '/repo', remote: 'https://github.com/org/repo.git' })
+
+    assert.deepEqual(subprocess.specs[1]!.argv, ['git', 'remote', 'add', 'origin', 'https://github.com/org/repo.git'])
+  })
+
+  it('rejects a remote with whitespace without spawning git', async () => {
+    const { service, subprocess } = serviceForRemote([])
+
+    await assert.rejects(
+      service.setRemote({ directory: '/repo', remote: 'git@github.com:org/re po.git' }),
+      (error: unknown) => error instanceof GitArgumentError,
+    )
+    assert.equal(subprocess.specs.length, 0)
+  })
+
+  it('throws GitCommandError when the remote update fails', async () => {
+    const { service } = serviceForRemote([
+      { exitCode: 0, stdout: 'origin\n' },
+      { exitCode: 1, stderr: 'error: not a git repository\n' },
+    ])
+
+    await assert.rejects(service.setRemote({ directory: '/repo', remote: 'git@github.com:org/next.git' }), (error: unknown) => {
+      assert.ok(error instanceof GitCommandError)
+      assert.equal(error.exitCode, 1)
+      return true
+    })
+  })
+})
+
 describe('LocalGitService.commit paths', () => {
   const logLine = 'f0e1d2c3b4a5968778695a4b3c2d1e0f19283746\u0000f0e1d2c\u0000subject\u0000Probe\u00002026-11-10T12:00:00+08:00\n'
 

@@ -22,6 +22,7 @@ import type {
   GitPromoteRequest,
   GitPushRequest,
   GitRepository,
+  GitSetRemoteRequest,
   GitStatus,
 } from './types.ts'
 import { buildGitStatus } from './porcelain.ts'
@@ -548,6 +549,27 @@ export class LocalGitService extends GitService {
       this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
     )
     this.ctx.emit('git/changed', { directory: request.directory })
+  }
+
+  /** @inheritdoc */
+  async setRemote(request: GitSetRemoteRequest, signal?: AbortSignal): Promise<void> {
+    const exe = this.requireExecutable()
+    if (/\s/.test(request.remote)) {
+      throw new GitArgumentError('remote URL must not contain whitespace')
+    }
+    const listing = await gitOrThrow(
+      this.subprocess, exe,
+      ['remote'],
+      request.directory, this.config.timeoutMs, this.config.outputMaxBytes,
+      this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
+    )
+    const hasOrigin = listing.stdout.split('\n').some(line => line.trim() === 'origin')
+    await gitOrThrow(
+      this.subprocess, exe,
+      hasOrigin ? ['remote', 'set-url', 'origin', request.remote] : ['remote', 'add', 'origin', request.remote],
+      request.directory, this.config.timeoutMs, this.config.outputMaxBytes,
+      this.config.stderrTailBytes, this.config.terminateGraceMs, signal,
+    )
   }
 
   private parseLogOutput(output: string): GitCommit[] {

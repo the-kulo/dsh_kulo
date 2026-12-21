@@ -23,6 +23,7 @@ demand, and stream live status changes over Typert Remote.
 | `unbind(workspaceId, signal)` | unary | Clear the recorded binding without deleting the repo. |
 | `setAutoCommit(workspaceId, autoCommit, signal)` | unary | Update only the auto-commit policy. |
 | `setAutoPush(workspaceId, autoPush, signal)` | unary | Update only the auto-push policy. |
+| `setRemote(workspaceId, remote, signal)` | unary | Re-point the origin remote and the recorded binding without touching branches or the checked-out HEAD. Throws `git/not-bound` when the workspace has no binding. |
 | `commit(workspaceId, message, signal)` | unary | Stage all changes and commit. Throws `git/nothing-to-commit` when the tree has no changes. |
 | `push(workspaceId, signal)` | unary | Publish the active branch to its origin remote and set upstream tracking. A rejection maps to `git/command-failed`. |
 | `promote(workspaceId, signal)` | unary | Merge the active branch into the next chain entry and advance, then publish the new branch when `autoPush` is on. Throws `git/no-promotion-target` at the end of the chain and `git/promotion-conflict` on a merge conflict. |
@@ -44,6 +45,7 @@ interface IGitPanel {
   unbind(): Promise<void>
   setAutoCommit(autoCommit: boolean): Promise<void>
   setAutoPush(autoPush: boolean): Promise<void>
+  setRemote(remote: string): Promise<void>
   commit(message: string): Promise<void>
   push(): Promise<void>
   promote(): Promise<void>
@@ -58,11 +60,19 @@ opens a new stream. The stream is driven asynchronously so `follow()` returns
 without waiting for the first frame; the model transitions through `loading`
 until the baseline arrives.
 
-Unary commands (`bind`, `unbind`, `setAutoCommit`, `setAutoPush`, `commit`,
-`push`, `promote`, `checkoutBranch`, `setBranches`, `refresh`) call through
-`ctx.remote.git.<method>()` and install the returned `GitStatusView`
+Unary commands (`bind`, `unbind`, `setAutoCommit`, `setAutoPush`, `setRemote`,
+`commit`, `push`, `promote`, `checkoutBranch`, `setBranches`, `refresh`) call
+through `ctx.remote.git.<method>()` and install the returned `GitStatusView`
 on success. On `ok: false` the model transitions to `error` with a readable
 message and the caller receives a thrown `Error`.
+
+`follow` is idempotent: when the requested workspace is already the live stream
+target it keeps the stream, so repeat effect runs and command pre-follows are
+no-ops. A stream that finishes on its own stops counting as live, and the next
+`follow` for the same workspace opens a fresh one. Binding-only mutations on the
+Host (`unbind`, `setAutoCommit`, `setAutoPush`, `setRemote`, `setBranches`)
+notify the change feed, so every watch follower receives a fresh view without a
+working-tree event.
 
 ## Configuration
 

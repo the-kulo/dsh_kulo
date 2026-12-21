@@ -14,6 +14,7 @@ import type {
   GitPromoteRequest,
   GitPushRequest,
   GitRepository,
+  GitSetRemoteRequest,
   GitStatus,
 } from './types.ts'
 
@@ -137,6 +138,15 @@ export abstract class GitService extends Service {
    * @param signal - Cancels the push.
    */
   abstract push(request: GitPushRequest, signal?: AbortSignal): Promise<void>
+
+  /**
+   * Point the repository's `origin` remote at a new URL, adding `origin` when
+   * the repository has none. Branches, the working tree, and HEAD stay
+   * untouched — unlike `bind`, no checkout runs.
+   * @param request - The repository directory and the new origin URL.
+   * @param signal - Cancels the update.
+   */
+  abstract setRemote(request: GitSetRemoteRequest, signal?: AbortSignal): Promise<void>
 }
 
 export default GitService

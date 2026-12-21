@@ -23,6 +23,14 @@ const workspaces: readonly WorkspaceView[] = [
     sessionIds: [],
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
+    git: {
+      remote: 'git@github.com:org/alpha.git',
+      branches: ['main'],
+      activeBranch: 'main',
+      autoCommit: true,
+      autoPush: false,
+      boundAt: '2026-01-01T00:00:00.000Z',
+    },
   },
   {
     workspaceId: 'ws-2' as WorkspaceId,
@@ -51,6 +59,9 @@ function renderSection(workspaceId?: WorkspaceId, binding?: GitBindingView) {
   }
   const push = vi.fn()
   const setAutoPush = vi.fn()
+  const setAutoCommit = vi.fn()
+  const setRemote = vi.fn()
+  const setBranches = vi.fn()
   const props = {
     close: () => {},
     useGitPanel: <R,>(selector: (snapshot: GitPanelView) => R): R => selector(panel),
@@ -77,11 +88,14 @@ function renderSection(workspaceId?: WorkspaceId, binding?: GitBindingView) {
     promote: vi.fn(),
     push,
     checkoutBranch: vi.fn(),
+    setAutoCommit,
     setAutoPush,
+    setRemote,
+    setBranches,
     t,
   } as GitSectionProps
   render(<GitSection {...props} />)
-  return { push, setAutoPush }
+  return { push, setAutoPush, setAutoCommit, setRemote, setBranches }
 }
 
 afterEach(cleanup)
@@ -172,5 +186,66 @@ describe('GitSection workspace selector', () => {
     fireEvent.click(screen.getByRole('switch', { name: en.autoPush }))
 
     expect(setAutoPush).toHaveBeenCalledWith('ws-1', true)
+  })
+
+  it('toggles auto-commit without re-binding', () => {
+    const { setAutoCommit } = renderSection('ws-1' as WorkspaceId, {
+      remote: 'git@github.com:org/repo.git',
+      branches: ['feature', 'verify'],
+      activeBranch: 'feature',
+      autoCommit: true,
+      autoPush: false,
+      boundAt: '2026-01-01T00:00:00.000Z',
+    })
+
+    fireEvent.click(screen.getByRole('switch', { name: en.autoCommit }))
+
+    expect(setAutoCommit).toHaveBeenCalledWith('ws-1', false)
+  })
+
+  it('marks bound workspaces in the picker and reports the bound count', () => {
+    renderSection()
+    fireEvent.click(screen.getByRole('button', { name: en.workspacePlaceholder }))
+    expect(screen.getByText(en.boundBadge)).toBeTruthy()
+    expect(screen.getByText(en.boundSummary.replace('{bound}', '1').replace('{total}', '2'))).toBeTruthy()
+  })
+
+  it('saves an edited remote through setRemote instead of re-binding', () => {
+    const { setRemote } = renderSection('ws-1' as WorkspaceId, {
+      remote: 'git@github.com:org/repo.git',
+      branches: ['feature', 'verify'],
+      activeBranch: 'feature',
+      autoCommit: true,
+      autoPush: false,
+      boundAt: '2026-01-01T00:00:00.000Z',
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: en.editBinding }))
+    fireEvent.change(screen.getByLabelText(en.remoteUrl), {
+      target: { value: 'git@gitlab.com:org/next.git' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: en.saveChanges }))
+
+    expect(setRemote).toHaveBeenCalledWith('ws-1', 'git@gitlab.com:org/next.git')
+  })
+
+  it('saves an edited chain through setBranches, falling back to the first entry', () => {
+    const { setRemote, setBranches } = renderSection('ws-1' as WorkspaceId, {
+      remote: 'git@github.com:org/repo.git',
+      branches: ['feature', 'verify'],
+      activeBranch: 'feature',
+      autoCommit: true,
+      autoPush: false,
+      boundAt: '2026-01-01T00:00:00.000Z',
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: en.editBinding }))
+    fireEvent.change(screen.getByLabelText(en.branchChain), {
+      target: { value: 'main, release' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: en.saveChanges }))
+
+    expect(setRemote).not.toHaveBeenCalled()
+    expect(setBranches).toHaveBeenCalledWith('ws-1', ['main', 'release'], 'main')
   })
 })

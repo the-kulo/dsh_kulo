@@ -1,4 +1,4 @@
-/** Git binding settings section: workspace selector, remote URL, branch chain, auto-commit. */
+/** Git binding settings section: workspace picker with binding badges, non-destructive binding editing, and the bind form. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { Button, IconChevronDownOutlineRegular, Input, Menu, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -27,7 +27,10 @@ export interface GitSectionInjected {
   promote: (workspaceId: WorkspaceId) => Promise<void>
   push: (workspaceId: WorkspaceId) => Promise<void>
   checkoutBranch: (workspaceId: WorkspaceId, branch: string) => Promise<void>
+  setAutoCommit: (workspaceId: WorkspaceId, autoCommit: boolean) => Promise<void>
   setAutoPush: (workspaceId: WorkspaceId, autoPush: boolean) => Promise<void>
+  setRemote: (workspaceId: WorkspaceId, remote: string) => Promise<void>
+  setBranches: (workspaceId: WorkspaceId, branches: readonly string[], activeBranch: string) => Promise<void>
 }
 
 /** Props assembled by the settings renderer. */
@@ -41,19 +44,35 @@ const REMOTE_REGEX = /^\S+$/u
 /** Rows the workspace picker shows before the list scrolls. */
 const WORKSPACE_VISIBLE_ROWS = 5
 
+/** Stable content key of a binding, so form syncs fire only on real changes. */
+function bindingKey(binding: NonNullable<GitPanelView['view']>['binding']): string {
+  if (binding === undefined) return ''
+  return [
+    binding.remote,
+    binding.branches.join(','),
+    binding.activeBranch,
+    String(binding.autoCommit),
+    String(binding.autoPush),
+    binding.boundAt,
+  ].join('|')
+}
+
 /**
  * Render the git binding settings section.
  * @param props - injected hooks, callbacks, locale, and close.
  * @returns the settings section element.
  */
-export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, promote, push, checkoutBranch, setAutoPush, t }: GitSectionProps) {
+export function GitSection({
+  useGitPanel, useWorkspaces, bind, unbind, follow, promote, push, checkoutBranch,
+  setAutoCommit, setAutoPush, setRemote, setBranches, t,
+}: GitSectionProps) {
   const panel = useGitPanel(s => s)
   const workspacesState = useWorkspaces(s => s)
 
   const [workspaceId, setWorkspaceId] = useState<WorkspaceId | undefined>(panel.workspaceId)
-  const [remote, setRemote] = useState('')
+  const [remote, setRemoteField] = useState('')
   const [branchChain, setBranchChain] = useState(DEFAULT_BRANCH)
-  const [autoCommit, setAutoCommit] = useState(true)
+  const [autoCommit, setAutoCommitField] = useState(true)
   const [pushEnabled, setPushEnabled] = useState(false)
   const [editing, setEditing] = useState(false)
   const [inFlight, setInFlight] = useState(false)
@@ -64,19 +83,28 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
   const selectorRef = useRef<HTMLButtonElement>(null)
   const branchRef = useRef<HTMLButtonElement>(null)
 
-  // Follow the selected workspace on the Host.
+  // Follow the selected workspace on the Host. The injected callbacks get a new
+  // identity on every render, so the effect must read them through a ref —
+  // depending on `follow` directly would reopen the watch stream on every
+  // render and loop.
+  const followRef = useRef(follow)
+  followRef.current = follow
   useEffect(() => {
     if (workspaceId === undefined) return
-    void follow(workspaceId)
-  }, [workspaceId, follow])
+    void followRef.current(workspaceId)
+  }, [workspaceId])
 
   // Sync form fields from the panel binding when it arrives (and we aren't editing).
   const binding = panel.view?.binding
+  const lastSyncedRef = useRef<string | undefined>(undefined)
   useEffect(() => {
     if (editing || binding === undefined) return
-    setRemote(binding.remote)
+    const key = bindingKey(binding)
+    if (lastSyncedRef.current === key) return
+    lastSyncedRef.current = key
+    setRemoteField(binding.remote)
     setBranchChain(binding.branches.join(', '))
-    setAutoCommit(binding.autoCommit)
+    setAutoCommitField(binding.autoCommit)
     setPushEnabled(binding.autoPush)
   }, [binding, editing])
 
@@ -94,6 +122,11 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
     if (query === '') return workspaceItems
     return workspaceItems.filter(w => w.title.toLowerCase().includes(query))
   }, [workspaceItems, workspaceFilter])
+
+  const boundCount = useMemo(
+    () => workspaceItems.filter(w => w.git !== undefined).length,
+    [workspaceItems],
+  )
 
   // Compute the display error: panel error (Host-refused) or local validation.
   const error = panel.error ?? localError
@@ -168,9 +201,9 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
 
   const handleEdit = useCallback(() => {
     if (binding !== undefined) {
-      setRemote(binding.remote)
+      setRemoteField(binding.remote)
       setBranchChain(binding.branches.join(', '))
-      setAutoCommit(binding.autoCommit)
+      setAutoCommitField(binding.autoCommit)
       setPushEnabled(binding.autoPush)
     }
     setEditing(true)
@@ -181,6 +214,41 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
     setEditing(false)
     clearError()
   }, [clearError])
+
+  /**
+   * Save an edited binding without re-binding: only the fields that actually
+   * changed dispatch a dedicated update, so no branch is checked out and the
+   * promotion chain edits go through the chain verb.
+   */
+  const handleSaveEdit = useCallback(async () => {
+    if (workspaceId === undefined || binding === undefined) return
+    clearError()
+    const nextRemote = remote.trim()
+    if (!REMOTE_REGEX.test(nextRemote)) {
+      setLocalError(t('remoteRequired'))
+      return
+    }
+    const branches = parseBranches()
+    if (branches.length === 0) {
+      setLocalError(t('chainRequired'))
+      return
+    }
+    setInFlight(true)
+    try {
+      if (nextRemote !== binding.remote) {
+        await setRemote(workspaceId, nextRemote)
+      }
+      const nextActive = branches.includes(binding.activeBranch) ? binding.activeBranch : branches[0]!
+      if (branches.join('|') !== binding.branches.join('|') || nextActive !== binding.activeBranch) {
+        await setBranches(workspaceId, branches, nextActive)
+      }
+      setEditing(false)
+    } catch (err) {
+      setLocalError(`${t('policyFailed')}: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      setInFlight(false)
+    }
+  }, [workspaceId, binding, remote, parseBranches, setRemote, setBranches, clearError, t])
 
   const handlePromote = useCallback(async () => {
     if (workspaceId === undefined) return
@@ -207,6 +275,19 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
       setInFlight(false)
     }
   }, [workspaceId, push, clearError, t])
+
+  const handleSetAutoCommit = useCallback(async (next: boolean) => {
+    if (workspaceId === undefined) return
+    clearError()
+    setInFlight(true)
+    try {
+      await setAutoCommit(workspaceId, next)
+    } catch (err) {
+      setLocalError(`${t('policyFailed')}: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      setInFlight(false)
+    }
+  }, [workspaceId, setAutoCommit, clearError, t])
 
   const handleSetAutoPush = useCallback(async (next: boolean) => {
     if (workspaceId === undefined) return
@@ -256,7 +337,15 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
         <Menu
           open={workspaceMenuOpen}
           onClose={() => { setWorkspaceMenuOpen(false) }}
-          items={filteredWorkspaces.map(w => ({ id: w.workspaceId, label: w.title }))}
+          items={filteredWorkspaces.map(w => ({
+            id: w.workspaceId,
+            label: (
+              <span className={css.pickerLabel}>
+                {w.title}
+                {w.git !== undefined && <span className={css.boundBadge}>{t('boundBadge')}</span>}
+              </span>
+            ),
+          }))}
           selectedId={workspaceId}
           onSelect={selectWorkspace}
           align="start"
@@ -284,6 +373,12 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
         />
       </div>
 
+      {workspaceItems.length > 0 && (
+        <p className={css.boundSummary}>
+          {t('boundSummary').replace('{bound}', String(boundCount)).replace('{total}', String(workspaceItems.length))}
+        </p>
+      )}
+
       {workspaceId === undefined ? (
         <p className={css.hint}>{t('noWorkspaceHint')}</p>
       ) : selectedWorkspace !== undefined ? (
@@ -307,18 +402,27 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
               </span>
             ))}
           </div>
-          <p className={css.bindingMeta}>
-            {t('autoCommit')}: {binding.autoCommit ? '✓' : '✗'} &nbsp;·&nbsp; {t('boundAt')}: {new Date(binding.boundAt).toLocaleString()}
-          </p>
+          <div className={css.field}>
+            <Switch
+              checked={binding.autoCommit}
+              onChange={(value) => { void handleSetAutoCommit(value) }}
+              label={t('autoCommit')}
+              disabled={disabled}
+            />
+            <p className={css.hint}>{t('autoCommitHint')}</p>
+          </div>
           <div className={css.field}>
             <Switch
               checked={binding.autoPush}
-              onChange={value => { void handleSetAutoPush(value) }}
+              onChange={(value) => { void handleSetAutoPush(value) }}
               label={t('autoPush')}
               disabled={disabled}
             />
             <p className={css.hint}>{t('autoPushHint')}</p>
           </div>
+          <p className={css.bindingMeta}>
+            {t('boundAt')}: {new Date(binding.boundAt).toLocaleString()}
+          </p>
           <div className={css.bindingActions}>
             {nextBranch !== undefined ? (
               <Button variant="primary" size="sm" onClick={handlePromote} disabled={disabled}>
@@ -333,7 +437,7 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
               onClose={() => { setBranchMenuOpen(false) }}
               items={branches.map(branch => ({ id: branch, label: branch }))}
               selectedId={binding.activeBranch}
-              onSelect={id => { void handleCheckout(id) }}
+              onSelect={(id) => { void handleCheckout(id) }}
               align="start"
               portal
               anchor={(
@@ -361,9 +465,10 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
         </div>
       ) : null}
 
-      {/* Bind form */}
+      {/* Bind form: initial binding of an unbound workspace, or field editing of a bound one */}
       {showForm ? (
         <div className={css.form}>
+          {!isBound ? <p className={css.hint}>{t('bindFormHint')}</p> : null}
           <div className={css.field}>
             <label className={css.label} htmlFor="git-remote-url">{t('remoteUrl')}</label>
             <Input
@@ -371,7 +476,7 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
               className={css.textInput as string}
               placeholder={t('remoteUrlPlaceholder')}
               value={remote}
-              onChange={e => { setRemote(e.target.value); clearError() }}
+              onChange={(e) => { setRemoteField(e.target.value); clearError() }}
               disabled={disabled}
             />
           </div>
@@ -383,36 +488,46 @@ export function GitSection({ useGitPanel, useWorkspaces, bind, unbind, follow, p
               className={css.textInput as string}
               placeholder={t('branchChainPlaceholder')}
               value={branchChain}
-              onChange={e => { setBranchChain(e.target.value); clearError() }}
+              onChange={(e) => { setBranchChain(e.target.value); clearError() }}
               disabled={disabled}
             />
-            <p className={css.hint}>{t('branchChainHint')}</p>
+            <p className={css.hint}>{isBound ? t('branchChainEditHint') : t('branchChainHint')}</p>
           </div>
 
-          <div className={css.field}>
-            <Switch
-              checked={autoCommit}
-              onChange={v => { setAutoCommit(v) }}
-              label={t('autoCommit')}
-              disabled={disabled}
-            />
-            <p className={css.hint}>{t('autoCommitHint')}</p>
-          </div>
+          {!isBound ? (
+            <>
+              <div className={css.field}>
+                <Switch
+                  checked={autoCommit}
+                  onChange={(v) => { setAutoCommitField(v) }}
+                  label={t('autoCommit')}
+                  disabled={disabled}
+                />
+                <p className={css.hint}>{t('autoCommitHint')}</p>
+              </div>
 
-          <div className={css.field}>
-            <Switch
-              checked={pushEnabled}
-              onChange={v => { setPushEnabled(v) }}
-              label={t('autoPush')}
-              disabled={disabled}
-            />
-            <p className={css.hint}>{t('autoPushHint')}</p>
-          </div>
+              <div className={css.field}>
+                <Switch
+                  checked={pushEnabled}
+                  onChange={(v) => { setPushEnabled(v) }}
+                  label={t('autoPush')}
+                  disabled={disabled}
+                />
+                <p className={css.hint}>{t('autoPushHint')}</p>
+              </div>
+            </>
+          ) : null}
 
           <div className={css.formActions}>
-            <Button variant="primary" size="md" onClick={handleBind} disabled={disabled}>
-              {inFlight ? t('loading') : t('bind')}
-            </Button>
+            {isBound ? (
+              <Button variant="primary" size="md" onClick={handleSaveEdit} disabled={disabled}>
+                {inFlight ? t('loading') : t('saveChanges')}
+              </Button>
+            ) : (
+              <Button variant="primary" size="md" onClick={handleBind} disabled={disabled}>
+                {inFlight ? t('loading') : t('bind')}
+              </Button>
+            )}
             {editing ? (
               <Button variant="ghost" size="md" onClick={handleCancelEdit} disabled={inFlight}>
                 {t('cancelEdit')}

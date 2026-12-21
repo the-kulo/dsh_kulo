@@ -130,17 +130,36 @@ export function apply(ctx: ClientContext): void {
     follow: async (workspaceId) => {
       await ctx.gitPanel.follow(workspaceId)
     },
-    promote: async () => {
+    // Every command targets the workspace the section selected, so it
+    // re-follows first; follow() is a no-op when that workspace is already the
+    // live stream target, and switches otherwise.
+    promote: async (workspaceId) => {
+      await ctx.gitPanel.follow(workspaceId)
       await ctx.gitPanel.promote()
     },
-    push: async () => {
+    push: async (workspaceId) => {
+      await ctx.gitPanel.follow(workspaceId)
       await ctx.gitPanel.push()
     },
-    checkoutBranch: async (_workspaceId, branch) => {
+    checkoutBranch: async (workspaceId, branch) => {
+      await ctx.gitPanel.follow(workspaceId)
       await ctx.gitPanel.checkoutBranch(branch)
     },
-    setAutoPush: async (_workspaceId, autoPush) => {
+    setAutoCommit: async (workspaceId, autoCommit) => {
+      await ctx.gitPanel.follow(workspaceId)
+      await ctx.gitPanel.setAutoCommit(autoCommit)
+    },
+    setAutoPush: async (workspaceId, autoPush) => {
+      await ctx.gitPanel.follow(workspaceId)
       await ctx.gitPanel.setAutoPush(autoPush)
+    },
+    setRemote: async (workspaceId, remote) => {
+      await ctx.gitPanel.follow(workspaceId)
+      await ctx.gitPanel.setRemote(remote)
+    },
+    setBranches: async (workspaceId, branches, activeBranch) => {
+      await ctx.gitPanel.follow(workspaceId)
+      await ctx.gitPanel.setBranches({ branches, activeBranch })
     },
   })
 

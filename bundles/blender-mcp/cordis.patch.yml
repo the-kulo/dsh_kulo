@@ -4,9 +4,10 @@
       config:
         serverName: blender
         transport: stdio
-        command: 'C:\Users\gly\scoop\shims\uvx.exe'
+        command: 'C:\Users\gly\scoop\apps\miniconda3\current\Scripts\uvx.exe'
         args: ['--python', '3.11', 'mcp-for-blender']
         env:
           UV_PYTHON_PREFERENCE: only-managed
+          UV_DEFAULT_INDEX: 'https://pypi.tuna.tsinghua.edu.cn/simple'
         startupTimeoutMs: 120000
         failOnStartupError: true

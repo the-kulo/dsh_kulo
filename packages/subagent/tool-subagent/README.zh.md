@@ -78,6 +78,8 @@ kind: "package-reference"
 
 同一 Host 设置中可选的 `defaultModel` 路由，会在允许模型选择的委派工具收到不含路由字段的调用时取代对父 Agent 的继承，无论显式选择是否启用；工具配置或提供方自有的路由默认值优先于它，未设置 `modelSelection` 的工具忽略它。与未指定强度的显式 provider/model 组合一样，它使用所选模型的默认强度。每次调用时都会读取该路由，因此编辑会在下一次委派时生效；模型不会被告知默认路由是哪一个，`provider` 参数描述保留其省略字段时的措辞。清除用户设置的值后，如果组合设置了部署的 `defaultModel`，则恢复为该值。
 
+父 Agent 的当前路由被 sticky 模型网关池认领时，该 Agent 的每次委派都留在池内：自动分配与 Host 设置的 `defaultModel` 路由让位于父级的池内路由，显式子级路由若不在池内，则以错误码 `MODEL_ROUTE_NOT_ALLOWED` 的 `SubagentError` 失败，orchestrate 工具将每个 fan-out 子任务重映射为父级路由。未标记 `sticky` 的池、被禁用的网关，或不在任何池中的路由，均不改变上述行为。
+
 一次调用需同时提供 `provider` 与 `model`；`reasoning_effort` 要求同一次调用包含这两个字段。仅指定强度的调用会在查询路由或创建子级之前被拒绝。省略全部三个字段时，保留配置的子级默认值与现有回退行为。静态的 `provider.agentRouteDefaults` 在存在时构成提供方／模型基线；工具配置与模型字段会在路由相关强度合并和确切路由预检前覆盖它。没有这些默认值的提供方捕获父代理的 `agent.model.current()`，包括刚选中、尚未使用的模型，并保留配置的 `maxTokens`。本地子级在校验和启动期间使用该选择。创建后可通过[子代理控制 API](../subagent/README.zh.md#child-model-choices)切换模型。显式提供提供方／模型组合但省略强度时，会清除配置及继承的强度，即使路由未变，也由所选模型解析自己的默认值。实时 LLM 适配器在创建子 agent 前校验有效路由。目录成员资格只提供建议，因此适配器接受时，模型可以使用未列出的 id。
 
 -----
@@ -96,7 +98,7 @@ kind: "package-reference"
 
 ### Activation 所有权
 
-工具调用 `ctx.subagents.startActivation()`，并选择向父任务交付。运行时拥有启动取消、执行、结果汇报与清理。启动失败产生出错的工具结果。启动前的拒绝都带 code：缺少调用方 Agent、`llm` 服务或有效的父级路由时抛出 `ToolContextUnavailableError`；路由字段未成对提供时抛出 `ToolArgsError`，空字符串路由字段视为未提供；`SubagentError` 报告选择被禁用（`MODEL_SELECTION_DISABLED`、`PRESET_SELECTION_DISABLED`）、preset 不在允许列表中（`PRESET_NOT_ALLOWED`）、当前 Host 设置未授权该路由（`MODEL_ROUTE_NOT_ALLOWED`）、已启用的模型选择设置无效（`INVALID_MODEL_SELECTION_SETTINGS`）、发现查询的 LLM 提供方未注册（`LLM_PROVIDER_NOT_FOUND`），或路由预检期间提供方被替换（`PROVIDER_CHANGED`）。未成对字段和未授权路由的拒绝会在 `list_subagent_models` 可用时提示模型调用它。发布后的失败通过完成通知到达，运行时保留诊断和部分输出。
+工具调用 `ctx.subagents.startActivation()`，并选择向父任务交付。运行时拥有启动取消、执行、结果汇报与清理。启动失败产生出错的工具结果。启动前的拒绝都带 code：缺少调用方 Agent、`llm` 服务或有效的父级路由时抛出 `ToolContextUnavailableError`；路由字段未成对提供时抛出 `ToolArgsError`，空字符串路由字段视为未提供；`SubagentError` 报告选择被禁用（`MODEL_SELECTION_DISABLED`、`PRESET_SELECTION_DISABLED`）、preset 不在允许列表中（`PRESET_NOT_ALLOWED`）、当前 Host 设置未授权该路由，或该路由位于父级的 sticky 模型网关池之外（`MODEL_ROUTE_NOT_ALLOWED`）、已启用的模型选择设置无效（`INVALID_MODEL_SELECTION_SETTINGS`）、发现查询的 LLM 提供方未注册（`LLM_PROVIDER_NOT_FOUND`），或路由预检期间提供方被替换（`PROVIDER_CHANGED`）。未成对字段和未授权路由的拒绝会在 `list_subagent_models` 可用时提示模型调用它。发布后的失败通过完成通知到达，运行时保留诊断和部分输出。
 
 ### 结果确认
 

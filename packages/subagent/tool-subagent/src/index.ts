@@ -21,6 +21,7 @@ import {
   SubagentError,
 } from '@deepseek-ai/dsh-subagent'
 import type { SubagentProvider } from '@deepseek-ai/dsh-subagent'
+import { poolContains } from '@deepseek-ai/dsh-model-gateway'
 import {
   classifyDelegationTask,
   delegationModelRequest,
@@ -35,6 +36,7 @@ import { registerListSubagentModels } from './list-models.ts'
 import { registerOrchestrateTool } from './orchestrate-tool.ts'
 import { dreaminaDelegationDirective, resolveDreaminaModel } from './dreamina-model.ts'
 import { SubagentPresetSelection, type PresetSelectionConfig, type PresetSelectionRequest } from './preset-selection.ts'
+import { stickyParentPool } from './sticky-pool.ts'
 // Retains the released Session event declarations in emitted declarations.
 import './model-selection-state.ts'
 import type {} from './model-selection-settings.ts'
@@ -62,6 +64,9 @@ export interface Config extends PresetSelectionConfig {
    * Expose optional child `provider`, `model`, and `reasoning_effort` fields.
    * Requires provider `agentOptions` support. Each call enforces the current
    * Host setting, or restricts explicit selection to the current parent route.
+   * When the parent route is bound to a sticky model gateway pool, every child
+   * stays in that pool: automatic assignment and the settings default route
+   * yield to the binding, and an explicit route outside the pool fails.
    */
   modelSelection?: boolean
   /**
@@ -330,11 +335,17 @@ export function apply(ctx: Context, config: Config): void {
         // Sampled per call: a settings edit applies to the next delegation in
         // every running, restored, and child Session.
         const policy = ctx.get('subagentModelSelection')?.selectionPolicy()
-        const settingsRoute = hasDelegationModelRequest(modelRequest) ? undefined : settingsDefaultRoute(subagentProvider)
-        const automaticPolicy = hasDelegationModelRequest(modelRequest) || policy?.autoSelect !== true
+        const parentOptions = parentAgentOptionsForDelegation(parent)
+        // A parent route bound to a sticky gateway pool confines every child:
+        // the settings default route and automatic assignment yield to the
+        // binding, and an explicit child route outside the pool fails here.
+        const boundPool = stickyParentPool(ctx, parentOptions)
+        const settingsRoute = boundPool === undefined && !hasDelegationModelRequest(modelRequest)
+          ? settingsDefaultRoute(subagentProvider)
+          : undefined
+        const automaticPolicy = boundPool !== undefined || hasDelegationModelRequest(modelRequest) || policy?.autoSelect !== true
           ? undefined
           : policy
-        const parentOptions = parentAgentOptionsForDelegation(parent)
         const requiresRoutePreflight = hasDelegationModelRequest(modelRequest)
           || automaticPolicy !== undefined
           || hasConfiguredLlmSelection(config.agentOptions)
@@ -352,6 +363,23 @@ export function apply(ctx: Context, config: Config): void {
           policy,
           parentOptions,
         )
+        if (boundPool !== undefined) {
+          if (hasDelegationModelRequest(modelRequest) && modelRequest.model !== undefined
+            && !poolContains(boundPool, modelRequest.model)) {
+            // requestedAgentOptions already rejected an incomplete pair and an allowlist violation.
+            throw new SubagentError(
+              `child LLM route "${modelRequest.provider}/${modelRequest.model}" is outside the sticky pool "${boundPool.name}" that the parent session is bound to; omit the model fields to inherit the parent's in-pool route`,
+              'MODEL_ROUTE_NOT_ALLOWED',
+            )
+          } else if (!hasDelegationModelRequest(modelRequest)) {
+            // Bind the child to the parent's in-pool route instead of automatic assignment.
+            requestedChildAgentOptions = {
+              ...requestedChildAgentOptions,
+              ...(parentOptions.provider === undefined ? {} : { provider: parentOptions.provider }),
+              ...(parentOptions.model === undefined ? {} : { model: parentOptions.model }),
+            }
+          }
+        }
         if (automaticPolicy !== undefined) {
           const classification = await classifyDelegationTask(
             ctx.get('subagentModelRouter') as TaskClassifier | undefined,

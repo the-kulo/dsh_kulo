@@ -48,6 +48,9 @@
       "path": "../../llm/model-routing"
     },
     {
+      "path": "../model-gateway"
+    },
+    {
       "path": "../../credentials/dreamina-account"
     }
   ]

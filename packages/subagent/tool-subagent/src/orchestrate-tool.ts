@@ -1,9 +1,14 @@
-/** Model-facing orchestrate tool: system-decided split, pool-aware dispatch. */
+/**
+ * Model-facing orchestrate tool: system-decided split, pool-aware dispatch. A sticky
+ * gateway pool on the parent route confines every child to that route.
+ */
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
+import { parentAgentOptionsForDelegation } from '@deepseek-ai/dsh-subagent'
 import type { SubagentOrchestrationService } from './orchestration-service.ts'
+import { stickyParentPool } from './sticky-pool.ts'
 
 /** Config for the orchestrate tool. */
 export interface Config {
@@ -82,6 +87,11 @@ export function registerOrchestrateTool(
     async execute(args, exec) {
       const agent: Agent | undefined = exec.agent
       if (agent === undefined) throw new Error(`${toolName} requires a calling agent`)
+      // A sticky gateway pool on the parent route confines every fan-out child
+      // to that route; the planner's split still decides how many children run.
+      const parentOptions = parentAgentOptionsForDelegation(agent)
+      const boundPool = stickyParentPool(ctx, parentOptions)
+      const boundParentModel = boundPool === undefined ? undefined : parentOptions.model
       const plan = orchestration.planTask(
         agent.session,
         { description: args.description, prompt: args.prompt },
@@ -89,20 +99,23 @@ export function registerOrchestrateTool(
       )
       if (plan.kind !== 'fan-out') return { kind: 'single' as const, children: [] }
       const prompt: ContentBlock[] = [{ type: 'text', text: args.prompt }]
-      const children = await Promise.all(plan.assignments.map(async assignment => {
+      const children = await Promise.all(plan.assignments.map(async (assignment) => {
+        const route = boundParentModel === undefined
+          ? assignment.route
+          : { provider: parentOptions.provider ?? assignment.route.provider, model: boundParentModel }
         const started = await ctx.subagents.startActivation({
           provider: config.provider,
           label: args.description,
           prompt,
           parent: agent,
-          agentOptions: { provider: assignment.route.provider, model: assignment.route.model },
+          agentOptions: { provider: route.provider, model: route.model },
           delivery: 'parent',
           signal: exec.signal,
         })
         return {
           childId: started.childId,
-          provider: assignment.route.provider,
-          model: assignment.route.model,
+          provider: route.provider,
+          model: route.model,
           pool: assignment.pool,
         }
       }))

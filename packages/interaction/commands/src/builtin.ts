@@ -4,10 +4,10 @@ import type { CommandDescriptor } from './types.ts'
 const BUILTINS = {
   goal: '@deepseek-ai/dsh-command-goal',
   plan: '@deepseek-ai/dsh-plan-mode',
-  feedback: '@deepseek-ai/dsh-command-feedback',
   compact: '@deepseek-ai/dsh-command-compact',
   permission: '@deepseek-ai/dsh-permission-presets',
   export: '@deepseek-ai/dsh-session-log-export',
+  discussion: '@deepseek-ai/dsh-experimental-discussion-room',
 } as const
 
 /** Stable first-party capabilities, independent of their registered command names. */
@@ -15,8 +15,8 @@ export type BuiltinCommandName = keyof typeof BUILTINS
 
 /** English and Simplified Chinese spellings recognized by command input. */
 export const builtinCommandTokens = {
-  en: { goal: 'goal', plan: 'plan', feedback: 'feedback', compact: 'compact', permission: 'permission', export: 'export' },
-  zh: { goal: '目标', plan: '计划', feedback: '反馈', compact: '压缩', permission: '权限', export: '导出' },
+  en: { goal: 'goal', plan: 'plan', compact: 'compact', permission: 'permission', export: 'export', discussion: 'discussion' },
+  zh: { goal: '目标', plan: '计划', compact: '压缩', permission: '权限', export: '导出', discussion: '讨论' },
 } as const satisfies Record<'en' | 'zh', Record<BuiltinCommandName, string>>
 
 /**

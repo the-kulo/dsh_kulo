@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Blender MCP 连接",
+    "description": "连接本地的 Blender MCP 服务器（mcp-for-blender），让 Agent 可以使用它的 3D 建模与场景工具。",
+    "detail": "docs/DETAIL.md"
+  }
+}

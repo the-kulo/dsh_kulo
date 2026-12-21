@@ -1,0 +1,12 @@
+- insert:
+    - id: blender-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: blender
+        transport: stdio
+        command: 'C:\Users\gly\scoop\shims\uvx.exe'
+        args: ['--python', '3.11', 'mcp-for-blender']
+        env:
+          UV_PYTHON_PREFERENCE: only-managed
+        startupTimeoutMs: 120000
+        failOnStartupError: true

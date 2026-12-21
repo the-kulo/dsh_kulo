@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Blender MCP connection",
+    "description": "Connects the local Blender MCP server (mcp-for-blender) so its 3D modeling and scene tools are available to the agent.",
+    "detail": "docs/DETAIL.md"
+  }
+}

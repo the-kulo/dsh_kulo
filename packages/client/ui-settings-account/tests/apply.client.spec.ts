@@ -68,6 +68,27 @@ it('registers account sign-in in a plain browser without the Desktop-only surfac
   }
 }, 60_000)
 
+it('syncs the 即梦 account through the dreaminaAccount Remote and re-reads on demand', async ({ start, mock }) => {
+  const ready = {
+    status: 'ready' as const,
+    displayName: '即梦用户',
+    credits: '675',
+    batches: [{ available: '675', expiresAt: '2027-01-02T06:54:59Z' }],
+    vip: true,
+    vipLevel: 'standard',
+    vipExpiresAt: '2027-01-02T06:54:59Z',
+    syncedAt: '2026-12-21T07:45:21.706Z',
+  }
+  mock.remote.dreaminaAccount.getAccount.mockResolvedValue(ok(ready))
+  const c = await start()
+  const actions = operations(c)
+  await actions.ensureDreamina()
+  expect(mock.remote.dreaminaAccount.getAccount).toHaveBeenCalledOnce()
+  expect(actions.hooks.dreamina.getSnapshot()).toEqual({ view: ready, busy: false })
+  await actions.syncDreamina()
+  expect(mock.remote.dreaminaAccount.getAccount).toHaveBeenCalledTimes(2)
+}, 60_000)
+
 withoutAccountAccess('opens no account stream and registers no account surface while the current Peer may not watch the account', async ({ start }) => {
   const c = await start()
   expect(c.mock.streams.end('account/watch')).toBe(0)

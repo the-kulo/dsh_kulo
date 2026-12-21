@@ -48,6 +48,10 @@ export const remoteDefaultResponses: RemoteTable = {
     'account/getNotifications': ok(null),
     'account/getNotificationContent': ok(null),
     'account/reportNotificationEvent': ok(true),
+    // ui-settings-usage page summary read when the Settings shell mounts it.
+    'usageDashboard/summary': ok({ timeZone: 'UTC', days: [], incomplete: false }),
+    // ui-settings-account 即梦 card reads the local CLI account once after sign-in; the default Host has no CLI.
+    'dreaminaAccount/getAccount': ok({ status: 'unavailable', reason: 'cli-not-found', message: null }),
     // cua reads which native Computer Use providers the Host enabled, on every Host and connection.
     'pluginInventory/list': ok({ entries: [] }),
   },

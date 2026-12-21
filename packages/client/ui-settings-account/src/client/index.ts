@@ -57,7 +57,8 @@ declare module '@deepseek-ai/cordis' {
 
 /** Services required by account settings; `uiResponsive` owns the desktop introduction's `useMediaQuery` prop. */
 export const inject = [
-  'slots', 'locale', 'remote', 'remote.account', 'remote.models', 'theme', 'configForms', 'remoteAccess', 'uiResponsive', 'settingsShell',
+  'slots', 'locale', 'remote', 'remote.account', 'remote.models', 'remote.dreaminaAccount', 'theme', 'configForms', 'remoteAccess',
+  'uiResponsive', 'settingsShell',
 ]
 /** Register account UI in Desktop and plain Web clients. @param ctx - client plugin context. */
 export function apply(ctx: Context): void {

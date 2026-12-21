@@ -15,7 +15,7 @@ import type {
   OptionalSessionSeq,
   SurfaceEvent,
 } from '@deepseek-ai/dsh-session/types'
-import type { SessionPersistenceRevision } from '@deepseek-ai/dsh-session-persistence'
+import type { Branded } from '@deepseek-ai/dsh-brand'
 import type { SessionTitleSnapshot } from '@deepseek-ai/dsh-session-title/types'
 import type { SessionSearchCursor } from './cursor.ts'
 
@@ -47,8 +47,12 @@ export interface SessionRecord {
   live: boolean
   /** Whether the active persistence backend currently lists the id, including a created-but-unmaterialized session it already observes. */
   persisted: boolean
-  /** Revision of the persisted log considered by this listing; absent when persistence has not materialized the Session. */
-  revision?: SessionPersistenceRevision
+  /**
+   * Revision of the persisted log considered by this listing; absent when persistence has not materialized the Session.
+   * Restates the `session-persistence` brand label instead of importing its bare entry, whose declarations would
+   * drag the host `Context.sessions` augmentation into client programs and collide with the client `ISessions` one.
+   */
+  revision?: Branded<'SessionPersistenceRevision'>
   /** Current for live Sessions; otherwise the persistence format status when reported. */
   formatStatus?: 'current' | 'migration-required'
 }

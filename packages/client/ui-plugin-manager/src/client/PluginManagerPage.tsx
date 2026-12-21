@@ -1795,7 +1795,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     return (
       <section className={css.group} data-plugin-scope="global" data-plugin-group={id}>
         <div className={css.groupHead}>
-          <h3 className={css.groupTitle}>{heading}</h3>
+          <h2 className={css.groupTitle}>{heading}</h2>
           {offersMore ? (
             <Button size="sm" className={css.groupMore} onClick={openMoreList}>
               {t('moreAction')}<IconChevronRightOutlineRegular size={14} aria-hidden="true" />

@@ -34,7 +34,7 @@ import type {
   ComposerBarOwnerProps, ConversationContentInputProps, ConversationContentProps,
   WorkspaceSelectedHandler, WorkspaceSessionAdopter,
   ConversationHeaderLineageOwnerProps, ConversationSessionHeaderSlotProps, ConversationSessionSlotProps, ConversationSlotProps,
-  ConversationViewActionsOwnerProps, ConversationViewsProps, HeroFrameOwnerProps,
+  ConversationViewActionsOwnerProps, ConversationViewsProps,
 } from '../src/client/contract/slots.ts'
 import type { ViewTab } from '../src/client/contract/views.ts'
 import { createComposerFileIntake } from '../src/client/input/file-intake.ts'
@@ -208,7 +208,6 @@ function mount(
   /** Owner share handed to the two composer tool-row seats, per render. */
   const seatOwners: { key: string; owner: unknown }[] = []
   let pickerOwner: unknown
-  const frameOwners: HeroFrameOwnerProps[] = []
   let actionsOwner: ConversationViewActionsOwnerProps | undefined
   const setPinned = vi.fn<(id: string, pinned: boolean) => void>()
   const renderSlot = ((key: string, owner: object, opts?: { only?: string; fallback?: ReactNode; children?: ReactNode }) => {
@@ -217,11 +216,6 @@ function mount(
       seatOwners.push({ key, owner })
     }
     if (key === 'conversation.hero.workspace') { pickerOwner = owner; return null }
-    if (key === 'conversation.hero.frame') {
-      // A hoc slot with no layers renders its content unchanged.
-      frameOwners.push(owner as HeroFrameOwnerProps)
-      return <div data-testid="hero-frame">{opts?.children}</div>
-    }
     if (key === 'conversation.session.header.views.actions') {
       actionsOwner = owner as ConversationViewActionsOwnerProps
       return <button type="button" role="menuitem" onClick={actionsOwner.onDismiss}>Header view action</button>
@@ -381,6 +375,7 @@ function mount(
       useWorkspaces: bindSnapshotSelector(workspaces),
       ...allowAllAccess,
       useProjection: (() => undefined),
+      useActiveView: selector => selector('chat'),
       useComposerBlock: select => select(options.composerBlock),
       useInput,
       inputActions,
@@ -424,7 +419,6 @@ function mount(
     view, store, wiring, sink, retargetWorkspace, moveDraft, session, conversation, slotCalls, headerFactory, lineageOwners, seatOwners,
     open,
     pickerOwner: () => pickerOwner,
-    frameOwner: () => frameOwners.at(-1),
     setPinned,
     actionsOwner: () => {
       if (actionsOwner === undefined) throw new Error('View actions not rendered')
@@ -435,23 +429,12 @@ function mount(
 }
 
 describe('Hero chrome', () => {
-  it('renders the English preview badge through the hero locale seat', () => {
+  it('renders the hero body without a headline, preview badge, or brand-mark slot', () => {
     const renderSlot = vi.fn<(key: string, owner: object, opts?: { fallback?: ReactNode }) => ReactNode>(() => null)
     const view = render(<HeroShell t={makeTranslate(en, commonEn)} renderSlot={renderSlot as never} />)
-    expect(view.getByText('Into the Unknown')).toBeTruthy()
-    expect(view.getByText('Preview')).toBeTruthy()
-    expect(renderSlot).toHaveBeenCalledOnce()
-    expect(renderSlot.mock.calls[0]?.[0]).toBe('conversation.hero.brand.mark')
-    // The occupant receives only the requested edge; it styles its own mark.
-    expect(renderSlot.mock.calls[0]?.[1]).toEqual({ size: 34 })
-    expect(renderSlot.mock.calls[0]?.[2]?.fallback).toBeTruthy()
-  })
-
-  it('shows an owner headline instead of the default headline and preview badge', () => {
-    const view = render(<HeroShell t={makeTranslate(en, commonEn)} renderSlot={(() => null) as never} headline="Review demo #42" />)
-    expect(view.getByText('Review demo #42')).toBeTruthy()
     expect(view.queryByText('Into the Unknown')).toBeNull()
     expect(view.queryByText('Preview')).toBeNull()
+    expect(renderSlot).not.toHaveBeenCalled()
   })
 })
 
@@ -619,8 +602,7 @@ describe('ConversationRoot resident composer', () => {
     expect(b.slotCalls).not.toContain('conversation.session.header.utilities')
     expect(b.headerFactory).not.toHaveBeenCalled()
     expect(b.slotCalls).not.toContain('conversation.session.header.actions')
-    expect(b.view.getByText('探索未至之境')).toBeTruthy()
-    expect(b.view.getByText('预览版')).toBeTruthy()
+    expect(b.view.queryByText('探索未至之境')).toBeNull()
     expect(b.view.queryByTestId('view-chat')).toBeNull()
     // The same machine-backed textarea is live in the hero, and the
     // persistence mirror stays bound (ConversationSession mounts chrome-hidden
@@ -685,14 +667,13 @@ describe('ConversationRoot resident composer', () => {
     // blank the column for the history round-trip.
     const root = b.view.container.querySelector('[data-phase]')
     expect(root?.getAttribute('data-phase')).toBe('hero')
-    expect(b.view.getByText('探索未至之境')).toBeTruthy()
+    expect(b.view.queryByText('探索未至之境')).toBeNull()
     expect(b.view.getByRole('textbox')).toBeTruthy()
   })
 
   it('same textarea DOM node survives the hero → active flip into the sticky scrollport', () => {
     const b = mount(sessionSnapshotOf({ blank: true }))
-    const frame = b.view.getByTestId('hero-frame')
-    expect(b.frameOwner()).toEqual({ hero: true })
+    const scroll = b.view.container.querySelector('[data-conversation-scroll]')
     const before = b.view.getByRole('textbox')
     act(() => { b.wiring.setDraft('kept across flip') })
     // First message landed: content exists, phase leaves blank. Composer
@@ -704,19 +685,17 @@ describe('ConversationRoot resident composer', () => {
     expect(after).toBe(before)
     expect(b.wiring.snapshot.draft).toBe('kept across flip')
     expect(b.store.store.getSnapshot().draft).toEqual({ text: 'kept across flip', references: [] })
-    expect(b.view.container.querySelector('[data-conversation-scroll]')?.contains(after)).toBe(true)
+    expect(scroll?.contains(after)).toBe(true)
     expect(b.view.queryByTestId('hero-headline')).toBeNull()
-    // The frame wraps the scroll body in every phase, so leaving the home does not remount it.
-    expect(b.view.getByTestId('hero-frame')).toBe(frame)
-    expect(frame.contains(after)).toBe(true)
-    expect(b.frameOwner()).toEqual({ hero: false })
+    // The scroll body stays mounted in every phase, so leaving the home does not remount it.
+    expect(b.view.container.querySelector('[data-conversation-scroll]')).toBe(scroll)
     expect(b.view.getByTestId('view-chat')).toBeTruthy()
   })
 
-  it('wraps the scroll body in the hero frame', () => {
+  it('renders the scroll body directly under the conversation body', () => {
     const b = mount(sessionSnapshotOf({ blank: true }))
     const scroll = b.view.container.querySelector('[data-conversation-scroll]')
-    expect(scroll?.parentElement).toBe(b.view.getByTestId('hero-frame'))
+    expect(scroll?.parentElement).toBe(b.view.container.querySelector('[data-conversation-content]'))
   })
 
   it('keeps the Chat fallback selected by id when a view is inserted before it', () => {
@@ -935,20 +914,14 @@ describe('ConversationRoot resident composer', () => {
     const chip = b.view.getByRole('button', { name: '选择工作区' })
     expect((chip as HTMLButtonElement).disabled).toBe(false)
     expect(b.slotCalls).toContain('conversation.hero.workspace')
-    // The agent-preset chip sits in the same row, for the same reason: both
-    // choices are only open before the first message.
-    expect(b.slotCalls).toContain('conversation.hero.agentPreset')
     expect(b.slotCalls).toContain('conversation.hero.options')
   })
 
-  it('seats the New Session options after the agent-preset chip, and only for a Session', () => {
+  it('renders the New Session options only for a Session', () => {
     const b = mount(sessionSnapshotOf({ blank: true }))
-    const preset = within(b.view.container).getByTestId('view-conversation.hero.agentPreset')
-    const options = within(b.view.container).getByTestId('view-conversation.hero.options')
-    expect(options.parentElement?.previousElementSibling).toBe(preset)
+    expect(b.slotCalls).toContain('conversation.hero.options')
 
     const cold = mount(sessionSnapshotOf(), [], undefined, { sessionId: undefined })
-    expect(cold.slotCalls).toContain('conversation.hero.agentPreset')
     expect(cold.slotCalls).not.toContain('conversation.hero.options')
   })
 

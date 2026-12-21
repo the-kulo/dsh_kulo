@@ -7,13 +7,6 @@
   background: var(--dsw-alias-bg-base);
 }
 
-/* `conversation.hero.frame` contract on the home: layer decorations at negative z-index paint above this
-   background and below all Conversation content. Other phases keep the root out of the stacking order, so
-   unportaled Conversation popovers still rise above AppFrame chrome that floats over the column. */
-.root[data-phase='hero'] {
-  isolation: isolate;
-}
-
 /* 76px with its rule: the height of the Sidebar's tab strip and header row
    (ui-dockkit `.tabStrip` 38px + the pane header's 38px), so the two rules
    meet at the column edge. The rows add up to it — 10px top inset, the 30px
@@ -644,12 +637,11 @@
 }
 
 /* Phase rules key on `.root` or `.embeddedBody`, outside the scroll body.
-   Another package's `conversation.hero.frame` layer and a caller's `views`
-   component sit between them, and their outlets start this package's style
-   scope again, so an isolated stylesheet would not see the ancestor. Naming
-   `:scope` lets the ancestor match outside the scope, and `:where()` keeps
-   the specificity; without isolation the compound matches the elements in
-   between. */
+   A caller's `views` component sits between them, and its outlet starts this
+   package's style scope again, so an isolated stylesheet would not see the
+   ancestor. Naming `:scope` lets the ancestor match outside the scope, and
+   `:where()` keeps the specificity; without isolation the compound matches
+   the elements in between. */
 .root[data-phase='active'] :where(:scope, *) .viewArea,
 .embeddedBody[data-content-phase='active'] :where(:scope, *) .viewArea {
   flex: 1 0 auto;

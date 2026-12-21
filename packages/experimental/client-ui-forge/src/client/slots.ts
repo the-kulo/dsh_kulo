@@ -70,8 +70,6 @@ export interface ForgeChangeRequestCardActionsProps {
 
 /** Owner props of `forge.review.conversation`. */
 export interface ForgeReviewConversationProps {
-  /** Headline of the blank conversation, naming the change request. */
-  readonly headline: string
   /** Shows the blank Session of a Workspace the reader picked in the conversation as the page's conversation. */
   readonly onWorkspaceSelected: WorkspaceSelectedHandler
 }

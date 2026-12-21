@@ -294,13 +294,9 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
     'conversation.composer': { kind: 'chain'; scope: 'session'; owner: ComposerChainProps }
     /** Workspace picker shown by the blank-session Hero. */
     'conversation.hero.workspace': { kind: 'single'; scope: 'root'; owner: EmptyWorkspaceOwnerProps }
-    /** Layers wrapping the Conversation scroll body; `hero` reports a blank, standalone home. */
-    'conversation.hero.frame': { kind: 'hoc'; scope: 'root'; owner: HeroFrameOwnerProps }
-    /** Brand mark shown before the blank-session headline. */
+    /** Brand mark shown on the blank home. */
     'conversation.hero.brand.mark': { kind: 'single'; scope: 'root'; owner: HeroBrandMarkOwnerProps }
-    /** Agent-preset control staged for a New Session. */
-    'conversation.hero.agentPreset': { kind: 'single'; scope: 'session-maybe'; owner: HeroAgentPresetOwnerProps }
-    /** Compact options right-aligned in the New Session row after the workspace and preset controls; rendered only with a Session. */
+    /** Compact options right-aligned in the New Session row after the workspace control; rendered only with a Session. */
     'conversation.hero.options': { kind: 'list'; scope: 'session' }
     /**
      * Full-width entries above the composer card; fixed overlays must portal to the document body
@@ -386,10 +382,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
         'conversation.composer': { kind: 'chain'; scope: 'session' }
         'conversation.composer.bar': { kind: 'single'; scope: 'session-maybe' }
         'conversation.input.dock': { kind: 'list'; scope: 'session' }
-        'conversation.hero.frame': { kind: 'hoc'; scope: 'root' }
         'conversation.hero.brand.mark': { kind: 'single'; scope: 'root' }
         'conversation.hero.workspace': { kind: 'single'; scope: 'root' }
-        'conversation.hero.agentPreset': { kind: 'single'; scope: 'session-maybe' }
         'conversation.hero.options': { kind: 'list'; scope: 'session' }
       }
       inject: ConversationInjected
@@ -423,12 +417,6 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
     /** Input actions are absent without a current Session. */
     inputActions: InputActions | undefined
   }
-}
-
-/** Owner share of the Hero agent-preset control. */
-export interface HeroAgentPresetOwnerProps {
-  /** Marker field: the occupant owns its roster and staged selection. */
-  children?: never
 }
 
 /** Header actions derive their state from standard Session props. */
@@ -721,12 +709,6 @@ export interface ComposerChainProps {
   pendingInteraction: SessionPendingInteraction | undefined
 }
 
-/** Conversation state exposed to scroll-body frame layers. */
-export interface HeroFrameOwnerProps {
-  /** Whether the body shows the blank home of a standalone, non-embedded Conversation. */
-  hero: boolean
-}
-
 /** Brand-mark presentation selected by the blank home. */
 export interface HeroBrandMarkOwnerProps {
   /** Requested square edge in pixels. */
@@ -746,8 +728,6 @@ export interface ConversationContentInputProps {
   hero: boolean
   /** What a Workspace picked in the Hero does in this occurrence; the main occurrence opens it as the main Session. */
   onWorkspaceSelected: WorkspaceSelectedHandler
-  /** Text the blank-session Hero shows instead of its default headline and preview badge. */
-  headline?: string | undefined
 }
 
 /** Values passed from shared content to its occurrence-selected width controls. */

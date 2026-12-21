@@ -66,11 +66,11 @@ export type ReviewConversationProps = PropsRuntime<'forge.review.conversation'> 
 
 /**
  * Render the shared conversation content for the Session the chat tab shows.
- * @param props - the Session, its conversation state, and the owner's headline and Workspace handler.
+ * @param props - the Session, its conversation state, and the owner's Workspace handler.
  * @returns the embedded conversation.
  */
 export function ReviewConversation({
-  sessionId, useSession, useConversation, useSessions, renderFactorySlot, headline, onWorkspaceSelected,
+  sessionId, useSession, useConversation, useSessions, renderFactorySlot, onWorkspaceSelected,
 }: ReviewConversationProps): ReactNode {
   const session = useSession(value => value)
   const conversation = useConversation(value => value)
@@ -81,7 +81,7 @@ export function ReviewConversation({
   const phase = settling ? 'settling' : hero ? 'hero' : 'active'
   return (
     <div className={css.conversation} data-forge-review-conversation={sessionId}>
-      {renderFactorySlot('conversation.content', { variant: 'embedded', phase, hero, headline, onWorkspaceSelected }, {
+      {renderFactorySlot('conversation.content', { variant: 'embedded', phase, hero, onWorkspaceSelected }, {
         slots: { views: ReviewChatView },
       })}
     </div>
@@ -324,14 +324,11 @@ export function ReviewChat({
     return <div className={css.centered} role="status"><p className={css.emptyTitle}>{t('reviewPage.chat.unavailable')}</p></div>
   }
   if (sessionId === undefined || reference === null) return <div className={css.centered} />
-  const name = t('change.number', { number: frame.ref.number })
-  const repository = frame.ref.repository
   return (
     <div className={css.chat}>
       <ChatBar frame={frame} sessionId={sessionId} reference={reference} chat={chat} onConversation={onConversation} t={t} />
       <SessionProvider session={reference}>
         {renderSlot('forge.review.conversation', {
-          headline: t('reviewPage.chat.headline', { name: `${repository.name} ${name}` }),
           onWorkspaceSelected: selectWorkspace,
         })}
       </SessionProvider>

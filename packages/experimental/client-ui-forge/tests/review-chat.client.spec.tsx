@@ -95,7 +95,7 @@ function renderChat(overrides: Partial<ChatTabProps> = {}, connect?: ReviewChatF
   const slots: ForgeReviewConversationProps[] = []
   const renderSlot = ((_key: string, owner: ForgeReviewConversationProps) => {
     slots.push(owner)
-    return <div data-review-conversation={owner.headline} />
+    return <div data-review-conversation="" />
   }) as ReviewChatProps['renderSlot']
   const provided: SessionAreaProps['session'][] = []
   function SessionProvider({ session, children }: SessionAreaProps): ReactNode {
@@ -134,7 +134,7 @@ describe('ReviewChat start', () => {
     expect(b.chat.retain).toHaveBeenCalledOnce()
     expect(b.chat.fill).toHaveBeenCalledOnce()
     expect(b.provided).toContain(b.retained[0]?.reference)
-    expect(b.slot().headline).toBe('Review demo #7')
+    expect(b.slot()).not.toHaveProperty('headline')
   })
 
   it.each([
@@ -162,8 +162,8 @@ describe('ReviewChat conversation', () => {
     expect(b.chat.fill).toHaveBeenCalledOnce()
     expect(b.chat.fill).toHaveBeenCalledWith(b.retained[0]?.reference, { kind: 'reference', frame: b.props.frame })
     expect(b.provided).toContain(b.retained[0]?.reference)
-    expect(b.slot().headline).toBe('Review demo #7')
-    expect(b.view.container.querySelector('[data-review-conversation="Review demo #7"]')).not.toBeNull()
+    expect(b.slot()).not.toHaveProperty('headline')
+    expect(b.view.container.querySelector('[data-review-conversation]')).not.toBeNull()
 
     // A later frame of the same change request and a new chat face keep the retained Session and its draft.
     const chat = { ...b.chat }
@@ -411,7 +411,7 @@ describe('ReviewConversation', () => {
     const onWorkspaceSelected = vi.fn<WorkspaceSelectedHandler>()
     const props = {
       sessionId: S1, useSession: bindSnapshotSelector(session), useConversation: bindSnapshotSelector(conversation),
-      useSessions: bindSnapshotSelector(sessions), renderFactorySlot, headline: 'Review demo #7', onWorkspaceSelected,
+      useSessions: bindSnapshotSelector(sessions), renderFactorySlot, onWorkspaceSelected,
     }
     const view = render(<ReviewConversation {...props as ReviewConversationProps} />)
     return { view, factory, onWorkspaceSelected }
@@ -430,7 +430,7 @@ describe('ReviewConversation', () => {
     const b = renderConversation(facts, options)
     expect(b.view.container.querySelector(`[data-forge-review-conversation="${S1}"]`)).not.toBeNull()
     expect(b.factory).toEqual([['conversation.content', {
-      variant: 'embedded', phase, hero, headline: 'Review demo #7', onWorkspaceSelected: b.onWorkspaceSelected,
+      variant: 'embedded', phase, hero, onWorkspaceSelected: b.onWorkspaceSelected,
     }, { slots: { views: ReviewChatView } }]])
   })
 

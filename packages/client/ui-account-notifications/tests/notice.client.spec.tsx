@@ -57,8 +57,9 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); vi.resto
 
 function mount(id: string, onShown = vi.fn(), onDismiss = vi.fn()) {
   const onCtaClicked = vi.fn()
+  const anchor = { current: document.createElement('div') }
   const view = render(<>
-    <AccountNoticeStack key={id} closeLabel="Close" onOpenAccount={() => {}}
+    <AccountNoticeStack key={id} anchor={anchor} closeLabel="Close" onOpenAccount={() => {}}
       notices={[notification(id, { displayUntil: '2099-01-01T00:00:00Z' })]}
       onShown={onShown} onCtaClicked={onCtaClicked} onDismiss={onDismiss} />
   </>)
@@ -168,8 +169,9 @@ it('keeps back cards mounted but inaccessible and reports them only after promot
   const notices = ['first', 'second', 'third'].map(id => notification(id, {
     title: id, body: `${id} copy`, actions: [{ label: 'Dismiss', style: 'secondary', target: { type: 'dismiss' } }],
   }))
+  const anchor = { current: document.createElement('div') }
   const tree = (remaining: typeof notices) => <>
-    <AccountNoticeStack notices={remaining} closeLabel="Close" onOpenAccount={() => {}}
+    <AccountNoticeStack notices={remaining} anchor={anchor} closeLabel="Close" onOpenAccount={() => {}}
       onShown={onShown} onCtaClicked={vi.fn()} onDismiss={onDismiss} />
   </>
   const view = render(tree(notices))
@@ -192,10 +194,10 @@ it('keeps back cards mounted but inaccessible and reports them only after promot
 
 it('keeps sidebar cards mounted without reporting until they enter the viewport', async () => {
   intersecting = false
-  const { view, onShown, onDismiss } = mount('notice')
-  const card = view.container.querySelector('aside')
+  const { onShown, onDismiss } = mount('notice')
+  const card = document.querySelector('aside')
   expect(card).not.toBeNull()
-  expect(view.container.contains(screen.getByRole('status'))).toBe(true)
+  expect(document.body.contains(screen.getByRole('status'))).toBe(true)
   await presentFrames()
   expect(onShown).not.toHaveBeenCalled()
   act(() => { observers[0]!.notify(true) })
@@ -203,16 +205,16 @@ it('keeps sidebar cards mounted without reporting until they enter the viewport'
   expect(onShown).toHaveBeenCalledExactlyOnceWith('notice')
   act(() => { observers[0]!.notify(false); observers[0]!.notify(true) })
   await presentFrames()
-  expect(view.container.querySelector('aside')).toBe(card)
+  expect(document.querySelector('aside')).toBe(card)
   expect(onShown).toHaveBeenCalledOnce()
   expect(onDismiss).not.toHaveBeenCalled()
 })
 
 it.each(['hidden', 'inert'])('does not report when its sidebar becomes %s before the presentation task', async (attribute) => {
-  const { view, onShown } = mount('notice')
-  await presentFrames(() => { view.container.setAttribute(attribute, '') })
+  const { onShown } = mount('notice')
+  await presentFrames(() => { document.body.setAttribute(attribute, '') })
   expect(onShown).not.toHaveBeenCalled()
-  view.container.removeAttribute(attribute)
+  document.body.removeAttribute(attribute)
   act(() => { observers[0]!.notify(true) })
   await presentFrames()
   expect(onShown).toHaveBeenCalledExactlyOnceWith('notice')
@@ -236,8 +238,9 @@ it.each(['primary', 'secondary'] as const)('reports non-dismiss %s actions and k
       { label: chinese ? '知道了' : 'Got it', style, target: { type: 'dismiss' } },
     ],
   })
+  const anchor = { current: document.createElement('div') }
   const tree = (chinese: boolean) => <>
-    <AccountNoticeStack closeLabel="Close" notices={[content(chinese)]}
+    <AccountNoticeStack anchor={anchor} closeLabel="Close" notices={[content(chinese)]}
       onShown={onShown} onCtaClicked={onCtaClicked} onDismiss={onDismiss} onOpenAccount={onOpenAccount} />
   </>
   const view = render(tree(false))
@@ -260,8 +263,9 @@ it.each(['primary', 'secondary'] as const)('reports non-dismiss %s actions and k
 
 it('renders separate buttons for repeated action targets', () => {
   const output = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  const anchor = { current: document.createElement('div') }
   render(<>
-    <AccountNoticeStack closeLabel="Close" onOpenAccount={() => {}}
+    <AccountNoticeStack anchor={anchor} closeLabel="Close" onOpenAccount={() => {}}
       onShown={vi.fn()} onCtaClicked={vi.fn()} onDismiss={vi.fn()} notices={[notification('notice', { actions: [
         { label: 'Got it', style: 'primary', target: { type: 'dismiss' } },
         { label: 'Later', style: 'secondary', target: { type: 'dismiss' } },

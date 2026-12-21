@@ -1,18 +1,16 @@
-/** Account-owned sidebar spacing and total control heights. */
+/** Account-owned sidebar spacing and control sizes for the top account seat. */
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 
 const css = readFileSync(new URL('../src/client/AccountMenu.module.css', import.meta.url), 'utf8')
 
-it('insets only the account root without resizing the settings carrier', () => {
-  expect(css).toMatch(/\.root\[data-inset='true'\]\s*\{\s*margin-inline: 2px;\s*\}/)
-  expect(css).toMatch(/\.root\s*\{[^}]*flex: 1;[^}]*min-width: 0;/)
+it('keeps the account root flush inside the sidebar row', () => {
+  expect(css).toMatch(/\.root\s*\{[^}]*flex: none;[^}]*display: flex;[^}]*align-items: center;/)
+  expect(css).not.toMatch(/data-inset/)
 })
 
-it('includes padding and borders in the 44px account and 32px More rows', () => {
-  const trigger = css.match(/\.trigger\s*\{([^}]+)\}/)?.[1]
-  expect(trigger).toContain('box-sizing: border-box;')
-  expect(trigger).toContain('height: 44px;')
-  expect(css).toMatch(/\.trigger\[data-signed-out='true'\]:not\(\[data-collapsed='true'\]\)\s*\{[^}]*height: 32px;/)
+it('sizes the launcher trigger and personal avatar for both sidebar widths', () => {
+  expect(css).toMatch(/\.trigger\s*\{[^}]*width: 28px;[^}]*height: 28px;/)
   expect(css).toMatch(/\.trigger\[data-collapsed='true'\]\s*\{[^}]*width: 36px;[^}]*height: 36px;/)
+  expect(css).toMatch(/\.avatar\s*\{[^}]*width: 24px;[^}]*height: 24px;/)
 })

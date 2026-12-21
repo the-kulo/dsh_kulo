@@ -277,13 +277,21 @@
   order: 1;
 }
 
+.collapsed .toggle {
+  order: 2;
+}
+
 .collapsed .logoRow {
-  height: 36px;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  height: auto;
   padding: 0;
   margin-bottom: 12px;
   justify-content: flex-start;
-  /* The settled rail's 36px toggle is wider than this 35px row; the base row's clip would cut
-     the control's right edge, so the rail stops clipping once the slide has settled. */
+  /* The settled rail's 36px controls are wider than this 35px row; the base
+     row's clip would cut their right edges, so the rail stops clipping once
+     the slide has settled. */
   overflow: visible;
 }
 

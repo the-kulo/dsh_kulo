@@ -1,5 +1,6 @@
 /** Notification extension rendered in the sidebar row above the account menu. */
-import { useCallback, useEffect, useRef, type CSSProperties, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { Button, IconCloseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-settings-account/client'
@@ -25,9 +26,9 @@ export type AccountNotificationsProps = PropsRuntime<'settings.launcher.notifica
   & InjectFace<AccountNotificationsInjected> & PropsLocale<'account.notifications'>
 
 /** @param props - account availability and notification content. @returns the notification stack. */
-export function AccountNotifications({ active, openAccount, useNotices, shown, ctaClicked, dismiss, t }: AccountNotificationsProps) {
+export function AccountNotifications({ active, openAccount, anchor, useNotices, shown, ctaClicked, dismiss, t }: AccountNotificationsProps) {
   const notices = useNotices(value => value)
-  return active && <AccountNoticeStack notices={notices} closeLabel={t('close')}
+  return active && <AccountNoticeStack notices={notices} anchor={anchor} closeLabel={t('close')}
     onOpenAccount={openAccount} onShown={shown} onCtaClicked={ctaClicked} onDismiss={dismiss} />
 }
 
@@ -76,8 +77,10 @@ function afterPaint(run: () => void): () => void {
 /** @param props - server-ordered notices, localized fallback copy, and display callbacks.
  * @returns a non-modal stack whose foreground card alone can report display or be closed.
  */
-export function AccountNoticeStack({ notices, closeLabel, onShown, onCtaClicked, onDismiss, onOpenAccount }: {
+export function AccountNoticeStack({ notices, anchor, closeLabel, onShown, onCtaClicked, onDismiss, onOpenAccount }: {
   notices: readonly AccountNotice[]
+  /** The account launcher the stack floats above. */
+  anchor: RefObject<HTMLElement | null>
   closeLabel: string
   /** Open the account settings route while retaining the notification. */
   onOpenAccount: () => void
@@ -88,12 +91,34 @@ export function AccountNoticeStack({ notices, closeLabel, onShown, onCtaClicked,
   /** Called when the user closes the foreground card. */
   onDismiss: (id: AccountNotice['id']) => void
 }) {
+  const [position, setPosition] = useState<{ left: number; bottom: number }>()
+  useLayoutEffect(() => {
+    if (!anchor.current) return
+    const element = anchor.current
+    const update = () => {
+      const rect = element.getBoundingClientRect()
+      setPosition({
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - 288)),
+        bottom: Math.max(8, window.innerHeight - rect.top + 4),
+      })
+    }
+    update()
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : undefined
+    observer?.observe(element)
+    window.addEventListener('resize', update)
+    window.addEventListener('scroll', update, true)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', update)
+      window.removeEventListener('scroll', update, true)
+    }
+  }, [anchor])
   const liveNotices = notices.filter(notice => live(notice.displayUntil))
-  return <div className={css.stack}>
+  return createPortal(<div className={css.stack} style={position ?? { visibility: 'hidden' }}>
     {liveNotices.map((notice, depth) => <NoticeCard key={notice.id} notice={notice} depth={depth}
       closeLabel={closeLabel}
       onShown={onShown} onCtaClicked={onCtaClicked} onDismiss={onDismiss} onOpenAccount={onOpenAccount} />)}
-  </div>
+  </div>, document.body)
 }
 
 /** One action button of a notice, bound to that button's target and to the notice it reports on. */
@@ -165,7 +190,7 @@ function NoticeCard({ notice, depth, closeLabel, onShown, onCtaClicked, onDismis
     }
   }, [foreground, notice.id, notice.displayUntil, onShown])
   return <aside ref={card} className={css.card} data-front={foreground} aria-hidden={!foreground}
-    style={{ '--notice-depth': depth, '--notice-scale': Math.pow(252 / 260, depth) } as CSSProperties}>
+    style={{ '--notice-depth': depth, '--notice-scale': Math.pow(272 / 280, depth) } as CSSProperties}>
     <div role="status" className={css.copy}>
       <div className={css.title}><span className={css.icon} aria-hidden="true">
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none">

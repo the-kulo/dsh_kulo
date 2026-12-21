@@ -11,6 +11,11 @@ export interface SettingsShell {
    * @param id - onboarding step id (for example 'deepseek-official').
    */
   openOnboarding: (id: string) => void
+  /**
+   * Open the settings panel, optionally on one registered section.
+   * @param sectionId - section to open; absent uses the shell's default section.
+   */
+  openSettings: (sectionId?: string) => void
 }
 
 declare module '@deepseek-ai/cordis' {

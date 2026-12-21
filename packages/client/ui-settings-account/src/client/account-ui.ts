@@ -1,4 +1,5 @@
 /** Account state and presentation extension points shared with client plugins. */
+import type { RefObject } from 'react'
 import type { AccountClientMetadata, AccountView } from '@deepseek-ai/dsh-deepseek-account/types'
 
 /** Latest account-stream availability, without notification state. */
@@ -26,6 +27,8 @@ export interface AccountNotificationsOwnerProps {
   active: boolean
   /** Open the account section in the existing settings shell. */
   openAccount: () => void
+  /** The account launcher the notification stack anchors above. */
+  anchor: RefObject<HTMLElement | null>
 }
 
 declare module '@deepseek-ai/cordis' {
@@ -43,7 +46,7 @@ declare module '@deepseek-ai/cordis' {
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface SlotMap {
-    /** Notifications in the row above the account launcher; the contribution owns its markup and lifecycle. */
+    /** Notifications anchored above the account launcher; the contribution owns its markup and lifecycle. */
     'settings.launcher.notifications': { kind: 'single'; scope: 'root'; owner: AccountNotificationsOwnerProps }
   }
 }

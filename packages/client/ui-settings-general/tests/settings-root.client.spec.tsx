@@ -43,7 +43,6 @@ type Step = { id: string; order: number }
 /** Slot-content stand-ins: the shell renders whatever the seats contribute. */
 const SEAT_CONTENT: Record<string, string> = {
   'settings.trigger': 'Settings',
-  'settings.notice': 'Account notice',
   'settings.header': 'Settings Title',
   'settings.action': 'Open configuration file',
   'settings.close': 'Close',
@@ -184,7 +183,7 @@ function mount({
     view.rerender(<SettingsRoot {...props} />)
   }
   return {
-    view, renderSlot, renderFactorySlot, bump, listeners, reconnect,
+    view, renderSlot, renderFactorySlot, bump, listeners, reconnect, actions: shell.actions,
     setConnectionState, setDesktopUpdate, setShortcuts, setOnboardingActive, setWide,
   }
 }
@@ -513,9 +512,8 @@ describe('SettingsPanel navigation', () => {
 
   it('shows a requested section once it registers', () => {
     const general = { id: 'general', order: 0, label: 'General' }
-    const { bump, renderSlot } = mount({ rows: [general] })
-    const launcher = renderSlot.mock.calls.find(call => call[0] === 'settings.launcher')
-    act(() => { (launcher?.[1] as { openSettings: (id: string) => void }).openSettings('account') })
+    const { bump, actions } = mount({ rows: [general] })
+    act(() => { actions.openSection('account') })
     // The requested section is not registered yet, so the first row stands in for it.
     expect(screen.getByTestId('section-general')).toBeTruthy()
     bump([{ id: 'account', order: -10, label: 'Account' }, general])
@@ -548,9 +546,8 @@ describe('SettingsPanel navigation', () => {
 })
 
 it('explicitly reopens one onboarding editor during an existing session', () => {
-  const { renderSlot } = mount({ onboardingActive: false })
-  const launcher = renderSlot.mock.calls.find(call => call[0] === 'settings.launcher')
-  act(() => { (launcher?.[1] as { openOnboarding: (id: string) => void }).openOnboarding('credential') })
+  const { renderSlot, actions } = mount({ onboardingActive: false })
+  act(() => { actions.openOnboarding('credential') })
   const call = renderSlot.mock.calls.filter(call => call[0] === 'settings.onboarding').at(-1)
   expect(call?.[1]).toMatchObject({ stepId: 'credential', explicit: true })
   act(() => { (call?.[1] as { complete: () => void }).complete() })
@@ -558,22 +555,18 @@ it('explicitly reopens one onboarding editor during an existing session', () => 
   expect(screen.queryByTestId('onboarding')).toBeNull()
 })
 
-it('opens Account from the contributed sidebar launcher', () => {
-  const { renderSlot } = mount({ rows: [{ id: 'account', order: -10, label: 'Account' }] })
-  const launcher = renderSlot.mock.calls.find(call => call[0] === 'settings.launcher')!
-  expect(launcher[1]).toMatchObject({ settingsOpen: false })
-  act(() => { (launcher[1] as { openSettings: () => void }).openSettings() })
+it('opens Account through the settings shell service', () => {
+  const { actions } = mount({ rows: [{ id: 'account', order: -10, label: 'Account' }] })
+  act(() => { actions.open() })
   expect(screen.getByTestId('section-account')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Account' }).querySelector('svg')).not.toBeNull()
-  expect(renderSlot.mock.calls.filter(call => call[0] === 'settings.launcher').at(-1)?.[1]).toMatchObject({ settingsOpen: true })
   fireEvent.keyDown(document, { key: 'Escape' })
-  expect(renderSlot.mock.calls.filter(call => call[0] === 'settings.launcher').at(-1)?.[1]).toMatchObject({ settingsOpen: false })
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-it('opens the section requested by the contributed sidebar launcher', () => {
-  const { renderSlot } = mount({ rows: [{ id: 'general', order: 0, label: 'General' }, { id: 'account', order: 1, label: 'Account' }] })
-  const launcher = renderSlot.mock.calls.find(call => call[0] === 'settings.launcher')!
-  act(() => { (launcher[1] as { openSettings: (sectionId?: string) => void }).openSettings('account') })
+it('opens the section requested through the settings shell service', () => {
+  const { actions } = mount({ rows: [{ id: 'general', order: 0, label: 'General' }, { id: 'account', order: 1, label: 'Account' }] })
+  act(() => { actions.openSection('account') })
   expect(screen.getByTestId('section-account')).toBeTruthy()
   expect(screen.queryByTestId('section-general')).toBeNull()
 })
@@ -586,36 +579,17 @@ it('shows the effective settings binding on focus and exposes it to assistive te
   expect(screen.getByRole('tooltip').getAttribute('aria-label')).toBe('Settings ⌘ ,')
 })
 
-it('passes current Settings key labels to the launcher and removes them when unbound', () => {
+it('shows current Settings key labels on the trigger and removes them when unbound', () => {
   const row: ShortcutCatalogEntry = { id: 'settings.open' as ShortcutCommandId, label: 'Open settings', aliases: [], keys: ['⌘', ','], aria: 'Meta+,', binding: { code: 'Comma', modifiers: ['meta'] }, modified: false, conflicts: [], issue: null }
-  const { renderSlot, setShortcuts } = mount({ shortcuts: [row] })
-  const launcher = () => renderSlot.mock.calls.filter(call => call[0] === 'settings.launcher').at(-1)?.[1]
-  expect(launcher()).toMatchObject({ settingsShortcut: { keys: ['⌘', ','], aria: 'Meta+,' } })
+  const { setShortcuts } = mount({ shortcuts: [row] })
+  const trigger = () => screen.getByRole('button', { name: 'Settings' })
+  expect(trigger().getAttribute('aria-keyshortcuts')).toBe('Meta+,')
+  fireEvent.focus(trigger())
+  expect(screen.getByRole('tooltip').getAttribute('aria-label')).toBe('Settings ⌘ ,')
 
   setShortcuts([{ ...row, keys: ['Ctrl', 'Shift', 'S'], aria: 'Control+Shift+S', binding: { code: 'KeyS', modifiers: ['control', 'shift'] }, modified: true }])
-  expect(launcher()).toMatchObject({ settingsShortcut: { keys: ['Ctrl', 'Shift', 'S'], aria: 'Control+Shift+S' } })
+  expect(trigger().getAttribute('aria-keyshortcuts')).toBe('Control+Shift+S')
 
   setShortcuts([{ ...row, keys: [], aria: undefined, binding: null, modified: true }])
-  expect(launcher()).not.toHaveProperty('settingsShortcut')
-})
-
-it('renders the notice row before the launcher row and opens the requested section', () => {
-  const { renderSlot } = mount({ rows: [{ id: 'general', order: 0, label: 'General' }, { id: 'account', order: 1, label: 'Account' }] })
-  const notice = screen.getByText('Account notice').parentElement!
-  expect(notice.nextElementSibling?.contains(screen.getByRole('button', { name: 'Settings' }))).toBe(true)
-  const owner = renderSlot.mock.calls.find(call => call[0] === 'settings.notice')!
-  act(() => { (owner[1] as { openSettings: (sectionId?: string) => void }).openSettings('account') })
-  expect(screen.getByTestId('section-account')).toBeTruthy()
-})
-
-it('hides the notice row in the collapsed rail and keeps the same node', () => {
-  const { setWide } = mount()
-  const notice = screen.getByText('Account notice').parentElement!
-  expect(notice.hidden).toBe(false)
-  setWide(false)
-  expect(screen.getByText('Account notice').parentElement).toBe(notice)
-  expect(notice.hidden).toBe(true)
-  setWide(true)
-  expect(screen.getByText('Account notice').parentElement).toBe(notice)
-  expect(notice.hidden).toBe(false)
+  expect(trigger().hasAttribute('aria-keyshortcuts')).toBe(false)
 })

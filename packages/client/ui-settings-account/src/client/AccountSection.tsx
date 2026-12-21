@@ -79,6 +79,16 @@ export interface AccountSectionInjected {
   refreshAccount: () => Promise<void>
   /** Open or dismiss the login dialog. */
   showLogin: (visible: boolean) => void
+  /**
+   * Open one registered settings onboarding editor explicitly.
+   * @param id - onboarding editor id (for example 'deepseek-official').
+   */
+  openOnboarding: (id: string) => void
+  /**
+   * Open the settings panel, optionally on one registered section.
+   * @param sectionId - section to open; absent uses the shell's default section.
+   */
+  openSettings: (sectionId?: string) => void
   /** Claim dialog ownership for the onboarding step. */
   setOnboarding: (active: boolean) => void
   /** @returns after the login attempt is created. */

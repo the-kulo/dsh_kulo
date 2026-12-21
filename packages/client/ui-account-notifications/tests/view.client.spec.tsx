@@ -18,6 +18,7 @@ it('shows retained cards inside the menu and opens account settings without dism
   const ctaClicked = vi.fn()
   const props: AccountNotificationsProps = {
     ...({} as GlobalStandardProps), active: false, openAccount, ctaClicked, dismiss, shown: vi.fn(),
+    anchor: { current: document.createElement('div') },
     useNotices: select => select(notices), t: () => 'Close',
   }
   const view = render(<AccountNotifications {...props} />)

@@ -1,5 +1,7 @@
 /** Session Remote owner: cold reads, explicit Agent commands, and live control state. */
 
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
@@ -15,7 +17,7 @@ import {
   ApiSessionAgentController,
   type ApiSessionAgentResult,
 } from './agent.ts'
-import { SessionCommandController, hasPromptContent } from './commands.ts'
+import { SessionCommandController, hasPromptContent, type ZoneDirectories } from './commands.ts'
 import { resolveSessionResource } from './session-resource.ts'
 import { SessionControlController } from './control.ts'
 import { HistoryController } from './history/controller.ts'
@@ -24,7 +26,9 @@ import { WebController } from './web/controller.ts'
 import { ApiSessionList } from './list.ts'
 import { SessionSkillCatalog } from './skill-catalog.ts'
 import { SessionMediaReferences } from './media-references.ts'
+import { QuickQaRetention } from './quick-qa-retention.ts'
 import { ArchivedSessionGate } from './archived-session-gate.ts'
+import { zoneProjectionDefinition } from './zone.ts'
 import type {
   SessionAttachmentRequest,
   SessionAttachmentValue,
@@ -33,6 +37,8 @@ import type {
   SessionControlFrame,
   SessionCreateRequest,
   SessionCreateValue,
+  SessionDeleteRequest,
+  SessionDeleteValue,
   SessionFollowFrame,
   SessionFollowRequest,
   SessionForkRequest,
@@ -53,6 +59,7 @@ import type {
   SessionProjectionsValue,
   SessionUpdateQueueRequest,
   SessionUpdateQueueValue,
+  ZonePresetPolicy,
 } from './types.ts'
 
 export type * from './types.ts'
@@ -66,16 +73,35 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
+/** Zone deployment policy: the directories a zone owns plus the preset it runs. */
+export type ZoneConfig = ZoneDirectories & ZonePresetPolicy
+
+/**
+ * Expand a leading `~` to the current user's home directory; other paths pass through unchanged.
+ * @param path - configured project directory.
+ * @returns the absolute path the zone owns.
+ */
+function expandHome(path: string): string {
+  if (path === '~') return homedir()
+  if (path.startsWith('~/') || path.startsWith('~\\')) return join(homedir(), path.slice(2))
+  return path
+}
+
 /** Session Controller deployment policy. */
 export interface Config {
   /** Moved to the `workspace-files` plugin; a value here fails configuration loading. */
   readonly nativeOpen?: never
   /** Positive integral milliseconds of list work before yielding between complete rows. */
   readonly listWorkSliceMs?: number
+  /** Directories and owned presets of the dedicated sidebar zones. */
+  readonly zones?: ZoneConfig
 }
 
 /** Deployment policy after schema defaults have been applied. */
-type ResolvedConfig = Config & { readonly listWorkSliceMs: number }
+type ResolvedConfig = Config & {
+  readonly listWorkSliceMs: number
+  readonly zones: ZoneConfig
+}
 
 /** Host service backing the generated `ctx.remote.session` namespace. */
 export class SessionController extends TypertRemoteService {
@@ -97,6 +123,11 @@ export class SessionController extends TypertRemoteService {
   static Config: z<Config, ResolvedConfig> = z.object({
     nativeOpen: z.never().description('Moved to the workspace-files plugin configuration.'),
     listWorkSliceMs: z.natural().min(1).default(16),
+    zones: z.object({
+      quickQaDir: z.string().default('~/.dsh/zones/quick-qa'),
+      quickQaRetentionDays: z.natural().min(1).default(7),
+      quickQaPreset: z.string(),
+    }).default({}),
   })
 
   private historyController!: HistoryController
@@ -108,23 +139,42 @@ export class SessionController extends TypertRemoteService {
   private controlState!: SessionControlController
   private listState!: ApiSessionList
   private readonly listWorkSliceMs: number
+  private readonly zoneDirs: ZoneDirectories
+  private readonly zonePresets: ZonePresetPolicy
+  private readonly quickQaRetention: QuickQaRetention
   private readonly promotions = new Set<Promise<void>>()
+  private readonly deleting = new Set<SessionId>()
 
   /**
    * @param ctx - Host context containing the Session capability assembly.
-   * @param config - list-scheduling deployment policy.
+   * @param config - list-scheduling and zone deployment policy.
    */
   constructor(ctx: Context, config: Config) {
     super(ctx, 'sessionController', { namespace: 'session' })
-    this.listWorkSliceMs = SessionController.Config(config).listWorkSliceMs
+    const resolved = SessionController.Config(config)
+    this.listWorkSliceMs = resolved.listWorkSliceMs
+    this.zoneDirs = {
+      quickQaDir: expandHome(resolved.zones.quickQaDir),
+      quickQaRetentionDays: resolved.zones.quickQaRetentionDays,
+    }
+    this.zonePresets = resolved.zones.quickQaPreset === undefined
+      ? {}
+      : { quickQaPreset: resolved.zones.quickQaPreset }
+    this.quickQaRetention = new QuickQaRetention(
+      ctx,
+      this.zoneDirs.quickQaDir,
+      this.zoneDirs.quickQaRetentionDays,
+      (sessionId) => this.deleteSession(sessionId),
+    )
   }
 
   protected async [Service.init](): Promise<void> {
     const ctx = this.ctx
     ctx.typert.resources.register('session', { resolve: resolveSessionResource })
-    this.agents = new ApiSessionAgentController(ctx)
+    await ctx.sessionProjections.register(zoneProjectionDefinition)
+    this.agents = new ApiSessionAgentController(ctx, this.zonePresets)
     this.agents.initialize()
-    this.commands = new SessionCommandController(ctx, this.agents, process.cwd())
+    this.commands = new SessionCommandController(ctx, this.agents, process.cwd(), this.zoneDirs)
     ctx.effect(() => ctx.fileUploads.registerAgentResolver(async (sessionId) => {
       const result = await this.agents.resolveAgent(sessionId)
       if ('error' in result) throw result.error
@@ -146,6 +196,9 @@ export class SessionController extends TypertRemoteService {
     ctx.fiber.assertActive()
     await this.listState.initialize()
     ctx.fiber.assertActive()
+    // The retention sweep reads the list-metadata projection, so it starts only
+    // after that projection is registered.
+    this.quickQaRetention.start()
     ctx.plugin(SessionMediaReferences)
     ctx.plugin(SessionSkillCatalog)
     // An archived Session, or a subagent descendant of one, runs no model step
@@ -157,7 +210,7 @@ export class SessionController extends TypertRemoteService {
       ctx.emit('api-session/added', this.listState.summaryFor(session))
     })
     ctx.on('session/disposed', (session) => {
-      ctx.emit('api-session/removed', session.id)
+      if (!this.deleting.has(session.id)) ctx.emit('api-session/removed', session.id)
     })
     const publishAgentAvailability = ({ agent }: { agent: Agent }): undefined => {
       if (ctx.sessions.get(agent.id) === agent.session) {
@@ -333,6 +386,34 @@ export class SessionController extends TypertRemoteService {
   @Remote('cancel')
   cancel(request: SessionCancelRequest): SessionCancelValue {
     return this.commands.cancel(request)
+  }
+
+  /**
+   * Stop and delete one ordinary Session, then publish removal only after the
+   * Workspace and listing cleanup succeeds.
+   * @param request - Session identity to delete.
+   * @returns acknowledgement after deletion and the removal notification commit.
+   */
+  @Remote('delete')
+  delete(request: SessionDeleteRequest): Promise<SessionDeleteValue> {
+    return this.deleteSession(request.sessionId)
+  }
+
+  /**
+   * Delete one ordinary Session and publish its removal, guarding against the
+   * disposal notification that the deletion itself triggers.
+   * @param sessionId - Session identity to delete.
+   * @returns acknowledgement after deletion and the removal notification commit.
+   */
+  private async deleteSession(sessionId: SessionId): Promise<SessionDeleteValue> {
+    this.deleting.add(sessionId)
+    try {
+      const result = await this.commands.delete({ sessionId })
+      this.ctx.emit('api-session/removed', sessionId)
+      return result
+    } finally {
+      this.deleting.delete(sessionId)
+    }
   }
 
   /**

@@ -1,4 +1,4 @@
-/** Agent teamwork Web dictionaries. */
+﻿/** Agent teamwork Web dictionaries. */
 
 /** Locale namespace owned by the Agent teamwork Web UI. */
 export const NS = 'agent-team'
@@ -6,6 +6,15 @@ export const NS = 'agent-team'
 /** Simplified Chinese dictionary and key source. */
 export const zh = {
   'command.title': '智能体团队协作',
+  'tab.label': '团队',
+  loading: '正在加载团队…',
+  unavailable: '团队暂不可用',
+  empty: '暂无共享任务，可以通过对话创建',
+  roster: '成员',
+  blockedBy: '依赖',
+  writeScopes: '写入范围',
+  'memberStatus.running': '运行中',
+  'memberStatus.inactive': '未运行',
   'command.running': '执行中',
   'command.done': '已完成',
   'command.failed': '执行失败',
@@ -38,6 +47,15 @@ export type TeamKey = keyof typeof zh
 /** English dictionary checked against the Chinese key set. */
 export const en = {
   'command.title': 'Agent teamwork',
+  'tab.label': 'Team',
+  loading: 'Loading team…',
+  unavailable: 'Team is unavailable',
+  empty: 'No shared tasks yet. Create them through the conversation.',
+  roster: 'Members',
+  blockedBy: 'Blocked by',
+  writeScopes: 'Write scopes',
+  'memberStatus.running': 'Running',
+  'memberStatus.inactive': 'Inactive',
   'command.running': 'Running',
   'command.done': 'Completed',
   'command.failed': 'Failed',
@@ -67,6 +85,15 @@ export const en = {
 /** Japanese copy, checked against the English keys. */
 export const ja = {
   'command.title': 'エージェント連携',
+  'tab.label': 'チーム',
+  loading: 'チームを読み込み中…',
+  unavailable: 'チームは利用できません',
+  empty: '共有タスクはまだありません。会話から作成できます。',
+  roster: 'メンバー',
+  blockedBy: '依存関係',
+  writeScopes: '書き込み範囲',
+  'memberStatus.running': '実行中',
+  'memberStatus.inactive': '停止中',
   'command.running': '実行中',
   'command.done': '完了',
   'command.failed': '実行失敗',
@@ -96,6 +123,15 @@ export const ja = {
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
   'command.title': 'Colaboración entre agentes',
+  'tab.label': 'Equipo',
+  loading: 'Cargando el equipo…',
+  unavailable: 'El equipo no está disponible',
+  empty: 'Aún no hay tareas compartidas. Créalas desde la conversación.',
+  roster: 'Miembros',
+  blockedBy: 'Bloqueado por',
+  writeScopes: 'Ámbitos de escritura',
+  'memberStatus.running': 'En ejecución',
+  'memberStatus.inactive': 'Inactivo',
   'command.running': 'En ejecución',
   'command.done': 'Completado',
   'command.failed': 'Error',
@@ -125,6 +161,15 @@ export const es = {
 /** French dictionary, checked against the English keys. */
 export const fr = {
   'command.title': 'Collaboration entre agents',
+  'tab.label': 'Équipe',
+  loading: 'Chargement de l’équipe…',
+  unavailable: 'L’équipe est indisponible',
+  empty: 'Aucune tâche partagée pour l’instant. Créez-les depuis la conversation.',
+  roster: 'Membres',
+  blockedBy: 'Bloqué par',
+  writeScopes: 'Périmètres d’écriture',
+  'memberStatus.running': 'En cours',
+  'memberStatus.inactive': 'Inactif',
   'command.running': 'En cours',
   'command.done': 'Terminé',
   'command.failed': 'Échec',
@@ -154,6 +199,15 @@ export const fr = {
 /** German dictionary, checked against the English keys. */
 export const de = {
   'command.title': 'Agentenzusammenarbeit',
+  'tab.label': 'Team',
+  loading: 'Team wird geladen…',
+  unavailable: 'Team ist nicht verfügbar',
+  empty: 'Noch keine geteilten Aufgaben. Erstelle sie im Gespräch.',
+  roster: 'Mitglieder',
+  blockedBy: 'Blockiert durch',
+  writeScopes: 'Schreibbereiche',
+  'memberStatus.running': 'Wird ausgeführt',
+  'memberStatus.inactive': 'Inaktiv',
   'command.running': 'Wird ausgeführt',
   'command.done': 'Abgeschlossen',
   'command.failed': 'Fehlgeschlagen',
@@ -183,6 +237,15 @@ export const de = {
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
   'command.title': 'Совместная работа агентов',
+  'tab.label': 'Команда',
+  loading: 'Загрузка команды…',
+  unavailable: 'Команда недоступна',
+  empty: 'Общих задач пока нет. Создайте их в разговоре.',
+  roster: 'Участники',
+  blockedBy: 'Блокируется',
+  writeScopes: 'Области записи',
+  'memberStatus.running': 'Выполняется',
+  'memberStatus.inactive': 'Неактивен',
   'command.running': 'Выполняется',
   'command.done': 'Завершено',
   'command.failed': 'Ошибка',
@@ -212,6 +275,15 @@ export const ru = {
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
   'command.title': 'Colaboração entre agentes',
+  'tab.label': 'Equipe',
+  loading: 'Carregando a equipe…',
+  unavailable: 'A equipe não está disponível',
+  empty: 'Ainda não há tarefas compartilhadas. Crie-as na conversa.',
+  roster: 'Membros',
+  blockedBy: 'Bloqueado por',
+  writeScopes: 'Escopos de escrita',
+  'memberStatus.running': 'Em execução',
+  'memberStatus.inactive': 'Inativo',
   'command.running': 'Em execução',
   'command.done': 'Concluído',
   'command.failed': 'Falha',

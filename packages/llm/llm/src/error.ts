@@ -31,6 +31,10 @@ export const LLM_FAILURE_CODES = {
   EMPTY_RESPONSE: { retryChoice: true },
   FILES_API: {},
   IMAGE_OFFLOAD_REQUIRED: {},
+  /** The fixed image-input capability probe an endpoint did not answer conclusively. */
+  IMAGE_PROBE_FAILED: {},
+  /** The fixed image-input capability probe exceeded its idle bound. */
+  IMAGE_PROBE_TIMEOUT: {},
   INVALID_ADAPTER: {},
   INVALID_CATALOG: {},
   INVALID_CONFIG: {},

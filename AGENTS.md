@@ -127,3 +127,32 @@ Docs accompany every code change: update affected README and JSDoc contracts tog
 ## Vendoring policy
 
 `vendor/` packages are pinned source copies (manifest with upstream SHAs in [vendor/README.md](vendor/README.md)). Update via the sync procedure there; re-apply or retire the logged local modifications; rerun `pnpm run test && pnpm run build`.
+
+## Personal fork additions (0.3.0-rc.3 upgrade branch)
+
+This branch is the personal fork `kulo` rebased onto upstream `v0.3.0-rc.3`. Unlike the slim `kulo-slim` line, it keeps the upstream tests, docs, website, and gate scripts so the upgrade can be verified with the upstream toolchain. The personal module map and the upgrade decisions live in [PERSONAL_MODULES.md](PERSONAL_MODULES.md); known follow-ups live in [PENDING.md](PENDING.md).
+
+### Personal modules
+
+- Sidebar zones: `packages/client/ui-zone-shell`, `ui-zone-workspace`, `ui-zone-quick-qa`, with the shared `ui-session-list` library inlined into the three zone bundles (`INLINE_SAFE` in `packages/client/tsdown.client.ts`). The composition replaces the upstream `ui-workspace` row with the three zone rows; `ui-workspace` still exists as a package because other upstream packages import its types.
+- Model gateway and model pool: `packages/llm/model-routing`, `llm/model-gateway-runtime`, `subagent/model-gateway`, `subagent/tool-subagent` (`model-selection`, `model-pool-service`, `model-router-service`, `orchestration-service`), and their settings pages.
+- Work-mode history tabs: `client/ui-subagent` (`SubagentHistoryView`), `client/ui-agent-team` (`TeamHistoryView`, patched onto the upstream package), `experimental/client-ui-discussion-room`.
+- Token usage: `client/ui-settings-usage` over the upstream `session-query` and `tokenUsage` projection.
+- Auto shutdown, skill market, MCP settings, Git capability seam (`git/git`, `api/git-controller`, `client/ui-git`), Dreamina account, WeCom webhook, `ui-qa`.
+- Root personal docs: `PERSONAL_MODULES.md`, `PENDING.md`, `PROJECT_STRUCTURE.md`.
+
+### Locale policy
+
+Only Simplified Chinese (`zh`) and English (`en`) ship. `scripts/shipped-locales.ts` keeps `SHIPPED_LOCALE_IDS = ['en', 'zh']`; the built-in dictionaries for the other six languages remain in the tree for language-pack use but are not offered by the Language row. Personal UI keys added by the fork are present in every dictionary so the typed dictionaries stay complete.
+
+### Git integration
+
+The harness has a Git capability seam: `packages/git/git` (GitService definition, LocalGitService, auto-commit consumer), `packages/api/git-controller` (Host `ctx.remote.git` and Client `GitPanel`), `packages/client/ui-git` (right-sidebar tab and settings section), and `packages/workspace/workspace` (`WorkspaceGitBinding`). The Remote verbs take one request object carrying `workspaceId` so Typert resource access control applies.
+
+### Running and testing on this machine
+
+- `127.0.0.1:3080` is the live dsh web instance serving the user's own session: read-only. Never restart, stop, patch, or point tests at it.
+- Test launches must use their own port and home: `pnpm dsh web --port 0 --no-open`, read the printed `dsh web: <url>`, and set a separate `DSH_HOME` for full isolation. Reap every server the test starts.
+- On this machine `%TEMP%` denies `mkdir`; point `TEMP`/`TMP` at a directory inside the workspace (for example `tmp/vitest-tmp` or `tmp/pw-temp`) when running vitest or Playwright.
+- The typecheck aggregates (`tsconfig.host.json`, `tsconfig.client.json`) exclude tests, benchmarks, and snapshots on this branch. Run unit tests with vitest (`node node_modules/vitest/vitest.mjs run <paths>`); test files stay in the tree.
+- Full build: `pnpm run build:artifacts`. On this machine the build needs Node 24.24+ and pnpm run with `--config.node-linker=hoisted --config.package-import-method=copy` (no symlink privilege).

@@ -43,6 +43,12 @@
     },
     {
       "path": "../subagent"
+    },
+    {
+      "path": "../../llm/model-routing"
+    },
+    {
+      "path": "../../credentials/dreamina-account"
     }
   ]
 }

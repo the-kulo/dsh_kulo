@@ -7,6 +7,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { SubagentAddress } from '@deepseek-ai/dsh-subagent/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { SessionProjectionViewValues } from '@deepseek-ai/dsh-session-projection/types'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type { AgentContext } from '../scope.ts'
@@ -15,6 +16,7 @@ import type { SessionBinding, SessionListState } from '../sessions/service.ts'
 import type { SessionFace } from './session.ts'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { SessionReferenceSource, SessionRetainFacet } from '../index.ts'
+import type { SessionZone } from '../../types.ts'
 
 export type { AgentContext } from '../scope.ts'
 
@@ -100,14 +102,18 @@ export interface ISessions {
    * Create a Session for a new conversation on the Host. The Host reuses the
    * named blank Session while it is reusable and otherwise creates another; the
    * Session runs the named preset, or the Host default when none is named.
-   * @param opts - target workspace or directory, an optional blank Session to reuse, and an optional Agent preset.
+   * With `quick`, the Host assigns its default directory without joining or
+   * reusing any Workspace-listed Session.
+   * @param opts - target workspace or directory (or quick placement), an optional blank Session to reuse, an optional Agent preset, and the dedicated sidebar zone.
    * @returns the catalogued identity the Host created or reused; retain it before borrowing its binding.
    */
   create(opts?: {
     workspaceId?: WorkspaceId
     cwd?: string
+    quick?: boolean
     sessionId?: SessionId
     agentPreset?: string
+    zone?: SessionZone
   }): Promise<SessionId>
   /**
    * Resolve an already discovered direct-parent address without opening it.
@@ -119,9 +125,9 @@ export interface ISessions {
   /**
    * Read projections without starting migration; retry failed or migration-deferred reads.
    * @param sessionId - Session to inspect without opening its conversation.
-   * @returns completion of the current or newly started refresh.
+   * @returns the authoritative projection values read by the current or newly started refresh, or undefined after cancellation.
    */
-  refreshProjections(sessionId: SessionId): Promise<void>
+  refreshProjections(sessionId: SessionId): Promise<Readonly<Partial<SessionProjectionViewValues>> | undefined>
 
   /**
    * Refresh the Host-authoritative Session list.
@@ -162,6 +168,12 @@ export interface ISessions {
     /** `side` records the child as a side conversation; omission creates an ordinary Session. */
     origin?: 'side'
   }): Promise<SessionId>
+  /**
+   * Delete a Session permanently through the Host and drop it from the local catalog.
+   * @param sessionId - Session to delete.
+   * @throws {SessionDeleteError} carrying the Host rejection.
+   */
+  delete(sessionId: SessionId): Promise<void>
   /**
    * Borrow an already-retained Agent-scoped Context without extending its lifetime.
    * @param id - session id.

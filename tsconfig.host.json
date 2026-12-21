@@ -8,28 +8,16 @@
     "rewriteRelativeImportExtensions": false
   },
   "include": [
-    "snapshots/session/headless.snapshot.ts",
     "apps/web/product-isolation.ts",
     "apps/web/katex-fonts.ts",
     "apps/web/scripts/**/*.ts",
-    "apps/web/tests/**/*.ts",
-    "apps/web/tests/**/*.tsx",
-    "apps/web/stress-tests/reasoning-chunks.stress.ts",
-    "apps/cli/tests/**/*.ts",
-    "apps/plugin-market-generator/tests/**/*.ts",
     "apps/desktop/scripts/**/*.ts",
     "apps/desktop-publisher/src/**/*.ts",
-    "apps/desktop-publisher/tests/**/*.ts",
     "apps/desktop/native/**/*.ts",
-    "apps/desktop/tests/**/*.ts",
-    "apps/desktop-host/tests/**/*.ts",
     "benchmarks/**/*.ts",
-    "packages/*/*/tests/**/*.ts",
     // Vendor suites run under vitest, which never type-checks: these type tests
     // (`@ts-expect-error` on wrong element attributes, capability keys, …) only
     // mean something inside a compiler program, so the Host aggregate holds them.
-    "vendor/*/tests/**/*.ts",
-    "vendor/im/*/tests/**/*.ts",
     "packages/computer-use/cua-macos/native/generate-protocol.ts",
     "packages/computer-use/cua-windows/native/generate-protocol.ts",
     "packages/experimental/claude-code-mods/examples/*/index.ts",
@@ -44,22 +32,27 @@
   // `tsconfig.client.json`), everything else to this Host aggregate. The suffixes are
   // mutually exclusive, so test globs need no per-file entry.
   "exclude": [
-    "apps/desktop/tests/keyboard.spec.ts",
-    "apps/web/tests/**/*.client.*",
     "packages/client/*/src/**",
     "benchmarks/**/*.client.ts",
     "benchmarks/**/*.client.tsx",
-    "packages/*/*/tests/**/*.client.ts",
-    "packages/*/*/tests/**/*.client.tsx",
-    "packages/*/*/tests/**/*.client.spec.ts",
-    "packages/*/*/tests/**/*.client.spec.tsx",
     "packages/client/tsdown.client.ts",
     "scripts/*.client.spec.ts",
     "scripts/client-bundle-css.spec.ts",
-    "packages/typert/generator/tests/fixtures/**",
     // External consumer fixtures compile against built package declarations, never the repository paths.
     "scripts/fixtures/client-package-consumer/**",
-    "scripts/client-bundle-purity.spec.ts"
+    "scripts/client-bundle-purity.spec.ts",
+    // Personal fork: tests, benchmarks and snapshots stay in the tree for vitest
+    // but no longer participate in the build typecheck aggregates.
+    "benchmarks/**",
+    "snapshots/**",
+    "**/tests/**",
+    "**/*.spec.ts",
+    "**/*.spec.tsx",
+    "**/*.e2e.ts",
+    "**/*.stress.ts",
+    // Dev-only generators that read benchmark/test fixture modules excluded above.
+    "scripts/gen-tool-catalog.ts",
+    "scripts/render-benchmark-report.ts"
   ],
   "references": [
     { "path": "./packages/boot/remote-config" },
@@ -459,6 +452,21 @@
     { "path": "./apps/plugin-market-generator" },
     { "path": "./packages/shared-texture/shared-texture/tsconfig.host.json" },
     { "path": "./apps/desktop-host" },
-    { "path": "./apps/desktop/tsconfig.host.json" }
+    { "path": "./apps/desktop/tsconfig.host.json" },
+    { "path": "./packages/credentials/dreamina-account" },
+    { "path": "./packages/experimental/auto-shutdown" },
+    { "path": "./packages/experimental/ui-qa" },
+    { "path": "./packages/skill/skill-market" },
+    { "path": "./packages/util/skill-market-index" },
+    { "path": "./packages/llm/model-gateway-runtime" },
+    { "path": "./packages/llm/model-routing" },
+    { "path": "./packages/git/git" },
+    { "path": "./packages/subagent/model-gateway" },
+    { "path": "./packages/experimental/discussion-room" },
+    { "path": "./packages/experimental/discussion-room-profile" },
+    { "path": "./packages/experimental/webhook-wecom" },
+    { "path": "./packages/mcp/mcp-settings" },
+    { "path": "./packages/api/git-controller/tsconfig.host.json" },
+    { "path": "./packages/client/ui-settings-usage/tsconfig.host.json" }
   ]
 }

@@ -509,7 +509,12 @@ export interface ConversationInjected {
    */
   moveDraft: WorkspaceSessionAdopter
   /** Session-addressed composer block source, or the stable absent source. */
-  hooks: { composerBlock: ObservableSnapshot<ComposerBlock | undefined> }
+  hooks: {
+    /** Session-addressed composer block source, or the stable absent source. */
+    composerBlock: ObservableSnapshot<ComposerBlock | undefined>
+    /** Active Conversation View id; the composer belongs to the Chat View only. */
+    activeView: ObservableSnapshot<string>
+  }
 }
 
 /** Business callbacks injected into the strict Session body. */

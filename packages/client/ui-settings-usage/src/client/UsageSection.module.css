@@ -1,0 +1,796 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  max-height: 100%;
+  overflow-y: auto;
+  color: var(--dsw-alias-label-primary);
+  /* Descendant tables scroll on the elevated Settings surface. */
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+}
+
+/* Empty / loading / error surfaces */
+
+.stateBlock {
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 32px;
+  border: 0.5px solid var(--dsw-alias-settings-card-stroke);
+  border-radius: var(--dsw-radius-xl);
+  background: var(--dsw-alias-settings-card-fill);
+  text-align: center;
+}
+
+.stateIcon {
+  display: inline-flex;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.stateIconError {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.stateBody {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.stateTitle {
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+
+.stateText {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* Inline banners for stale snapshots and attribution gaps */
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-settings-card-fill);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.bannerIcon {
+  flex: none;
+}
+
+.bannerText {
+  flex: 1;
+  min-width: 0;
+}
+
+.bannerError {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.bannerWarn {
+  color: var(--dsw-alias-state-warn-label);
+}
+
+/* Time range filter */
+
+.rangeBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.rangeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.rangePresets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rangeCustom {
+  display: flex;
+  gap: 8px;
+}
+
+.rangeCustom > :first-child,
+.rangeCustom > :last-child {
+  width: 142px;
+}
+
+.rangeRight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.granularityToggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.trendBtn {
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.trendBtn[data-active='true'] {
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: var(--dsw-elevation-soft);
+  color: var(--dsw-alias-label-primary);
+}
+
+.trendBtn:disabled {
+  color: var(--dsw-alias-label-disabled);
+  cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  .trendBtn:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.trendBtn:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
+.modelDropdown {
+  max-height: 280px;
+  overflow-y: auto;
+  max-width: 320px;
+}
+
+.modelFilterCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* KPI cards */
+
+.kpiGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 560px) {
+  .kpiGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.kpiCard {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px;
+  border: 0.5px solid var(--dsw-alias-settings-card-stroke);
+  border-radius: var(--dsw-radius-xl);
+  background: var(--dsw-alias-settings-card-fill);
+}
+
+.kpiCardAccent {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary) 40%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, var(--dsw-alias-settings-card-fill));
+}
+
+.kpiValueAccent {
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.kpiLabel {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.kpiValue {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-primary);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpiHint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tabbed chart panel */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 0.5px solid var(--dsw-alias-settings-card-stroke);
+  border-radius: var(--dsw-radius-xl);
+  background: var(--dsw-alias-settings-card-fill);
+}
+
+.panelHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4px 8px;
+  padding-left: 8px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+}
+
+.detailTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 6px 0 0;
+}
+
+.granularityCaption {
+  flex: none;
+  padding: 0 12px 10px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.detailTab {
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -0.5px;
+  transition: color 120ms ease;
+}
+
+.detailTab[data-active='true'] {
+  color: var(--dsw-alias-state-business-primary);
+  border-bottom-color: var(--dsw-alias-state-business-primary);
+}
+
+@media (hover: hover) {
+  .detailTab:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.detailTab:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
+.panelBody {
+  padding: 20px;
+}
+
+.chartBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.chartBody .trendHeader {
+  justify-content: flex-end;
+}
+
+/* Chart chrome */
+
+.trendHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.trendToggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.trendSvg {
+  display: block;
+  width: 100%;
+  height: 260px;
+}
+
+.trendGridLine {
+  stroke: var(--dsw-alias-border-l2);
+  stroke-width: 1;
+}
+
+.trendAxisLabel {
+  fill: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.trendGuide {
+  stroke: var(--dsw-alias-border-l3);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.trendTooltipBg {
+  fill: var(--dsw-alias-tooltip-bg);
+}
+
+.trendTooltipText {
+  fill: var(--dsw-alias-toast-label);
+  font-size: 12px;
+}
+
+.trendTooltipValue {
+  fill: var(--dsw-alias-toast-label);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.trendFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+
+.trendLegendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.trendLegendDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.trendEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+/* Request share donut */
+
+.donutWrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+}
+
+.donutSvg {
+  flex: none;
+  width: 220px;
+  height: 220px;
+}
+
+.donutTrack {
+  stroke: var(--dsw-alias-bg-module-platform);
+}
+
+.donutTotal {
+  fill: var(--dsw-alias-label-primary);
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.donutTotalLabel {
+  fill: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+}
+
+.donutLegend {
+  flex: 1 1 180px;
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.donutLegendRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.donutName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.donutValue {
+  margin-left: auto;
+  color: var(--dsw-alias-label-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.donutShare {
+  flex: none;
+  min-width: 52px;
+  text-align: right;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ranking bars */
+
+.rankList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rankRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.rankName {
+  flex: none;
+  width: 38%;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.rankBarTrack {
+  flex: 1;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--dsw-alias-bg-module-platform);
+  overflow: hidden;
+}
+
+.rankBarFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.rankValue {
+  flex: none;
+  min-width: 44px;
+  text-align: right;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cache analysis table */
+
+.cacheTable {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cacheTable .table {
+  table-layout: fixed;
+}
+
+.cacheTable .table th,
+.cacheTable .table td {
+  padding: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cacheTable .table th:first-child { width: 26%; }
+.cacheTable .table th:nth-child(2),
+.cacheTable .table td:nth-child(2) { width: 22%; }
+.cacheTable .table th:nth-child(3),
+.cacheTable .table td:nth-child(3) { width: 14%; }
+.cacheTable .table th:nth-child(4),
+.cacheTable .table td:nth-child(4) { width: 12%; }
+.cacheTable .table th:nth-child(5),
+.cacheTable .table td:nth-child(5) { width: 14%; }
+.cacheTable .table th:nth-child(6),
+.cacheTable .table td:nth-child(6) { width: 12%; }
+
+.hitCell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.hitTrack {
+  flex: 1 1 auto;
+  min-width: 12px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-module-platform);
+  overflow: hidden;
+}
+
+.hitFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--dsw-alias-state-success-primary);
+}
+
+.hitValue {
+  flex: none;
+  min-width: 40px;
+  text-align: right;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cacheFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+}
+
+.cachePager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cachePageInfo {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tables */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: 10px 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table thead {
+  background: var(--dsw-alias-bg-module-platform);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.table thead th {
+  font-weight: 500;
+}
+
+.table th:first-child {
+  text-align: left;
+}
+
+.table tbody th {
+  font-weight: 500;
+}
+
+.table tbody tr + tr {
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+}
+
+/* Consumption chart detail modal */
+
+.barHit {
+  cursor: pointer;
+}
+
+.barHit:hover .barRect {
+  opacity: 0.85;
+}
+
+.consumptionDialog {
+  max-width: 420px;
+}
+
+.breakdownList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.breakdownGroup {
+  display: flex;
+  flex-direction: column;
+}
+
+.breakdownProvider {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+}
+
+.breakdownProviderName {
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.breakdownModel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.breakdownModelName {
+  color: var(--dsw-alias-label-secondary);
+  word-break: break-all;
+}
+
+.breakdownValue {
+  flex: none;
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.breakdownProvider .breakdownValue {
+  color: var(--dsw-alias-label-primary);
+}
+
+@media (max-width: 720px) {
+  .header {
+    flex-direction: column;
+  }
+
+  .kpiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rangeBar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rangePresets {
+    flex-wrap: wrap;
+  }
+
+  .rangeCustom {
+    flex-wrap: wrap;
+  }
+
+  .rangeCustom > :first-child,
+  .rangeCustom > :last-child {
+    width: 100%;
+  }
+
+  .trendHeader {
+    flex-wrap: wrap;
+  }
+
+  .rangeRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

@@ -17,10 +17,18 @@ import llmRemote from '@deepseek-ai/dsh-llm/remote'
 import dynamicRemote from '@deepseek-ai/dsh-cordis-host-runner/remote'
 import pluginManagerRemote from '@deepseek-ai/dsh-plugin-manager/remote'
 import mcpManagerRemote from '@deepseek-ai/dsh-mcp-manager/remote'
+import mcpSettingsRemote from '@deepseek-ai/dsh-mcp-settings/remote'
+export type {} from '@deepseek-ai/dsh-mcp-settings/remote'
+import skillMarketRemote from '@deepseek-ai/dsh-skill-market/remote'
+export type {} from '@deepseek-ai/dsh-skill-market/remote'
 import toolResultsRemote from '@deepseek-ai/dsh-client-ui-trajectory/remote'
 import pluginRegistryProbeRemote from '@deepseek-ai/dsh-client-ui-plugin-manager/remote'
 import connectorAccountsRemote from '@deepseek-ai/dsh-client-ui-connector-account/remote'
 import pluginMarketRemote from '@deepseek-ai/dsh-plugin-market/remote'
+import usageDashboardRemote from '@deepseek-ai/dsh-client-ui-settings-usage/remote'
+export type {} from '@deepseek-ai/dsh-client-ui-settings-usage/remote'
+import dreaminaAccountRemote from '@deepseek-ai/dsh-dreamina-account/remote'
+export type {} from '@deepseek-ai/dsh-dreamina-account/remote'
 import actionCardsRemote from '@deepseek-ai/dsh-action-cards/remote'
 import pluginRecommendationsRemote from '@deepseek-ai/dsh-plugin-recommendations/remote'
 import pluginInventoryRemote from '@deepseek-ai/dsh-host-plugin-inventory/remote'
@@ -38,6 +46,8 @@ import jobRemote from '@deepseek-ai/dsh-api-job-controller/remote'
 import workspaceRemote from '@deepseek-ai/dsh-api-workspace-controller/remote'
 import terminalRemote from '@deepseek-ai/dsh-api-terminal-controller/remote'
 import workspaceFilesRemote from '@deepseek-ai/dsh-api-workspace-files/remote'
+import gitControllerRemote from '@deepseek-ai/dsh-api-git-controller/remote'
+export type {} from '@deepseek-ai/dsh-api-git-controller/remote'
 import webRemote from '@deepseek-ai/dsh-web/remote'
 import type { ClientRemote } from '@deepseek-ai/dsh-api-gateway/client'
 
@@ -172,7 +182,7 @@ export type {
 // Provider registry and discovery vocabulary for the llm namespace.
 export type {
   LlmConfigurableProvider, LlmDiscoveredModel,
-  LlmModelDiscoveryRequest, LlmNativeAuth, LlmProviderInfo,
+  LlmModelDiscoveryRequest, LlmModelRefreshResult, LlmNativeAuth, LlmProviderInfo,
 } from '@deepseek-ai/dsh-llm/types'
 // Reference-discovery result vocabulary for the fileReferences and
 // sessionReferenceResolver namespaces.
@@ -208,14 +218,15 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
   try {
     for (const contribution of [
       productAnalyticsRemote, agentPresetsRemote, commandsRemote, agentTeamsRemote, settingsControllerRemote, accountRemote,
-      goalsRemote, llmRemote, dynamicRemote, scheduleRemote,
-      pluginInventoryRemote, pluginManagerRemote, mcpManagerRemote, pluginMarketRemote, pluginRegistryProbeRemote,
+      goalsRemote, llmRemote, dynamicRemote, scheduleRemote, usageDashboardRemote, dreaminaAccountRemote,
+      pluginInventoryRemote, pluginManagerRemote, mcpManagerRemote, mcpSettingsRemote, pluginMarketRemote, skillMarketRemote,
+      pluginRegistryProbeRemote,
       connectorAccountsRemote,
       toolResultsRemote,
       messageFeedbackRemote, sessionFeedbackRemote,
       fileUploadsRemote, fileReferencesRemote, sessionReferencesRemote,
       permissionPresetsRemote, subagentsRemote, sessionRemote, sessionStatusRemote, jobRemote,
-      workspaceRemote, workspaceFilesRemote, terminalRemote,
+      workspaceRemote, workspaceFilesRemote, gitControllerRemote, terminalRemote,
       officeKitRemote, userQuestionsRemote, webRemote, actionCardsRemote, pluginRecommendationsRemote,
     ]) {
       disposers.push(await ctx.remote.$mount(contribution))

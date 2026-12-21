@@ -398,6 +398,7 @@ export class JsonlBackendTracker {
   /** `null` marks a claim whose handle is still being constructed. */
   private readonly writers = new Map<SessionId, JsonlSessionHandle | null>()
   private readonly pending = new Map<SessionId, PendingSession>()
+  private readonly deleting = new Set<SessionId>()
   private counter = 0
 
   /** @param name - backend label used in in-memory revision tokens and teardown errors. */
@@ -416,7 +417,7 @@ export class JsonlBackendTracker {
    *   write handle holds the id — for create, the duplicate is the fact.
    */
   registerCreated(header: SessionHeader, inheritedEventCount: SessionLogOffset): void {
-    if (this.writers.has(header.id)) throw new SessionAlreadyExistsError(header.id)
+    if (this.writers.has(header.id) || this.deleting.has(header.id)) throw new SessionAlreadyExistsError(header.id)
     this.writers.set(header.id, null)
     this.pending.set(header.id, {
       header,
@@ -428,11 +429,29 @@ export class JsonlBackendTracker {
   /**
    * Claim write ownership for an existing session.
    * @param id - the session to claim.
-   * @throws {SessionAlreadyOwnedError} when an active write handle exists.
+   * @throws {SessionAlreadyOwnedError} when an active write handle or deletion owns the id.
    */
   claimWrite(id: SessionId): void {
-    if (this.writers.has(id)) throw new SessionAlreadyOwnedError(id)
+    if (this.writers.has(id) || this.deleting.has(id)) throw new SessionAlreadyOwnedError(id)
     this.writers.set(id, null)
+  }
+
+  /**
+   * Exclude writers and other deletions from one id until {@link endDelete}.
+   * @param id - the session to delete.
+   * @throws {SessionAlreadyOwnedError} when a writer or deletion already owns the id.
+   */
+  beginDelete(id: SessionId): void {
+    if (this.writers.has(id) || this.deleting.has(id)) throw new SessionAlreadyOwnedError(id)
+    this.deleting.add(id)
+  }
+
+  /**
+   * Release one deletion claim after its outcome settles.
+   * @param id - the session whose deletion finished.
+   */
+  endDelete(id: SessionId): void {
+    this.deleting.delete(id)
   }
 
   /**

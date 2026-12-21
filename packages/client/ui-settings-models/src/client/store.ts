@@ -131,6 +131,12 @@ export interface ProviderRow {
   derivedCredential?: CredentialInfo
   /** Redacted checks for named or native references; absent when their read failed. */
   credentialChecks?: Readonly<Record<string, CredentialInfo>>
+  /**
+   * Model ids the live route serves right now, runtime-discovered models
+   * included; empty when the page read no runtime catalog, and absent on the
+   * account row, which has no editable model list.
+   */
+  runtimeModels?: readonly string[]
 }
 
 /** Page snapshot. */
@@ -301,11 +307,17 @@ export class ModelsSettingsStore {
         credential: undefined,
       }
     })
-    if (rows.some(row => row.entry.provider === 'deepseek-account')) {
+    // The runtime catalog is what a selector would offer, so it is also the only
+    // fact that names models an endpoint disclosed without any stored entry.
+    const runtimeModels = new Map<string, readonly string[]>()
+    if (rows.some(row => row.entry.provider === 'deepseek-account' || row.configured)) {
       const catalog = await this.ctx.remote.models.catalog()
-      for (const row of rows) {
-        if (row.entry.provider === 'deepseek-account') row.accountAvailable = catalog.ok
-          && catalog.value.groups.some(group => group.id === 'deepseek-account' && group.models.length > 0)
+      if (catalog.ok) {
+        for (const group of catalog.value.groups) runtimeModels.set(group.id, group.models.map(model => model.id))
+        for (const row of rows) {
+          if (row.entry.provider === 'deepseek-account') row.accountAvailable = catalog.value.groups
+            .some(group => group.id === 'deepseek-account' && group.models.length > 0)
+        }
       }
     }
     const refs = [...new Set(rows.filter(row => row.entry.provider !== 'deepseek-account').flatMap(row =>
@@ -333,6 +345,7 @@ export class ModelsSettingsStore {
         const derived = row.apiKeyEnv !== undefined ? undefined : credentials[deriveKeyRef(row.entry.provider)]
         return {
           ...row,
+          runtimeModels: runtimeModels.get(row.entry.provider) ?? [],
           ...named === undefined ? {} : { credential: named },
           ...derived === undefined ? {} : { derivedCredential: derived },
           ...credentialError === null ? { credentialChecks: Object.fromEntries(

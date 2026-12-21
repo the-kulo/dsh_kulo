@@ -6,6 +6,10 @@ export const NS = 'subagent'
 /** Simplified Chinese dictionary (the key-set source of truth). */
 export const zh = {
   'section.title': '子智能体',
+  'tab.label': '子智能体',
+  'history.loading': '正在加载子智能体历史…',
+  'history.unavailable': '子智能体历史暂不可用',
+  'history.empty': '暂无子智能体',
   'duration.seconds': '{seconds}秒',
   'duration.minutes': '{minutes}分{seconds}秒',
   'duration.hours': '{hours}小时{minutes}分{seconds}秒',
@@ -48,6 +52,10 @@ export const zh = {
 /** English dictionary, key-identical to the Chinese source of truth. */
 export const en: Record<SubagentKey, string> = {
   'section.title': 'Subagents',
+  'tab.label': 'Subagents',
+  'history.loading': 'Loading subagent history…',
+  'history.unavailable': 'Subagent history is unavailable',
+  'history.empty': 'No subagents yet',
   'duration.seconds': '{seconds}s',
   'duration.minutes': '{minutes}m {seconds}s',
   'duration.hours': '{hours}h {minutes}m {seconds}s',
@@ -93,6 +101,10 @@ export type SubagentKey = keyof typeof zh
 /** Japanese copy, checked against the English keys. */
 export const ja = {
   'section.title': 'サブエージェント',
+  'tab.label': 'サブエージェント',
+  'history.loading': 'サブエージェントの履歴を読み込み中…',
+  'history.unavailable': 'サブエージェントの履歴を利用できません',
+  'history.empty': 'サブエージェントはまだありません',
   'duration.seconds': '{seconds}秒',
   'duration.minutes': '{minutes}分{seconds}秒',
   'duration.hours': '{hours}時間{minutes}分{seconds}秒',
@@ -135,6 +147,10 @@ export const ja = {
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
   'section.title': 'Subagentes',
+  'tab.label': 'Subagentes',
+  'history.loading': 'Cargando el historial de subagentes…',
+  'history.unavailable': 'El historial de subagentes no está disponible',
+  'history.empty': 'Aún no hay subagentes',
   'duration.seconds': '{seconds}s',
   'duration.minutes': '{minutes}m {seconds}s',
   'duration.hours': '{hours}h {minutes}m {seconds}s',
@@ -177,6 +193,10 @@ export const es = {
 /** French dictionary, checked against the English keys. */
 export const fr = {
   'section.title': 'Sous-agents',
+  'tab.label': 'Sous-agents',
+  'history.loading': 'Chargement de l’historique des sous-agents…',
+  'history.unavailable': 'L’historique des sous-agents est indisponible',
+  'history.empty': 'Aucun sous-agent pour l’instant',
   'duration.seconds': '{seconds}s',
   'duration.minutes': '{minutes}m {seconds}s',
   'duration.hours': '{hours}h {minutes}m {seconds}s',
@@ -219,6 +239,10 @@ export const fr = {
 /** German dictionary, checked against the English keys. */
 export const de = {
   'section.title': 'Subagenten',
+  'tab.label': 'Subagenten',
+  'history.loading': 'Subagenten-Verlauf wird geladen…',
+  'history.unavailable': 'Subagenten-Verlauf ist nicht verfügbar',
+  'history.empty': 'Noch keine Subagenten',
   'duration.seconds': '{seconds}s',
   'duration.minutes': '{minutes}m {seconds}s',
   'duration.hours': '{hours}h {minutes}m {seconds}s',
@@ -261,6 +285,10 @@ export const de = {
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
   'section.title': 'Субагенты',
+  'tab.label': 'Субагенты',
+  'history.loading': 'Загрузка истории субагентов…',
+  'history.unavailable': 'История субагентов недоступна',
+  'history.empty': 'Субагентов пока нет',
   'duration.seconds': '{seconds}s',
   'duration.minutes': '{minutes}m {seconds}s',
   'duration.hours': '{hours}h {minutes}m {seconds}s',
@@ -303,6 +331,10 @@ export const ru = {
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
   'section.title': 'Subagentes',
+  'tab.label': 'Subagentes',
+  'history.loading': 'Carregando o histórico de subagentes…',
+  'history.unavailable': 'O histórico de subagentes não está disponível',
+  'history.empty': 'Ainda não há subagentes',
   'duration.seconds': '{seconds}s',
   'duration.minutes': '{minutes}m {seconds}s',
   'duration.hours': '{hours}h {minutes}m {seconds}s',

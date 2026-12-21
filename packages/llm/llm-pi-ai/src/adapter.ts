@@ -28,6 +28,7 @@
 
 import type {
   Api,
+  AssistantMessageEvent,
   AuthContext,
   CredentialStore,
   Model,
@@ -67,7 +68,7 @@ import { idleWatchdog, timeoutOf } from '@deepseek-ai/dsh-timeout'
 import type { ResolvedPiAiProviderProfile } from './config.ts'
 import { requestImageTarget, toPiContext } from './context.ts'
 import { resolveImageRequestBudget } from './image-policy.ts'
-import { conversationUpdates, createModels, getSupportedThinkingLevels } from './models.ts'
+import { conversationUpdates, createModels, getSupportedThinkingLevels, withDiscoveredModels } from './models.ts'
 import { toStreamChunks } from './stream.ts'
 import { bindThinkingToPrefix } from './prefix-binding.ts'
 import type { PrefixDigests } from './prefix-binding.ts'
@@ -83,12 +84,18 @@ const ANTHROPIC_TOOL_UPDATE_PLACEHOLDER: ToolSchema = {
   parameters: { type: 'object', properties: {} },
 }
 
+/** Canonical Base64 of a fixed 1x1 transparent PNG used only for capability discovery. */
+const IMAGE_INPUT_PROBE_DATA =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+
 /** One resolution's frozen view: the profiles and the collection built from them. */
 interface PiAiSnapshot {
   /** The resolved profiles this collection was built from, used as its identity. */
   profiles: ReadonlyMap<string, ResolvedPiAiProviderProfile>
   /** Providers for exactly those profiles; never mutated once published. */
   models: Models
+  /** Runtime-discovered model overlay this collection was built from. */
+  discovered: ReadonlyMap<string, readonly Model<Api>[]>
 }
 
 /** Constructor options for {@link PiAiAdapter}: the two resolution hooks the plugin owns. */
@@ -130,6 +137,13 @@ export interface PiAiAdapterOptions {
   resolveAttachments?: () => AttachmentStore | undefined
   /** Bridge one attachment reference into the current model-tool execution world. */
   resolveImageAccess?: (attachments: AttachmentStore, ref: ImageAttachmentRef) => ImageAttachmentAccess | undefined
+  /**
+   * Runtime-discovered models by provider route, appended after each route's
+   * configured baseline. A changed map identity rebuilds the snapshot, so a
+   * discovery refresh reaches the next `listModels` or request without a
+   * configuration change.
+   */
+  discovered: () => ReadonlyMap<string, readonly Model<Api>[]>
   /**
    * Observe one assistant history message degrading to provider-neutral
    * conversion because its stored replay state is unusable by this build.
@@ -343,12 +357,17 @@ export class PiAiAdapter extends LlmAdapter {
    */
   private current(): PiAiSnapshot {
     const profiles = this.config.profiles()
-    if (this.snapshot?.profiles === profiles) return this.snapshot
+    const discovered = this.config.discovered()
+    if (this.snapshot?.profiles === profiles && this.snapshot.discovered === discovered) return this.snapshot
     const models: MutableModels = createModels(this.config.auth)
     for (const profile of profiles.values()) {
-      if (profile.piProvider !== undefined) models.setProvider(profile.piProvider)
+      if (profile.piProvider === undefined) continue
+      const extra = discovered.get(profile.provider)
+      models.setProvider(extra === undefined || extra.length === 0
+        ? profile.piProvider
+        : withDiscoveredModels(profile.piProvider, extra))
     }
-    this.snapshot = { profiles, models }
+    this.snapshot = { profiles, discovered, models }
     return this.snapshot
   }
 
@@ -444,6 +463,102 @@ export class PiAiAdapter extends LlmAdapter {
       model: this.modelInfo(snapshot, provider, model),
       stream: options => this.streamWithSnapshot(options, snapshot),
     })
+  }
+
+  /**
+   * Ask one materialized discovery candidate to accept the fixed inline PNG.
+   * This uses a private Models collection over the route's Provider because
+   * the candidate is not yet in the published catalog and its fixed bytes have
+   * no durable attachment or Session identity. A terminal response proves image support;
+   * every rejection is reported to the caller rather than classified locally as
+   * a negative capability.
+   * @param profile - resolved route supplying dispatch, credentials, and timeouts.
+   * @param model - discovered candidate not yet published in the adapter snapshot.
+   * @returns when the provider emits a non-error terminal response.
+   * @throws LlmError with an `IMAGE_PROBE_*` code when the probe is inconclusive.
+   */
+  async probeImageInput(profile: ResolvedPiAiProviderProfile, model: Model<Api>): Promise<void> {
+    const provider = profile.piProvider
+    if (provider === undefined) {
+      throw new LlmError(`pi-ai provider "${profile.provider}" is not serviceable`, 'IMAGE_PROBE_FAILED')
+    }
+    const apiKey = await this.config.resolveApiKey(profile.provider, profile)
+    const consumer = new AbortController()
+    using watchdog = idleWatchdog(consumer.signal, profile.streamIdleTimeoutMs, 'LLM_IMAGE_PROBE_IDLE_TIMEOUT')
+    let iterator: AsyncIterator<AssistantMessageEvent> | undefined
+    let settled = false
+    try {
+      // Some pi-ai protocol projections consult declared modalities when
+      // projecting images. The probe deliberately presents the capability it
+      // tests; this temporary descriptor never reaches the published catalog.
+      const models = createModels(this.config.auth)
+      models.setProvider(provider)
+      const probeHeaders = requestHeaders(profile.headers, {
+        provider: profile.provider,
+        model: model.id,
+        messages: [],
+      }, model.baseUrl ?? '', this.config.prepareHeaders)
+      const events = models.streamSimple({ ...model, input: [...model.input, 'image'] }, {
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Reply with OK.' },
+            { type: 'image', data: IMAGE_INPUT_PROBE_DATA, mimeType: 'image/png' },
+          ],
+          timestamp: 0,
+        }],
+      }, {
+        ...profileOptions(profile, undefined, apiKey),
+        maxTokens: 1,
+        signal: watchdog.signal,
+        headers: probeHeaders,
+      })
+      iterator = events[Symbol.asyncIterator]()
+      for (;;) {
+        const result = await watchdog.next(iterator)
+        if (result.done) {
+          throw new LlmError(`image-input probe for "${profile.provider}/${model.id}" ended without a response`, 'IMAGE_PROBE_FAILED')
+        }
+        const event = result.value
+        if (event.type === 'done') {
+          if (event.message.stopReason === 'error' || event.message.stopReason === 'aborted') {
+            throw new LlmError(
+              event.message.errorMessage ?? `image-input probe for "${profile.provider}/${model.id}" was rejected`,
+              'IMAGE_PROBE_FAILED',
+            )
+          }
+          settled = true
+          return
+        }
+        if (event.type === 'error') {
+          throw new LlmError(
+            event.error.errorMessage ?? `image-input probe for "${profile.provider}/${model.id}" was rejected`,
+            'IMAGE_PROBE_FAILED',
+          )
+        }
+      }
+    } catch (error: unknown) {
+      if (timeoutOf(watchdog.signal, 'LLM_IMAGE_PROBE_IDLE_TIMEOUT') !== undefined) {
+        throw new LlmError(
+          `image-input probe for "${profile.provider}/${model.id}" timed out after ${profile.streamIdleTimeoutMs}ms`,
+          'IMAGE_PROBE_TIMEOUT',
+          { cause: error },
+        )
+      }
+      if (error instanceof LlmError && error.code.startsWith('IMAGE_PROBE_')) throw error
+      throw new LlmError(
+        `image-input probe for "${profile.provider}/${model.id}" failed: ${error instanceof Error ? error.message : String(error)}`,
+        'IMAGE_PROBE_FAILED',
+        { cause: error },
+      )
+    } finally {
+      consumer.abort('pi-ai image-input probe stopped')
+      if (!settled && iterator?.return !== undefined) {
+        // The SDK owns termination through the aborted signal; an abandoned
+        // generator can queue return() behind its outstanding next() demand.
+        void iterator.return(undefined).catch(() => {})
+      }
+    }
   }
 
   stream(options: GenerateOptions): AsyncIterable<StreamChunk> {

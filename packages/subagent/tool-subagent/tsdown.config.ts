@@ -15,4 +15,7 @@ const entry = (path: string) => ({
 export default defineConfig([
   entry('lib/types/index.js'),
   entry('lib/types/model-selection-settings.js'),
+  entry('lib/types/model-pool-service.js'),
+  entry('lib/types/model-router-service.js'),
+  entry('lib/types/orchestration-service.js'),
 ])

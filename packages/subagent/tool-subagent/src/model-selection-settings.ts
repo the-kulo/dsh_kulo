@@ -4,12 +4,16 @@ import type { Volatile } from '@deepseek-ai/cordis'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { SubagentError } from '@deepseek-ai/dsh-subagent'
 import z from '@deepseek-ai/schemastery'
-// Retains the released Session event declaration in emitted declarations.
+// Retains the released Session event declarations in emitted declarations.
 import './model-selection-state.ts'
 import {
   AllowedModelRouteSchema,
+  ModelCapabilityTagSchema,
   assertAllowedModelRoutes,
+  assertModelCapabilities,
   type AllowedModelRoute,
+  type ModelCapabilityTag,
+  type ModelSelectionPolicy,
 } from './model-selection.ts'
 
 declare module '@deepseek-ai/cordis' {
@@ -25,6 +29,10 @@ export interface Config {
   enabled: Volatile<boolean>
   /** Initial route list inherited when the user document does not override it. */
   allowedModels: Volatile<AllowedModelRoute[]>
+  /** Whether automatic child assignment by work nature is active. */
+  autoSelect: Volatile<boolean>
+  /** Initial capability-tagged entries inherited when the user document does not override it. */
+  modelCapabilities: Volatile<ModelCapabilityTag[]>
   /** Route that replaces parent inheritance for children started without route fields; omission inherits the parent route. */
   defaultModel: Volatile<AllowedModelRoute | undefined>
 }
@@ -34,6 +42,8 @@ export class SubagentModelSelectionConfig extends Service {
   static Config = z.object({
     enabled: z.boolean().default(false).volatile(),
     allowedModels: z.array(AllowedModelRouteSchema).default([]).volatile(),
+    autoSelect: z.boolean().default(false).volatile(),
+    modelCapabilities: z.array(ModelCapabilityTagSchema).default([]).volatile(),
     // Prevent Schemastery from materializing an omitted route as `{}`.
     defaultModel: (AllowedModelRouteSchema as z<AllowedModelRoute | undefined>).default(undefined).volatile(),
   })
@@ -57,6 +67,30 @@ export class SubagentModelSelectionConfig extends Service {
       throw new SubagentError('enabled subagent model selection requires at least one allowed model', 'INVALID_MODEL_SELECTION_SETTINGS')
     }
     return allowedModels.map(route => ({ ...route }))
+  }
+
+  /**
+   * Read the complete live selection policy: authorized routes plus the
+   * automatic-assignment metadata. Each call samples the setting, so an edit
+   * applies to the next delegation in every running and restored Session.
+   * @returns a detached policy, or undefined when the setting is disabled.
+   * @throws {SubagentError} `INVALID_MODEL_SELECTION_SETTINGS` when the enabled setting's
+   *   routes or capability entries are malformed, repeated, or empty.
+   */
+  selectionPolicy(): ModelSelectionPolicy | undefined {
+    const routes = this.allowedRoutes()
+    if (routes === undefined) return undefined
+    const modelCapabilities = this.config.modelCapabilities.get()
+    assertModelCapabilities(modelCapabilities)
+    return {
+      routes,
+      autoSelect: this.config.autoSelect.get(),
+      modelCapabilities: modelCapabilities.map(capability => ({
+        ...capability,
+        natures: [...capability.natures],
+        inputModalities: [...capability.inputModalities],
+      })),
+    }
   }
 
   /**

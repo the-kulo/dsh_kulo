@@ -7,6 +7,16 @@ export { UserMessageBubble } from './UserMessageBubble.tsx'
 export type { UserMessageBubbleProps } from './UserMessageBubble.tsx'
 export { StateDot } from './StateDot.tsx'
 export type { StateDotState } from './StateDot.tsx'
+export { sessionStatusLines } from './session-status.ts'
+export type {
+  SessionPendingKind, SessionStatusFacts, SessionStatusLine, SessionStatusLineKind,
+} from './session-status.ts'
+export {
+  ZoneSearch, ZoneViewOptions, ZoneAddWorkspace, sanitizeZoneSearchQuery, ZONE_SEARCH_QUERY_MAX_CODE_UNITS,
+} from './ZoneChrome.tsx'
+export type {
+  ZoneSearchLabels, ZoneViewOptionsLabels, ZoneViewOptionsOverride, ZoneSessionOrderBy, ZoneSessionGroupBy, ZoneArchivedFilter,
+} from './ZoneChrome.tsx'
 export { DisclosureRow } from './DisclosureRow.tsx'
 export type { DisclosureRowProps } from './DisclosureRow.tsx'
 export { InspectButton } from './InspectButton.tsx'
@@ -79,6 +89,7 @@ export { pointerModality } from './input-modality.ts'
 export { Toast } from './Toast.tsx'
 export { fileSizeText } from './file-size.ts'
 export { writeClipboard } from './clipboard.ts'
+export { downloadTextFile } from './download.ts'
 export type { FileDragActions, FileDragSource, PreparedFileDrag } from './file-drag-actions.ts'
 export { DraggableImage } from './DraggableImage.tsx'
 export type { DraggableImageProps } from './DraggableImage.tsx'

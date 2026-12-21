@@ -1,0 +1,133 @@
+# 个人定制 DSH（kulo）
+
+这是基于 **DeepSeek Harness** 的个人定制版，在原项目之上做了一组面向个人工作流的功能改造，并裁剪为「代码 + 配置 + agent 约束」的精简仓库。
+
+## Fork 基线
+
+- 上游项目：[`deepseek-ai/deepseek-harness`](https://github.com/deepseek-ai/deepseek-harness)
+- 当前上游版本：**v0.3.0-rc.3**
+- 当前基线提交：`181d6850ad`（2026-12-16，`dsh-v0.3.0-rc.3` 合并 PR #10635）
+- 上一基线上游版本：**v0.2.1-rc.3**，基线提交 `22ddee3792`（2026-10-23，merge PR #7075）
+- 本仓库：[`the-kulo/dsh_kulo`](https://github.com/the-kulo/dsh_kulo)
+
+## 分支
+
+| 分支 | 内容 |
+|---|---|
+| `kulo-slim` | 精简版：源码 + 配置 + agent 约束（当前主用，约 7100 文件） |
+| `feat/personal-cordis-workspace` | 完整版：含测试、文档、快照（约 19000 文件，用于回取测试） |
+| `upgrade/0.3.0-rc.3` | 0.3.0-rc.3 升级分支：以上游 v0.3.0-rc.3 为基线重新移植全部个人模块（见下方「0.3.0 升级适配」） |
+
+## 0.3.0 升级适配（2026-12）
+
+升级策略：**rebase 到上游 v0.3.0-rc.3**。上游代码为目标基线，再逐个移植个人模块。升级分支保留了上游的测试、文档与构建脚本（未做精简裁剪），个人模块的源码目录与包名不变，因此 `~/.dsh/profiles/web/cordis.patch.yml` 里已有的个人行可以继续按 id / 包名挂载。
+
+### 底座适配
+
+- **Session 拆分**：`ctx.sessions`（`core/session-store`）与 `ctx.sessionData`（`core/session-data`）分离；projection 注册改为 await 句柄。个人 projection（discussion-room、token usage）按新接口改写。
+- **工具执行器 → 工具注册表**：`tool-subagent` 委派工具、`ui-qa`、`webhook-wecom` 等按 `setRoot` / `register` 契约适配。
+- **Agent 创建注册表**：`ctx.agents` 取代私有 `createAgent`；讨论室 / 团队相关代码改走 `ctx.agents` 与 `ctx.subagents`。
+- **客户端包动态插件化**：客户端代码改为 `.../client` 子路径导入；`ui-session-list` 作为共享库内联进 zone 插件（`INLINE_SAFE`），不再作为 module-table 入口。
+- **React 19**、Cordis 4.2（`ctx.emit` 聚合抛错）。
+- 组合行（`packages/bundle/base|cordis.patch.yml`、`packages/bundle/web-app/cordis.patch.yml`、presets）已补个人行；`ui-zone-*` 三行替换上游 `ui-workspace` 行。
+
+### 模块级取舍
+
+- **智能体团队**：上游已把 `experimental/agent-team` 转正为 `packages/team/agent-team` + `packages/client/ui-agent-team`。个人历史页签（`TeamHistoryView`）作为小补丁移植到上游 `client/ui-agent-team`，个人整包 `experimental/client-ui-agent-team` 已删除，不再维护双实现。上游 `agentTeam` 投影不再带 members 字段，历史页签成员列表改读 `subagentCatalog` + 运行态 Session（成员 phase/error 无数据来源，属降级）。
+- **MCP 设置页**：改为消费上游 `mcp/mcp-manager`（`ctx.mcpManager.register()`）的薄适配层，只保留「设置 servers 列表 → canonical diff reconcile → Remote servers()/setServers() → `mcp/changed`」；组合里 `mcp-settings` 行与 `mcp-manager` 同层（web-app）。
+- **技能市场**：改用 rc3 `skills` 注册表（移除 `skills.refresh()`，由 fs provider watcher 负责失效；`SkillLayout` 删除后按 `basename(path) === 'SKILL.md'` 判定目录/单文件）。
+- **Token 用量统计**：沿用 rc3 `session-query` 的新查询接口 + `tokenUsage` 投影，不再全量重扫；`usageDashboard` Remote 命名空间与设置页保留。
+- **多模型讨论室**：Host 侧改用 `@deepseek-ai/dsh-session-store` 的 `appendPluginRecord` / `pluginRecordOf`（rc3 已从 `dsh-session` 迁出）；团队根判定改用 `ctx.subagents.rootOf(agent) === agent`；`startActivation` 的 `request` 字段按 rc3 扁平化。
+- **自动关机**：Host 实验性包仍按原设计由 profile 显式挂载（id `auto-shutdown`），未挂载时设置卡片隐藏。
+- **Locale 政策**：`scripts/shipped-locales.ts` 的 `SHIPPED_LOCALE_IDS` 为 `['en', 'zh']`；内置字典保留 8 语言数据（可被 language-pack 使用），选择器只提供 zh/en；个人新增的 UI 文案已补齐到 8 个字典以通过类型约束。
+
+### 已知降级 / 待跟进（0.3.0）
+
+- `ui-settings-models` 的「刷新模型」按钮与 runtime-only 模型提示 UI 未重新接入（`refreshModels` API、`operations.ts`、`llm/llm` 的 `registerModelRefresher` 与 `llm-pi-ai` 的刷新实现均已移植，可在后续加回按钮）。
+- `ui-model-selection` 的推理强度滑块（`EffortSlider.tsx`，已保留在包内）未接回 rc3 新版 `ModelSelect`，当前使用上游的档位列表。
+- 会话删除的 durable 部分未实现：Host 删除接口会停止 Agent、移出 workspace、发 `removed`、客户端删行，但磁盘上的 Session 日志/投影缓存不删除，重启后该行会回来（完整删除需要 `session-persistence` 增加 delete 抽象）。
+- 构建类型检查聚合已排除 tests（`tsconfig.host.json` / `tsconfig.client.json`），测试文件保留供 vitest 使用；部分上游测试与个人 API 改造不匹配，未逐一迁移（见 PENDING.md）。
+- `ui-git` 的 GitSection 测试仍有 1 个 CSS 宽度断言与本机环境不符；`ui-settings-subagent` 旧测试仍按上游「默认模型」语义编写，与个人模型池 UI 不匹配（待重写）。
+
+## 定制功能模块
+
+以下是在上游之上新增/修改的功能，按模块拆分，便于每个模块交给独立 agent 维护。
+
+### 共享底座（多模块依赖，归底座 agent 统一维护，其它模块只读）
+- `packages/client/ui-conversation/` —「对话/轨迹」页签注册机制
+- `packages/client/ui-zone-shell/` — 侧栏 session-zone 区域外壳（zone 列表、共享行槽/动作、导航服务）
+- `packages/client/ui-session-list/` — 三个 zone 共享的推导、行组件与列表体（静态库）
+- `packages/subagent/tool-subagent/` — 子智能体模型选择
+- `packages/api/remotes/` — 模型网关路由（Lakala / Kimi 接入，默认 `k3.1-pro`）
+- `packages/client/ui-commands/` — `+` 菜单 / 命令面板
+- `packages/preset/` — Agent 预设注册与展示
+
+### 1. 轻问答（Quick QA）
+- 文件：`packages/client/ui-zone-quick-qa/`、`packages/bundle/web-app/presets/quick-qa.patch.yml`
+- 说明：轻量工具组合（终端、文件、文件搜索、网页、提问、交付物与压缩）、不挂技能/规划/目标/计划任务/后台任务/委派/工作流/插件管理、仅关闭运行时上下文的快速问答预设；技能目录不再注入会话。左侧栏只读历史区；与工作区 50/50 分高、各自独立滚动。
+
+### 2. 会话管理
+- 文件：`packages/client/ui-zone-shell/`（含 `session-actions/`）、`packages/client/ui-zone-workspace/`、`packages/api/session-controller/`、`packages/workspace/workspace/`
+- 说明：会话删除（UI + Host 删除接口）；侧栏工作区浏览区布局。
+
+### 3. 工作方式页签
+- 文件：`packages/client/ui-conversation/`、`packages/client/ui-subagent/`（`SubagentHistoryView`）、`packages/experimental/client-ui-agent-team/`（`TeamHistoryView`）、`packages/experimental/client-ui-discussion-room/`（历史页签）
+- 说明：智能体团队 / 子智能体 / 多模型讨论室做成与「对话/轨迹」同级的历史页签；`+` 菜单与标题行的重复入口已移除。
+
+### 4. 子智能体模型池（Model Pool）
+- 文件：`packages/client/ui-settings-subagent/`（`ModelPoolSection.tsx` 等）、`packages/subagent/tool-subagent/`（model-selection 系列）
+- 说明：按用途把模型分池；子智能体按各 LLM 特长自动选模型；Lakala 模型入池（省 Kimi 订阅额度）。
+
+### 5. Token 用量统计
+- 文件：`packages/client/ui-settings-usage/`、`packages/session-query/session-query/`
+- 说明：设置里独立的 Token 用量仪表板；上海时区按日、按提供商/模型聚合；GitHub 提交式日历热力图。
+
+### 6. 多模型讨论室
+- 文件：`packages/experimental/discussion-room/`、`client-ui-discussion-room/`、`discussion-room-profile/`
+- 说明：选多个模型就一个问题互相辩论，汇总结论与分论点。
+
+### 7. 智能体团队
+- 文件：`packages/experimental/client-ui-agent-team/`
+- 说明：智能体团队面板、共享任务、历史页签。
+
+### 8. 模型接入与命令系统
+- 文件：`packages/client/ui-commands/`、`packages/api/remotes/`、`packages/preset/`、`packages/core/`
+- 说明：Lakala / Kimi 模型网关接入；默认模型 `k3.1-pro`；`+` 菜单改造。
+
+### 9. 自动关机（Auto Shutdown）
+- 文件：`packages/experimental/auto-shutdown/`、`packages/client/ui-settings-auto-shutdown/`
+- 说明：所有会话与后台任务全局静默满 `idleMs` 后自动关机。主入口是「设置 → 通用 → 自动关机」，全局持久化并即时生效；`/shutdown arm|disarm|status` 写同一份配置，仅作调试。`dryRun` 默认开。Host 仍是实验性包，需在 profile 的 `cordis.patch.yml` 里以 `auto-shutdown` 为 id 显式挂载；未挂载时设置卡片隐藏。
+
+### 10. 技能仓库（Skill Market）
+- 文件：`packages/util/skill-market-index/`、`packages/skill/skill-market/`、`packages/client/ui-settings-skills/`、`packages/api/remotes/`（Remote 组装与事件白名单）、`packages/bundle/base|web-app/`（组合行）
+- 说明：设置里新增「技能」页。索引格式 1（`format: 1` + `skills[]`，每个技能列 `files[].{path,url}`）由 `skill-market-index` 校验；Host 服务 `ctx.skillMarket` 读取设置的 volatile `indexes` 字段（可增删仓库 URL）、按索引搜索、把技能下载到用户级 `~/.dsh/skills/<name>/` 并维护 `~/.dsh/skill-market/installed.json` 清单；只有清单里的技能可被卸载或改调用开关（重写 SKILL.md frontmatter 的 `disable-model-invocation` / `user-invocable`）。已安装目录交给既有 `skill-filesystem` 发现，注册表去重与 watcher 失效不变。Remote 命名空间 `skillMarket`，事件 `skill-market/changed`。
+- 作用域要点：「全部可见技能」必须经 `agentPresets.acquireScope(defaultId)` 读**默认预设**的作用域——web 组合把全局 `skill-filesystem` 行禁用，文件系统提供方只挂在预设层；用宿主全局层读会一个技能都看不到（`minimal` 预设本身不挂 `skill-filesystem`，那类会话没有任何技能）。页面标题下会显示实际使用的预设与目录。
+
+### 11. MCP 服务器设置页（MCP Settings）
+- 文件：`packages/mcp/mcp-settings/`（Host 服务）、`packages/client/ui-settings-mcp/`（设置页）、`packages/api/remotes/`（Remote 组装 + `mcp/changed` 事件白名单）、`packages/bundle/base|web-app/`（组合行）、`packages/client/ui-settings-general/`（导航图标）
+- 说明：设置里新增「MCP」页（导航顺序在「技能」与「Token 用量」之间）。Host 服务 `ctx.mcpSettings`（Typert 命名空间 `mcp`）读取设置的 volatile `servers` 字段，为每个 `enabled` 条目在**全局层**挂一个 `@deepseek-ai/dsh-mcp-client` 实例（`failOnStartupError: false`，沿用其重连策略）；`loader/volatile-update` 触发 reconcile，按声明 canonical 身份 diff，未变条目保持连接。Remote 方法 `servers()`（声明 + 状态 + 已注册工具）/ `setServers()`。状态由「是否已注册工具」推断：connected / disconnected / disabled / failed（挂载被拒，如重名）。`tools/change` → `mcp/changed`，页面订阅后实时刷新。
+- 作用域：**全局**，所有会话可见（与 cordis.yml 直挂 mcp-client 一致）。名称/传输方式在编辑对话框里不可改（决定工具命名空间与配置形状），要改只能删了重加。
+- 注意：Host 组合行是启动期加载的，新增页面需**重启 dsh web** 才会出现（客户端 bundle 可由 client-hmr 推送，但新行要重启）。
+
+## 已移除的功能
+- **每日工作日报**：已删除全部代码与引用（`daily-report/` 等），build 通过。
+
+## 精简说明（相对完整版）
+删除了：全部测试与 `test-support`、docs、website、snapshots、benchmarks、CI（.github）、上游历史决策记录（.agents/notes）、README 文档、非 build 核心脚本。
+
+保留了：全部包/应用源码、配置（package.json / tsconfig / pnpm / tsdown / vite）、运行必需的 locale 文案、agent 约束（AGENTS.md / CLAUDE.md / .agents/skills）、build 核心脚本、vendor / native / patches / python。
+
+注意：测试已移除，`pnpm run test` 不可用；如需给某模块补测试，从 `feat/personal-cordis-workspace` 分支回取对应模块测试。
+
+## 构建
+```sh
+pnpm install
+pnpm run build        # artifacts-only，8 个 gate
+```
+
+## 维护方式
+每个模块一个 agent 维护；共享底座归底座 agent，其它模块只读不改，避免冲突。
+
+## 安全约定
+- `.npmrc` 与 API key 不入库。
+- 模型 key 放在本机 `~/.dsh/profiles/web/cordis.patch.yml`（仓库外），不进 Git。

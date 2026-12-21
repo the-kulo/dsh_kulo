@@ -89,6 +89,12 @@ export const InputBar = memo(function InputBar({
   const planActive = useProjection('plan', plan => plan !== undefined && (plan.pending ? !plan.active : plan.active))
   // Absent (undefined: no frame yet) and cleared (null) both mean no goal.
   const hasGoal = useProjection('goal', goal => goal != null)
+  // A quick-qa Session never belongs to a Workspace, so the composer offers it
+  // no workspace trigger. Quick answers also offer no permission selector or
+  // generic file intake. The `zone` projection is the marker; a preset alone
+  // does not make a Session a zone Session.
+  const zone = useProjection('zone')
+  const quickQa = zone === 'quick-qa'
   // Session-maybe: the machine faces are absent together while no session is
   // current; the bar renders the same DOM inert instead of a parallel tree.
   const live = input !== undefined && keyboard !== undefined && inputActions !== undefined
@@ -170,7 +176,7 @@ export const InputBar = memo(function InputBar({
   // existing picker trigger. Message controls stay locked until a Session
   // exists; the trigger itself is read-only rather than disabled so pointer
   // and keyboard users can reach the recovery action.
-  const workspaceTrigger = inert && !removed && onRequestWorkspace !== undefined
+  const workspaceTrigger = inert && !removed && onRequestWorkspace !== undefined && !quickQa
   const editorDisabled = removed || (locked && !workspaceTrigger)
   const editable = live && !locked && !machineBusy
   const steeringAvailable = subagent === null || subagent.address.mode === 'continuable'
@@ -252,6 +258,11 @@ export const InputBar = memo(function InputBar({
     if (uploadDenied || locked || machineBusy || (subagent !== null && !continuable)
       || addFiles === undefined || files.length === 0) return
     const rejected = ((): string | null => {
+      // A quick-answer Session carries no Workspace context: it accepts
+      // images (model input), never generic files.
+      if (quickQa && files.some(file => directories?.has(file) || !isImageMediaType(file.type))) {
+        return t('image.quickQaOnly')
+      }
       // Child prompts support images, but not generic file receipts or the
       // Desktop path-reference fallback. Refuse mixed batches before intake.
       if (continuable && files.some(file => directories?.has(file) || !isImageMediaType(file.type))) {
@@ -276,7 +287,7 @@ export const InputBar = memo(function InputBar({
       return addFiles(files, directories)
     })()
     if (rejected !== null) showToast(rejected)
-  }, [uploadDenied, locked, machineBusy, subagent, continuable, addFiles, attachments, imageLimits, showToast, t])
+  }, [uploadDenied, quickQa, locked, machineBusy, subagent, continuable, addFiles, attachments, imageLimits, showToast, t])
 
   const canAcceptDrop = !uploadDenied && (subagent === null || continuable) && !locked && !machineBusy && addFiles !== undefined
 
@@ -532,7 +543,7 @@ export const InputBar = memo(function InputBar({
               onChange={onPickFiles}
             />
             <div className={css.modes}>
-              {sessionId === undefined ? null : renderSlot('conversation.input.permission', { locked })}
+              {sessionId === undefined || quickQa ? null : renderSlot('conversation.input.permission', { locked })}
               {sessionId === undefined ? null : renderSlot('conversation.input.plan', { locked })}
             </div>
             {input === undefined || sessionId === undefined

@@ -44,7 +44,13 @@ export function SubagentCard(props: SubagentCardProps) {
             <h3 className={css.heading} id={`${headingId}-models`}>{t('subagentModelSelectionTitle')}</h3>
             <SubagentModelSelectionFields t={t} state={{ ...models, saving: state.saving }}
               toggleEnabled={props.toggleEnabled} toggleModel={props.toggleModel} retryCatalog={props.retryCatalog}
-              selectDefault={props.selectDefault} />
+              toggleAutoSelect={props.toggleAutoSelect} toggleAutoSelectable={props.toggleAutoSelectable}
+              setCapabilityNatures={props.setCapabilityNatures} setCapabilityPriority={props.setCapabilityPriority}
+              setCapabilityLevel={props.setCapabilityLevel}
+              setCapabilityContextWindow={props.setCapabilityContextWindow}
+              setCapabilityModalities={props.setCapabilityModalities}
+              setCapabilityCost={props.setCapabilityCost} setCapabilitySpeed={props.setCapabilitySpeed}
+              setCapabilityPool={props.setCapabilityPool} />
           </section>
         )
         : null}

@@ -1,0 +1,26 @@
+# Version control and local worktrees
+.git
+.gitignore
+.agents/worktrees
+.worktrees
+worktrees
+
+# Dependencies, rebuilt inside the image
+node_modules
+**/node_modules
+**/*.tsbuildinfo
+.artifacts
+.dsh-build
+.tmp-svgvar
+.pnpm-store
+.cache
+coverage
+tmp
+
+# Local secrets, editor state, and local model weights
+.env
+.env.*
+packages/subagent/tool-subagent/models
+.idea
+.vscode
+.DS_Store

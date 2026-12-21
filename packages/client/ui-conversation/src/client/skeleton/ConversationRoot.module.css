@@ -791,3 +791,11 @@
 .embeddedBody[data-content-phase='settling'] :where(:scope, *) .composerSeat {
   visibility: hidden;
 }
+
+/* Only the Chat View takes a reply. Another View (the trajectory inspector,
+   team and subagent history, a discussion room) reads a Session, so its
+   composer seat collapses and the View owns the column; the seat stays mounted
+   to keep the draft textarea DOM alive. */
+.composerSeat[data-conversation-view]:not([data-conversation-view='chat']) {
+  display: none;
+}

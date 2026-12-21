@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "UI 测试 Agent",
+    "description": "原型 Agent：在真实浏览器中探索产品，报告 UI 一致性与交互习惯问题。",
+    "detail": "README.md"
+  }
+}

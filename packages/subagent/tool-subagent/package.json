@@ -25,7 +25,19 @@
     "./src/*": "./src/*",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
-    "./model-selection-settings/locale/*.json": "./locale/model-selection-settings/*.json"
+    "./model-selection-settings/locale/*.json": "./locale/model-selection-settings/*.json",
+    "./model-router-service": {
+      "types": "./lib/types/model-router-service.d.ts",
+      "default": "./lib/model-router-service.js"
+    },
+    "./model-pool-service": {
+      "types": "./lib/types/model-pool-service.d.ts",
+      "default": "./lib/model-pool-service.js"
+    },
+    "./orchestration-service": {
+      "types": "./lib/types/orchestration-service.d.ts",
+      "default": "./lib/orchestration-service.js"
+    }
   },
   "files": [
     "locale/*.json",
@@ -35,7 +47,10 @@
     "lib/types/**/*.d.ts",
     "lib/types/**/*.d.ts.map",
     "lib/**/*.js.map",
-    "src"
+    "src",
+    "lib/model-router-service.js",
+    "lib/model-pool-service.js",
+    "lib/orchestration-service.js"
   ],
   "license": "MIT",
   "peerDependencies": {
@@ -58,23 +73,25 @@
     "@deepseek-ai/schemastery": "workspace:~"
   },
   "devDependencies": {
+    "@deepseek-ai/cordis": "workspace:~",
     "@deepseek-ai/cordis-plugin-loader": "workspace:~",
     "@deepseek-ai/dsh-agent": "workspace:*",
+    "@deepseek-ai/dsh-agent-loop-testkit": "workspace:*",
     "@deepseek-ai/dsh-agent-preset-registry": "workspace:*",
     "@deepseek-ai/dsh-llm": "workspace:*",
+    "@deepseek-ai/dsh-model-gateway": "workspace:*",
+    "@deepseek-ai/dsh-model-routing": "workspace:*",
     "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-session-store": "workspace:*",
+    "@deepseek-ai/dsh-session-data-persisted": "workspace:*",
     "@deepseek-ai/dsh-session-persistence": "workspace:*",
     "@deepseek-ai/dsh-session-persistence-jsonl": "workspace:*",
+    "@deepseek-ai/dsh-session-projection": "workspace:*",
+    "@deepseek-ai/dsh-session-store": "workspace:*",
     "@deepseek-ai/dsh-subagent": "workspace:*",
     "@deepseek-ai/dsh-subagent-spawn-in-process": "workspace:*",
     "@deepseek-ai/dsh-system-prompt": "workspace:*",
     "@deepseek-ai/dsh-tool-registry-native": "workspace:*",
     "@deepseek-ai/dsh-tool-testkit": "workspace:*",
-    "@deepseek-ai/dsh-tools": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-agent-loop-testkit": "workspace:*",
-    "@deepseek-ai/dsh-session-projection": "workspace:*",
-    "@deepseek-ai/dsh-session-data-persisted": "workspace:*"
+    "@deepseek-ai/dsh-tools": "workspace:*"
   }
 }

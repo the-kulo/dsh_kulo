@@ -12,7 +12,7 @@ import { stat } from 'node:fs/promises'
 import type { SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
 import type { KvTable } from '@deepseek-ai/dsh-storage-domain'
 import type { WorkspaceRecord } from './spec.ts'
-import type { Workspace, WorkspaceId } from './types.ts'
+import type { Workspace, WorkspaceGitBinding, WorkspaceId } from './types.ts'
 import { realpathNormalize } from './paths.ts'
 
 /** An insertSessionBefore request named a session or anchor not on the account (storage failures stay plain errors). */
@@ -23,6 +23,42 @@ export class WorkspaceMoveInvalidError extends Error {
   constructor(message: string) {
     super(message)
     this.name = 'WorkspaceMoveInvalidError'
+  }
+}
+
+/**
+ * A bindGit request carried an invalid remote URL: empty, contains whitespace
+ * or control characters, or otherwise not a usable git remote.
+ */
+export class WorkspaceGitRemoteInvalidError extends Error {
+  /**
+   * @param remote - The rejected remote value.
+   */
+  constructor(readonly remote: string) {
+    super(`invalid git remote '${remote}': must be non-empty with no whitespace or control characters`)
+    this.name = 'WorkspaceGitRemoteInvalidError'
+  }
+}
+
+/**
+ * A bindGit request carried an invalid branch name: contains forbidden git-ref
+ * characters (`..`, leading `-`, spaces, `~^:?*[\\`) or is empty.
+ */
+export class WorkspaceGitBranchInvalidError extends Error {
+  /**
+   * @param branch - The rejected branch value.
+   */
+  constructor(readonly branch: string) {
+    super(`invalid git branch '${branch}': must be a valid git ref without forbidden characters`)
+    this.name = 'WorkspaceGitBranchInvalidError'
+  }
+}
+
+/** A git policy update targeted a workspace without a git binding. */
+export class WorkspaceGitUnboundError extends Error {
+  constructor() {
+    super('cannot change a git policy on an unbound workspace; bind a git remote first')
+    this.name = 'WorkspaceGitUnboundError'
   }
 }
 
@@ -120,42 +156,49 @@ export class WorkspaceEntity implements Workspace {
     await this.mutate(record => ({ ...record, title }))
   }
 
-  async attachSession(sessionId: SessionId): Promise<void> {
+  async attachSession(sessionId: SessionId, options?: { readonly independentCwd?: boolean }): Promise<void> {
     // Validation is skipped when the settled snapshot already accounts the
     // id: the cwd fact was checked when it first attached and both inputs
     // (stored header cwd, workspace path) are immutable. Membership itself is
     // decided on the write chain inside `mutate`, never on this snapshot.
     if (!this.record.sessionIds.includes(sessionId)) {
-      const header = await this.host.readSessionHeader(sessionId)
-      if (header.cwd === undefined) {
-        throw new Error(
-          `cannot attach session '${sessionId}' to workspace '${this.record.path}': `
-          + 'its stored header carries no cwd to validate against',
-        )
+      if (options?.independentCwd === true) {
+        // A dedicated zone owns its own project directory: the Session is
+        // listed under this Workspace for grouping only, so account it under
+        // the Workspace path without the cwd-equality fact.
+        this.host.rememberSessionPath(sessionId, this.record.path)
+      } else {
+        const header = await this.host.readSessionHeader(sessionId)
+        if (header.cwd === undefined) {
+          throw new Error(
+            `cannot attach session '${sessionId}' to workspace '${this.record.path}': `
+            + 'its stored header carries no cwd to validate against',
+          )
+        }
+        let cwd: string
+        try {
+          cwd = await realpathNormalize(header.cwd)
+        } catch (error) {
+          throw new Error(
+            `cannot attach session '${sessionId}' to workspace '${this.record.path}': `
+            + `its cwd '${header.cwd}' does not resolve, so it cannot be validated`,
+            { cause: error },
+          )
+        }
+        if (!(await stat(cwd)).isDirectory()) {
+          throw new Error(
+            `cannot attach session '${sessionId}' to workspace '${this.record.path}': `
+            + `its cwd '${header.cwd}' is not a directory`,
+          )
+        }
+        if (cwd !== this.record.path) {
+          throw new Error(
+            `cannot attach session '${sessionId}' to workspace '${this.record.path}': `
+            + `its cwd resolves to '${cwd}'`,
+          )
+        }
+        this.host.rememberSessionPath(sessionId, cwd)
       }
-      let cwd: string
-      try {
-        cwd = await realpathNormalize(header.cwd)
-      } catch (error) {
-        throw new Error(
-          `cannot attach session '${sessionId}' to workspace '${this.record.path}': `
-          + `its cwd '${header.cwd}' does not resolve, so it cannot be validated`,
-          { cause: error },
-        )
-      }
-      if (!(await stat(cwd)).isDirectory()) {
-        throw new Error(
-          `cannot attach session '${sessionId}' to workspace '${this.record.path}': `
-          + `its cwd '${header.cwd}' is not a directory`,
-        )
-      }
-      if (cwd !== this.record.path) {
-        throw new Error(
-          `cannot attach session '${sessionId}' to workspace '${this.record.path}': `
-          + `its cwd resolves to '${cwd}'`,
-        )
-      }
-      this.host.rememberSessionPath(sessionId, cwd)
     }
     await this.mutate(record => record.sessionIds.includes(sessionId)
       ? record
@@ -201,6 +244,84 @@ export class WorkspaceEntity implements Workspace {
     }
   }
 
+  get git(): WorkspaceGitBinding | undefined {
+    return this.record.git
+  }
+
+  async bindGit(binding: Omit<WorkspaceGitBinding, 'boundAt'>): Promise<WorkspaceGitBinding> {
+    validateGitRemote(binding.remote)
+    validateGitBranches(binding.branches, binding.activeBranch)
+    const boundAt = new Date().toISOString()
+    const stored: WorkspaceGitBinding = { ...binding, branches: [...binding.branches], boundAt }
+    await this.mutate(record => ({ ...record, git: stored }))
+    return stored
+  }
+
+  /**
+   * Replace the promotion chain. The active branch is kept when it remains a
+   * member of the new chain, otherwise it falls back to the first entry.
+   * @param branches - ordered promotion chain.
+   * @param activeBranch - explicit active branch, or the kept/fallback entry.
+   */
+  async setGitBranches(branches: readonly string[], activeBranch?: string): Promise<void> {
+    if (this.record.git === undefined) throw new WorkspaceGitUnboundError()
+    const fallback = branches[0]
+    if (fallback === undefined) throw new WorkspaceGitBranchInvalidError(activeBranch ?? '')
+    const current = this.record.git.activeBranch
+    const next = activeBranch ?? (branches.includes(current) ? current : fallback)
+    validateGitBranches(branches, next)
+    await this.mutate(record => ({
+      ...record,
+      git: {
+        ...(record.git as WorkspaceGitBinding),
+        branches: [...branches],
+        activeBranch: next,
+      },
+    }))
+  }
+
+  /**
+   * Switch the active branch to another member of the chain.
+   * @param branch - a branch already on the chain.
+   */
+  async setActiveBranch(branch: string): Promise<void> {
+    if (this.record.git === undefined) throw new WorkspaceGitUnboundError()
+    validateGitBranch(branch)
+    if (!this.record.git.branches.includes(branch)) throw new WorkspaceGitBranchInvalidError(branch)
+    await this.mutate(record => ({
+      ...record,
+      git: { ...(record.git as WorkspaceGitBinding), activeBranch: branch },
+    }))
+  }
+
+  async unbindGit(): Promise<void> {
+    if (this.record.git === undefined) return
+    await this.mutate(record => {
+      const { git: _removed, ...rest } = record
+      return rest as WorkspaceRecord
+    })
+  }
+
+  async setGitAutoCommit(autoCommit: boolean): Promise<void> {
+    if (this.record.git === undefined) throw new WorkspaceGitUnboundError()
+    await this.mutate(record => ({
+      ...record,
+      git: { ...(record.git as WorkspaceGitBinding), autoCommit },
+    }))
+  }
+
+  /**
+   * Update only the auto-push policy of an existing binding.
+   * @param autoPush - New auto-push policy.
+   */
+  async setGitAutoPush(autoPush: boolean): Promise<void> {
+    if (this.record.git === undefined) throw new WorkspaceGitUnboundError()
+    await this.mutate(record => ({
+      ...record,
+      git: { ...(record.git as WorkspaceGitBinding), autoPush },
+    }))
+  }
+
   /**
    * The single write path: run `fn` on the domain write chain via
    * `table.update`, stamping `updatedAt` and pruning candidates that no
@@ -231,5 +352,37 @@ export class WorkspaceEntity implements Workspace {
       throw error
     }
     this.record = next
+  }
+}
+
+/** Reject a remote with whitespace, control characters, or empty. */
+function validateGitRemote(remote: string): void {
+  if (remote.length === 0 || /\s/.test(remote) || /[\x00-\x1f\x7f]/.test(remote)) {
+    throw new WorkspaceGitRemoteInvalidError(remote)
+  }
+}
+
+/** Reject a branch with forbidden git-ref characters or empty. */
+function validateGitBranch(branch: string): void {
+  if (branch.length === 0) {
+    throw new WorkspaceGitBranchInvalidError(branch)
+  }
+  // Forbidden in git refs: .., leading -, spaces, ~^:?*[\ and ASCII control characters.
+  if (branch.includes('..') || branch.startsWith('-') || /[\s~^:?*[\\\x00-\x1f\x7f]/.test(branch)) {
+    throw new WorkspaceGitBranchInvalidError(branch)
+  }
+}
+
+/** Reject an empty, duplicated, or non-member active branch chain. */
+function validateGitBranches(branches: readonly string[], activeBranch: string): void {
+  if (branches.length === 0) {
+    throw new WorkspaceGitBranchInvalidError(activeBranch)
+  }
+  for (const branch of branches) validateGitBranch(branch)
+  if (new Set(branches).size !== branches.length) {
+    throw new WorkspaceGitBranchInvalidError(activeBranch)
+  }
+  if (!branches.includes(activeBranch)) {
+    throw new WorkspaceGitBranchInvalidError(activeBranch)
   }
 }

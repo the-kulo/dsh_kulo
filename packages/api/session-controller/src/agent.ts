@@ -4,7 +4,7 @@ import type {} from '@deepseek-ai/dsh-fs'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import type { Context } from '@deepseek-ai/cordis'
-import type { Agent, AgentOptions, AgentSetup } from '@deepseek-ai/dsh-agent'
+import type { Agent, AgentHandle, AgentOptions, AgentSetup } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-agent-default-model'
 import { installModelSelection } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
@@ -13,6 +13,8 @@ import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import { SessionQueryError, type SessionObservation } from '@deepseek-ai/dsh-session-query'
 import { RemoteError, remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/dsh-typert-registry'
+import { assertNever } from '@deepseek-ai/dsh-util-values'
+import type { PersistedSessionZone, SessionZone, ZonePresetPolicy } from './types.ts'
 
 /** Cold Session identity absent from persistence. */
 export class ApiSessionNotFound extends Error {}
@@ -61,6 +63,8 @@ export interface ApiSessionCreateRequest {
   readonly cwd: string
   /** Preset the Session runs; the configured default when omitted. */
   readonly agentPreset?: string
+  /** Dedicated sidebar zone the Session joins; enforced at the zone layer, independent of the preset. */
+  readonly zone?: SessionZone
   /**
    * Placement rule the caller owns, such as Workspace membership and archive state.
    * @param sessionId - existing Session named by the request.
@@ -113,14 +117,45 @@ export function apiSessionSubagentOwnershipError(sessionId: SessionId): ApiSessi
   )
 }
 
+/**
+ * Narrow one persisted zone value to a zone the Host still creates. A committed
+ * log may carry a retired value; it opens, and grants nothing the zone would.
+ * @param value - the `zone` projection value, or null for an ordinary Session.
+ * @returns the live zone, or undefined when the record names none or a retired one.
+ */
+function liveZone(value: PersistedSessionZone | null | undefined): SessionZone | undefined {
+  return value === 'quick-qa' ? value : undefined
+}
+
+/**
+ * Resolve the preset one zone owns when a create or resume names no preset.
+ * @param policy - zone-owned preset defaults.
+ * @param zone - zone the Session joins, when the request or projection names one.
+ * @returns the zone's preset, or undefined when the zone owns none.
+ */
+function presetForZone(policy: ZonePresetPolicy, zone: SessionZone | undefined): string | undefined {
+  if (zone === undefined) return undefined
+  switch (zone) {
+    case 'quick-qa': return policy.quickQaPreset
+    default: return assertNever(zone)
+  }
+}
+
 /** Owns every operation that may create, resume, or configure a Web Agent. */
 export class ApiSessionAgentController {
   private readonly resumes = new Map<SessionId, Promise<Agent>>()
   private readonly claims = new Map<SessionId, Promise<void>>()
+  private readonly ownedHandles = new Map<SessionId, AgentHandle>()
   private readonly imageAdmissionChains = new WeakMap<Agent, Promise<void>>()
 
-  /** @param ctx - Host context carrying Agent, model, persistence, and Typert services. */
-  constructor(private readonly ctx: Context) {}
+  /**
+   * @param ctx - Host context carrying Agent, model, persistence, and Typert services.
+   * @param zonePresets - zone-owned preset defaults applied when a request names no preset.
+   */
+  constructor(
+    private readonly ctx: Context,
+    private readonly zonePresets: ZonePresetPolicy,
+  ) {}
 
   /**
    * Configure Session and Agent lookups for Typert.
@@ -142,6 +177,9 @@ export class ApiSessionAgentController {
       if ('error' in found) throw found.error
       return found.agent.ctx
     })
+    ctx.on('agent/disposed', ({ agent }) => {
+      if (this.ownedHandles.get(agent.id)?.agent === agent) this.ownedHandles.delete(agent.id)
+    })
   }
 
   /**
@@ -150,7 +188,7 @@ export class ApiSessionAgentController {
    * @returns the live Agent or a stable Session-domain failure.
    */
   async resolveAgent(sessionId: SessionId): Promise<ApiSessionAgentResult> {
-    return this.resolve(sessionId)
+    return this.inOrder(sessionId, () => this.resolve(sessionId))
   }
 
   /**
@@ -159,7 +197,7 @@ export class ApiSessionAgentController {
    * @returns the live Agent or a stable Session-domain failure.
    */
   async resolveObservedAgent(observation: SessionObservation): Promise<ApiSessionAgentResult> {
-    return this.resolve(observation.header.id, observation)
+    return this.inOrder(observation.header.id, () => this.resolve(observation.header.id, observation))
   }
 
   private async resolve(
@@ -230,7 +268,9 @@ export class ApiSessionAgentController {
    */
   async createSession(request: ApiSessionCreateRequest): Promise<ApiSessionCreated> {
     const named = request.sessionId
-    if (named === undefined) return this.created(await this.createMinted(request.cwd, await this.composeAgent(request.agentPreset)))
+    if (named === undefined) {
+      return this.created(await this.createMinted(request.cwd, await this.composeAgent(request.agentPreset, request.zone)))
+    }
     return this.inOrder(named, async () => this.created(await this.claim(named, request)))
   }
 
@@ -257,15 +297,16 @@ export class ApiSessionAgentController {
 
   /**
    * Resolve the preset id and pre-publication Agent setup for a create or resume.
-   * @param presetId - requested preset or the configured default when omitted.
+   * @param presetId - requested preset, the zone's owned preset, or the configured default when omitted.
+   * @param zone - zone supplied by a create request; resume reads the zone from the Session projection instead.
    * @returns the resolved preset identity and Agent setup callback.
    */
-  async composeAgent(presetId: string | undefined): Promise<ApiSessionComposition> {
+  async composeAgent(presetId: string | undefined, zone?: SessionZone): Promise<ApiSessionComposition> {
     const presets = this.ctx.get('agentPresets')
     if (presets === undefined) {
       return { setup: (agentCtx) => { installModelSelection(agentCtx) } }
     }
-    const resolvedId = (await presets.resolve(presetId)).id
+    const resolvedId = (await presets.resolve(presetId ?? presetForZone(this.zonePresets, zone))).id
     return {
       agentPreset: resolvedId,
       setup: async (agentCtx) => {
@@ -273,6 +314,44 @@ export class ApiSessionAgentController {
         await presets.mount(agentCtx, resolvedId)
       },
     }
+  }
+
+  /**
+   * Stop an owned live Agent and run durable-state cleanup under the same per-Session
+   * ordering as create and resume. A live Session whose handle came from another owner
+   * refuses deletion.
+   * @param sessionId - ordinary Session to stop and delete.
+   * @param cleanup - derived-state cleanup to run after the Agent is quiescent.
+   * @returns after the Agent is disposed and cleanup completes.
+   */
+  async delete(sessionId: SessionId, cleanup: () => Promise<void>): Promise<void> {
+    await this.inOrder(sessionId, async () => {
+      const attached = this.ctx.sessions.get(sessionId)
+      const live = this.ctx.agents.get(sessionId)
+      if (attached !== undefined && hasApiSessionSubagentOwner(attached)) {
+        throw apiSessionSubagentOwnershipError(sessionId)
+      }
+      const handle = attached === undefined && live === undefined
+        ? undefined
+        : this.ownedHandles.get(sessionId)
+      if ((attached !== undefined || live !== undefined)
+        && (handle === undefined || (live !== undefined && handle.agent !== live))) {
+        throw new RemoteError('session/live-agent', 'live Session has no deletable Agent owner', { sessionId })
+      }
+      await handle?.dispose()
+      await cleanup()
+    })
+  }
+
+  /** Read the current zone from a live Session's projection. */
+  private zoneOf(session: Session): SessionZone | undefined {
+    return liveZone(this.ctx.sessionProjections.getProjections(session, ['zone']).values.zone)
+  }
+
+  /** Record the handle this controller may dispose. */
+  private own(handle: AgentHandle): Agent {
+    this.ownedHandles.set(handle.agent.id, handle)
+    return handle.agent
   }
 
   private liveAgent(sessionId: SessionId): ApiSessionAgentResult | undefined {
@@ -307,16 +386,16 @@ export class ApiSessionAgentController {
     if (hasApiSessionSubagentOwner({ header: observation.header })) {
       throw new ApiSessionSubagentOwnership(sessionId)
     }
-    const composition = await this.composeAgent(this.presetForObservation(observation))
+    const composition = await this.composeAgent(this.presetForObservation(observation), this.zoneForObservation(observation))
     const published = this.ctx.sessions.get(sessionId)
     if (published !== undefined && hasApiSessionSubagentOwner(published)) {
       throw new ApiSessionSubagentOwnership(sessionId)
     }
-    return (await this.ctx.agents.resume({
+    return this.own(await this.ctx.agents.resume({
       resumeSessionId: sessionId,
       agentOptions: this.agentOptions(),
       setup: composition.setup,
-    })).agent
+    }))
   }
 
   private async inOrder<Value>(sessionId: SessionId, operation: () => Promise<Value>): Promise<Value> {
@@ -341,7 +420,7 @@ export class ApiSessionAgentController {
       if (!await this.namesDirectory(live.session.header.cwd, request.cwd)) {
         throw new ApiSessionCwdConflict(live.id, request.cwd, live.session.header.cwd)
       }
-      const composition = await this.composeAgent(request.agentPreset)
+      const composition = await this.composeAgent(request.agentPreset, request.zone)
       return await this.reuseLive(live, request, composition) ?? this.createMinted(request.cwd, composition)
     }
     let observation: SessionObservation
@@ -349,7 +428,7 @@ export class ApiSessionAgentController {
       observation = await this.ctx.sessionQuery.observeSession(sessionId)
     } catch (error: unknown) {
       if (!(error instanceof SessionQueryError) || error.code !== 'SESSION_QUERY_SESSION_NOT_FOUND') throw error
-      return this.createAgent(sessionId, request.cwd, await this.composeAgent(request.agentPreset))
+      return this.createAgent(sessionId, request.cwd, await this.composeAgent(request.agentPreset, request.zone))
     }
     let reusable: boolean
     {
@@ -363,15 +442,15 @@ export class ApiSessionAgentController {
       // oxlint-disable-next-line typescript/no-deprecated -- Existing Session history read; migration deferred.
       reusable = request.reusable(sessionId) && !observed.events.some(event => event.type === 'turn/start')
     }
-    const composition = await this.composeAgent(request.agentPreset)
+    const composition = await this.composeAgent(request.agentPreset, request.zone)
     if (!reusable) return this.createMinted(request.cwd, composition)
     this.assertPresetApplicable(sessionId, request.agentPreset)
     try {
-      return (await this.ctx.agents.resume({
+      return this.own(await this.ctx.agents.resume({
         resumeSessionId: sessionId,
         agentOptions: this.agentOptions(),
         setup: this.reuseSetup(composition),
-      })).agent
+      }))
     } catch (error: unknown) {
       if (error instanceof ApiSessionStartedSinceObserved) return this.createMinted(request.cwd, composition)
       if (!(error instanceof Error) || error.name !== 'SessionAlreadyOwnedError') throw error
@@ -389,6 +468,9 @@ export class ApiSessionAgentController {
     composition: ApiSessionComposition,
   ): Promise<Agent | undefined> {
     if (!request.reusable(live.id) || !this.isBlank(live.session)) return undefined
+    // A reused live blank must already carry the requested zone; forcing a
+    // fresh create otherwise keeps the zone boundary from being skipped.
+    if (request.zone !== undefined && this.zoneOf(live.session) !== request.zone) return undefined
     this.assertPresetApplicable(live.id, request.agentPreset)
     const current = this.presetForSession(live.session)
     const presets = this.ctx.get('agentPresets')
@@ -442,7 +524,7 @@ export class ApiSessionAgentController {
     } catch (error: unknown) {
       throw new Error(`failed to ensure project directory "${cwd}": ${String(error)}`, { cause: error })
     }
-    return (await this.ctx.agents.create({
+    return this.own(await this.ctx.agents.create({
       sessionId,
       agentOptions: this.agentOptions(),
       meta: {
@@ -450,7 +532,7 @@ export class ApiSessionAgentController {
         ...(composition.agentPreset === undefined ? {} : { agentPreset: composition.agentPreset }),
       },
       setup: composition.setup,
-    })).agent
+    }))
   }
 
   /** The canonical spelling of a project directory, which new headers record; see SessionHeader.cwd. */
@@ -487,5 +569,15 @@ export class ApiSessionAgentController {
       throw new Error('api-session: Agent activation requires a projected Session observation')
     }
     return observation.projections.values.agentPreset ?? undefined
+  }
+
+  /**
+   * Read the current zone from an all-projections observation.
+   * @param observation - exact Session observation carrying its projection snapshot.
+   * @returns the current zone, or undefined when the Session has none.
+   */
+  private zoneForObservation(observation: SessionObservation): SessionZone | undefined {
+    if (observation.projections === undefined) return undefined
+    return liveZone(observation.projections.values.zone)
   }
 }

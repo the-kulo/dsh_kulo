@@ -1,0 +1,32 @@
+{
+  "name": "Desktop settings walk",
+  "steps": [
+    { "action": "wait", "ms": 1500 },
+    { "action": "clickText", "text": "Continue" },
+    { "action": "wait", "ms": 900 },
+    { "action": "clickText", "text": "Close" },
+    { "action": "wait", "ms": 900 },
+    { "action": "snapshot", "label": "10-landing-clean" },
+    { "action": "clickText", "text": "Settings" },
+    { "action": "wait", "ms": 1600 },
+    { "action": "snapshot", "label": "11-settings-general" },
+    { "action": "clickText", "text": "Models" },
+    { "action": "wait", "ms": 1200 },
+    { "action": "snapshot", "label": "12-settings-models" },
+    { "action": "clickText", "text": "Skills" },
+    { "action": "wait", "ms": 1200 },
+    { "action": "snapshot", "label": "13-settings-skills" },
+    { "action": "clickText", "text": "Token usage" },
+    { "action": "wait", "ms": 1200 },
+    { "action": "snapshot", "label": "14-settings-usage" },
+    { "action": "clickText", "text": "Git" },
+    { "action": "wait", "ms": 1200 },
+    { "action": "snapshot", "label": "15-settings-git" },
+    { "action": "clickText", "text": "Model gateway" },
+    { "action": "wait", "ms": 1200 },
+    { "action": "snapshot", "label": "16-settings-gateway" },
+    { "action": "clickText", "text": "Account" },
+    { "action": "wait", "ms": 1200 },
+    { "action": "snapshot", "label": "17-settings-account" }
+  ]
+}

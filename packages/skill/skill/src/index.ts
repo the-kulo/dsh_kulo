@@ -44,6 +44,13 @@ export function isSkillName(name: string): boolean {
 export type SkillSource = 'project-dsh' | 'project-agents' | 'runtime' | 'user-dsh' | 'user-agents' | 'custom' | 'bundled' | (string & {})
 
 /**
+ * How a file-backed provider stores one skill body. `directory` is a bundle whose
+ * `SKILL.md` sits beside its resources; `file` is one Markdown document in a
+ * shared root. Providers that do not distinguish omit the field.
+ */
+export type SkillLayout = 'directory' | 'file'
+
+/**
  * Optional provider-specific base used by loaded skill bodies to resolve relative resources. A directory's `host` names
  * the host that holds it. Providers set it only for a non-local execution host, as its handle, so a provider's directory
  * without `host` is on the local host.
@@ -77,6 +84,8 @@ export interface SkillSummary {
   readonly source: SkillSource
   /** Provider that owns this skill body. */
   readonly provider: string
+  /** Storage shape when the provider distinguishes a bundle directory from a single file. */
+  readonly layout?: SkillLayout
   /** Provider-specific base for relative resources. */
   readonly resourceBase?: SkillResourceBase
 }
@@ -539,6 +548,16 @@ export class SkillRegistry extends Service {
     return definition
   }
 
+  /**
+   * Drop every cached catalog and notify observers, without a provider
+   * registration change. Hosts that write provider-owned skill files through
+   * another path call this to publish the new catalog immediately instead of
+   * waiting for the provider's own watcher.
+   */
+  refresh(): void {
+    this.invalidateCache()
+  }
+
   private async collect(options: SkillViewOptions): Promise<CollectResult> {
     throwIfAborted(options.signal)
     let attempt = 1
@@ -793,6 +812,7 @@ function validateDefinition(skill: SkillDefinition): void {
 
 function toSummary(skill: SkillDefinition | SkillCandidate): SkillSummary {
   const { name, description, whenToUse, invocation, source, provider, resourceBase } = skill
+  const layout = 'layout' in skill ? skill.layout : undefined
   return {
     name,
     ...skill.path === undefined ? {} : { path: skill.path },
@@ -801,6 +821,7 @@ function toSummary(skill: SkillDefinition | SkillCandidate): SkillSummary {
     invocation,
     source,
     provider,
+    ...layout === undefined ? {} : { layout },
     ...resourceBase !== undefined ? { resourceBase } : {},
   }
 }

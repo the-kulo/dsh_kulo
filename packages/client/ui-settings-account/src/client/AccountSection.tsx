@@ -5,6 +5,9 @@ import { Button, IconRightUpOutlineRegular } from '@deepseek-ai/dsh-client-ui-pr
 import type { AccountDetails, AccountView, SignInAttemptId, SignInAttemptView } from '@deepseek-ai/dsh-deepseek-account/types'
 import type { PropsRuntime, PropsLocale, InjectFace, HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { PlatformPage, PlatformPages } from './platform-pages.ts'
+import type { DreaminaSnapshot } from './dreamina-snapshot.ts'
+import type { DreaminaKey } from './dreamina-locales.ts'
+import { DreaminaCard } from './DreaminaCard.tsx'
 import { formatBalance } from './formatBalance.ts'
 import { AccountAvatar } from './AccountAvatar.tsx'
 import type { AccountAvatarSnapshot } from './account-avatar.ts'
@@ -53,7 +56,21 @@ export interface AccountSectionInjected {
   /** Account stream owned by the Host, observed through a framework hook. */
   hooks: {
     account: HostObservable<AccountSnapshot>
+    /** Latest 即梦 account read and whether a read is running. */
+    dreamina: HostObservable<DreaminaSnapshot>
   }
+  /** 即梦 card copy, owned by its own dictionary. */
+  dreaminaT: (key: DreaminaKey) => string
+  /**
+   * Re-read the 即梦 account through the local CLI on demand; the card's Sync control calls it.
+   * @returns after the read settles.
+   */
+  syncDreamina: () => Promise<void>
+  /**
+   * Start the 即梦 read once when no cached view exists; the account section calls it on mount.
+   * @returns after the read settles, or immediately while a cached view or a read exists.
+   */
+  ensureDreamina: () => Promise<void>
   /**
    * Retry a failed avatar, read the profile and balances, and notify account refresh extensions. The Settings launcher
    * calls it on each entry, and a page opener on return from top-up.
@@ -97,8 +114,12 @@ function AttemptActions({ attempt, busy, colorScheme, t, run, cancel }: {
   </div>
 }
 /** @param props - localized actions, account subscription, and the shared Platform page channel. @returns account settings UI. */
-export function AccountSection({ t, useAccount, useTheme, start, cancel, openPlatformPage, avatarFailed }: AccountSectionProps) {
+export function AccountSection({
+  t, useAccount, useDreamina, useTheme, start, cancel, openPlatformPage, avatarFailed,
+  dreaminaT, syncDreamina, ensureDreamina, refreshAccount,
+}: AccountSectionProps) {
   const { view: state, details, avatar, failed: streamFailed } = useAccount(value => value)
+  const dreamina = useDreamina(value => value)
   const colorScheme = useTheme(snapshot => snapshot.active.colorScheme)
   // The shared host owns the native view; this page holds only its own request,
   // and only while it is the latest owner.
@@ -120,6 +141,10 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
     releasePage.current?.()
     releasePage.current = undefined
   }, [signedIn])
+  // Entering the page re-reads the account once, and the 即梦 card starts its own
+  // read behind one cached view so opening Settings never waits on the CLI.
+  useEffect(() => { void refreshAccount() }, [refreshAccount])
+  useEffect(() => { void ensureDreamina() }, [ensureDreamina])
   const showPage = (open: PlatformPages['open'], page: PlatformPage) => {
     releasePage.current?.()
     releasePage.current = open(page, () => { releasePage.current = undefined })
@@ -222,6 +247,7 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
           </div>
         </div>
       </div>
+      <DreaminaCard t={dreaminaT} locale={t('locale')} snapshot={dreamina} onSync={() => { void syncDreamina() }} />
     </section>
   )
 }

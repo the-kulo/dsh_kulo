@@ -41,6 +41,8 @@ import type {
   SessionCancelValue,
   SessionCreateRequest,
   SessionCreateValue,
+  SessionDeleteRequest,
+  SessionDeleteValue,
   SessionForkRequest,
   SessionForkValue,
   SessionPromptRequest,
@@ -52,7 +54,16 @@ import type {
   SessionUpdateQueueRequest,
   SessionUpdateQueueValue,
   SessionRequestId,
+  SessionZone,
 } from './types.ts'
+
+/** Project directories the dedicated sidebar zones own. */
+export interface ZoneDirectories {
+  /** Quick-answer zone project directory. */
+  readonly quickQaDir: string
+  /** Whole days a cold quick-answer Session is kept before automatic removal. */
+  readonly quickQaRetentionDays: number
+}
 
 type PromptContentCandidate =
   | SessionPromptRequest['content'][number]
@@ -103,22 +114,35 @@ export class SessionCommandController {
    * @param ctx - Host context carrying Agent, model, attachment, title, and Workspace services.
    * @param agents - sole owner of create, resume, and Agent composition.
    * @param defaultCwd - project directory used when create names neither a Workspace nor a cwd.
+   * @param zones - project directories the dedicated zones own.
    */
   constructor(
     private readonly ctx: Context,
     private readonly agents: ApiSessionAgentController,
     private readonly defaultCwd: string,
+    private readonly zones: ZoneDirectories,
   ) {}
 
   /**
    * Create one ordinary Session for a new conversation, reusing the named
    * blank Session while it is an unarchived member of the requested Workspace.
-   * @param request - optional blank Session to reuse, location, and Agent preset.
-   * @returns the created or reused Session identity and its preset when configured.
+   * A `quick` Session uses the Host default directory as durable metadata; the
+   * Host never joins it to a Workspace or reuses a Workspace-listed Session.
+   * A quick-qa Session always runs `quick` in the zone's own project directory
+   * and never in a Workspace. A request that names a zone and omits the preset
+   * runs the zone's owned preset.
+   * @param request - optional blank Session to reuse, location, zone, and Agent preset.
+   * @returns the created or reused Session identity, its preset when configured, and its Workspace membership.
    */
   async create(request: SessionCreateRequest): Promise<SessionCreateValue> {
     if (request.workspaceId !== undefined && request.cwd !== undefined) {
       throw new RemoteError('gateway/bad-request', 'session.create accepts workspaceId or cwd, not both', {})
+    }
+    if (request.quick === true && (request.workspaceId !== undefined || request.cwd !== undefined)) {
+      throw new RemoteError('gateway/bad-request', 'session.create accepts quick without workspaceId or cwd', {})
+    }
+    if (request.zone === 'quick-qa' && request.quick !== true) {
+      throw new RemoteError('gateway/bad-request', 'a quick-qa session requires quick: true', {})
     }
     let workspace: Workspace | undefined
     if (request.workspaceId !== undefined) {
@@ -129,20 +153,31 @@ export class SessionCommandController {
         })
       }
     }
-    const cwd = workspace?.path ?? request.cwd ?? this.defaultCwd
+    const cwd = this.zoneDirectory(request.zone)
+      ?? (request.quick === true ? this.defaultCwd : workspace?.path ?? request.cwd ?? this.defaultCwd)
     let created: ApiSessionCreated
     try {
       created = await this.agents.createSession({
         ...(request.sessionId === undefined ? {} : { sessionId: request.sessionId }),
         cwd,
         ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }),
-        reusable: sessionId => !this.ctx.workspaceRegistry.archivedSessionIds.includes(sessionId)
-          && (workspace === undefined || workspace.sessionIds.includes(sessionId)),
+        ...(request.zone === undefined ? {} : { zone: request.zone }),
+        reusable: (sessionId) => {
+          if (request.quick === true) {
+            return !this.ctx.workspaceRegistry.archivedSessionIds.includes(sessionId)
+              && this.ctx.workspaceRegistry.list().every(member => !member.sessionIds.includes(sessionId))
+          }
+          return !this.ctx.workspaceRegistry.archivedSessionIds.includes(sessionId)
+            && (workspace === undefined || workspace.sessionIds.includes(sessionId))
+        },
       })
     } catch (error) {
       this.rejectCreation(error)
     }
     const sessionId = created.agent.id
+    if (request.zone !== undefined) {
+      created.agent.session.append('session/zone', { zone: request.zone })
+    }
     if (workspace !== undefined) {
       try {
         await workspace.attachSession(sessionId)
@@ -154,7 +189,24 @@ export class SessionCommandController {
         )
       }
     }
-    return { sessionId, ...(created.agentPreset === undefined ? {} : { agentPreset: created.agentPreset }) }
+    return {
+      sessionId,
+      ...(created.agentPreset === undefined ? {} : { agentPreset: created.agentPreset }),
+      ...(request.zone === undefined ? {} : { zone: request.zone }),
+      workspaceId: workspace?.id
+        ?? (request.sessionId === undefined ? null : this.workspaceOf(sessionId)?.id ?? null),
+    }
+  }
+
+  /** The Workspace that lists the Session, or undefined when none does. */
+  private workspaceOf(sessionId: SessionId): Workspace | undefined {
+    return this.ctx.workspaceRegistry.list().find(workspace => workspace.sessionIds.includes(sessionId))
+  }
+
+  /** The project directory one dedicated zone owns, or undefined for a non-zone create. */
+  private zoneDirectory(zone: SessionZone | undefined): string | undefined {
+    if (zone === 'quick-qa') return this.zones.quickQaDir
+    return undefined
   }
 
   /**
@@ -565,6 +617,45 @@ export class SessionCommandController {
     }
     agent.cancel({ kind: 'user' }, { keepInbox: true })
     return { accepted: true }
+  }
+
+  /**
+   * Delete one ordinary Session after stopping its owned Agent and closing its writer.
+   * Workspace membership and live listing state settle before the caller publishes
+   * removal; this Host composition holds no durable-log deletion capability, so the
+   * stored Session log survives and the row returns after a restart.
+   * @param request - Session identity to remove.
+   * @returns acknowledgement after every owned deletion step succeeds.
+   */
+  async delete(request: SessionDeleteRequest): Promise<SessionDeleteValue> {
+    const { sessionId } = request
+    try {
+      const persistence = this.ctx.get('sessionPersistence')
+      const stored = persistence === undefined ? undefined : await persistence.stat(sessionId)
+      const attached = this.ctx.sessions.get(sessionId)
+      const live = this.ctx.agents.get(sessionId)
+      if (stored === undefined && attached === undefined && live === undefined) {
+        throw new RemoteError('session/not-found', `session "${sessionId}" not found`, { sessionId })
+      }
+      if (stored !== undefined && hasApiSessionSubagentOwner({ header: stored.header })) {
+        throw apiSessionSubagentOwnershipError(sessionId)
+      }
+      await this.agents.delete(sessionId, async () => {
+        await this.ctx.workspaceRegistry.removeSession(sessionId)
+      })
+      return { removed: true }
+    } catch (error: unknown) {
+      if (remoteErrorOf(error) !== undefined) throw error
+      if (error instanceof Error && error.name === 'SessionAlreadyOwnedError') {
+        throw new RemoteError('session/writer-held', error.message, { sessionId }, { cause: error })
+      }
+      throw new RemoteError(
+        'session/delete-failed',
+        `failed to delete session "${sessionId}": ${String(error)}`,
+        { sessionId },
+        { cause: error },
+      )
+    }
   }
 
   private async resolveAgent(sessionId: SessionId): Promise<Agent> {

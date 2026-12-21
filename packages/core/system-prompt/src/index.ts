@@ -240,6 +240,9 @@ const CONTEXT_ORDERS = {
   HARNESS_SOURCE: 200,
   WEB_SURFACE: 210,
   PLUGIN_CLIS: 220,
+  // The first-turn orchestration decision is task-specific, so it stays out of
+  // the cached prefix too.
+  ORCHESTRATION_PLAN: 230,
 } as const
 
 /** Name of a centrally allocated runtime-context position. */
@@ -462,6 +465,7 @@ class PromptLayer implements ScopeLayer {
   readonly sections = new Map<string, SectionRegistration[]>()
   readonly contexts: NamedEntries<PromptContext>
   readonly runtimeContextSuppressors = new AnonymousEntries<true>()
+  readonly requiredRuntimeContextSuppressors = new AnonymousEntries<true>()
   readonly toolProviders = new AnonymousEntries<ToolProvider>()
   readonly variables: NamedEntries<VariableProvider>
 
@@ -483,6 +487,7 @@ class PromptLayer implements ScopeLayer {
     return this.sections.size === 0
       && this.contexts.isEmpty()
       && this.runtimeContextSuppressors.isEmpty()
+      && this.requiredRuntimeContextSuppressors.isEmpty()
       && this.toolProviders.isEmpty()
       && this.variables.isEmpty()
   }
@@ -604,15 +609,20 @@ export class SystemPrompt extends Service {
   }
 
   /**
-   * Suppress optional dynamic runtime-context contributions in the calling
-   * context's scope without changing the services that own or enforce those
-   * facts. Multiple suppressors remain independently disposable.
+   * Suppress dynamic runtime-context contributions in the calling context's
+   * scope without changing the services that own or enforce those facts.
+   * Multiple suppressors remain independently disposable.
+   * @param options - set `required` to also suppress required operational context.
    * @returns the exact Cordis effect disposer.
    */
-  suppressRuntimeContext(): () => void {
+  suppressRuntimeContext(options: { required?: boolean } = {}): () => void {
     return this.layers.effect(
       this.ctx,
-      layer => layer.runtimeContextSuppressors.append(true),
+      (layer) => {
+        const disposers = [layer.runtimeContextSuppressors.append(true)]
+        if (options.required === true) disposers.push(layer.requiredRuntimeContextSuppressors.append(true))
+        return () => { for (const dispose of disposers) dispose() }
+      },
       { label: 'systemPrompt.suppressRuntimeContext()' },
     )
   }
@@ -665,12 +675,16 @@ export class SystemPrompt extends Service {
     const providers = this.layers.merge(context.scope, layer => layer.contexts)
     const suppressed = !this.layers.global.runtimeContextSuppressors.isEmpty()
       || this.layers.chainLayers(context.scope).some(layer => !layer.runtimeContextSuppressors.isEmpty())
-    const required = new Map([...providers].filter(([, entry]) => entry.required === true))
+    const requiredSuppressed = !this.layers.global.requiredRuntimeContextSuppressors.isEmpty()
+      || this.layers.chainLayers(context.scope).some(layer => !layer.requiredRuntimeContextSuppressors.isEmpty())
+    const required = requiredSuppressed
+      ? new Map<string, PromptContext>()
+      : new Map([...providers].filter(([, entry]) => entry.required === true))
     const contexts: AssembledContext[] = []
     for (const accepted of assembly.contexts) {
       const provider = providers.get(accepted.name)
       required.delete(accepted.name)
-      if (suppressed && provider?.required !== true) continue
+      if (suppressed && (requiredSuppressed || provider?.required !== true)) continue
       contexts.push(provider === undefined ? accepted : resolveContext(provider, context))
     }
     for (const provider of required.values()) {
@@ -751,6 +765,8 @@ export class SystemPrompt extends Service {
     }
 
     const runtimeContextSuppressed = visibleLayers.some(layer => !layer.runtimeContextSuppressors.isEmpty())
+    const requiredRuntimeContextSuppressed = visibleLayers
+      .some(layer => !layer.requiredRuntimeContextSuppressors.isEmpty())
     const variables: Record<string, string | undefined> = {}
     for (const layer of visibleLayers) {
       for (const [name, provider] of layer.variables.entries()) {
@@ -795,7 +811,7 @@ export class SystemPrompt extends Service {
     }
     const tools = orderTools(collected, this.toolOrder, knownNames)
     const contexts = [...contextByName.values()]
-      .filter(entry => !runtimeContextSuppressed || entry.required === true)
+      .filter(entry => !runtimeContextSuppressed || (entry.required === true && !requiredRuntimeContextSuppressed))
       .sort((a, b) => a.order - b.order)
       .map(entry => resolveContext(entry, context))
     const assembly: PromptPresentation = { sections, contexts, variables }
@@ -813,7 +829,9 @@ export class SystemPrompt extends Service {
       presentation.sections = [completeSection]
     }
     if (runtimeContextSuppressed) {
-      const requiredNames = new Set([...contextByName.values()].filter(entry => entry.required === true).map(entry => entry.name))
+      const requiredNames = requiredRuntimeContextSuppressed
+        ? new Set<string>()
+        : new Set([...contextByName.values()].filter(entry => entry.required === true).map(entry => entry.name))
       presentation.contexts = transformed.contexts.filter(entry => requiredNames.has(entry.name))
     }
 

@@ -1,9 +1,10 @@
 /**
- * The Subagent settings page, browser half: the delegation limits over the
- * `subagent` namespace and the models agents may choose over the
- * `subagent-model-selection` namespace, on one page with one save. The page
- * registers into the Plugins page's `plugins.item` slot while the Host serves
- * either namespace and shows the sections it serves.
+ * The Subagent settings, browser half: the delegation limits over the
+ * `subagent` namespace keep the Plugins page's `plugins.item` card, while the
+ * models agents may choose over the `subagent-model-selection` namespace get
+ * their own Model Pool `settings.section`. One staged controller feeds both
+ * surfaces, so they never hold competing drafts of the same document. Each
+ * surface registers while the Host serves its namespace.
  */
 
 // Type-only: pulls the locale plugin's Context merge (ctx.locale).
@@ -16,15 +17,20 @@ import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 // Type-only: the ctx.remote Context merge and the forwarded-event key face.
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
+// Type-only: the generated usageDashboard Remote namespace merge; the loader
+// stays optional because a deployment may leave that Remote unmounted.
+import type {} from '@deepseek-ai/dsh-client-ui-settings-usage/remote'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import { ModelPoolSection } from './ModelPoolSection.tsx'
 import { SubagentCard } from './SubagentCard.tsx'
 import { subagentCardFace } from './subagent-card-controller.ts'
 import { SubagentLimitsCardController } from './subagent-limits-card-controller.ts'
 import {
-  SUBAGENT_MODEL_SELECTION_NS, SubagentModelSelectionCardController,
+  SUBAGENT_MODEL_SELECTION_NS, SubagentModelSelectionCardController, shanghaiRangeDays,
 } from './subagent-model-selection-card-controller.ts'
-import { en, ja, es, fr, de, ru, pt, zh, type SubagentSettingsLocaleKey } from './locales.ts'
+import { en, zh, type SubagentSettingsLocaleKey } from './locales.ts'
 
+export type { ModelPoolSectionFace, ModelPoolSectionProps } from './ModelPoolSection.tsx'
 export type { SubagentCardProps } from './SubagentCard.tsx'
 export type { SubagentCardFace } from './subagent-card-controller.ts'
 export type { SubagentLimitsCardFace, SubagentLimitsCardState, SubagentLimitsSettings } from './subagent-limits-card-controller.ts'
@@ -50,7 +56,7 @@ export const NS = 'settings.subagent'
 export const SUBAGENT_NS = 'subagent'
 
 /** Required services (cordis fiber inject). */
-export const inject = ['slots', 'locale', 'remote', 'remote.models', 'configForms']
+export const inject = ['slots', 'locale', 'remote', 'remote.models', 'remote.session', 'configForms']
 
 /**
  * Mount the Subagent settings page while the Host serves either of its namespaces.
@@ -58,13 +64,22 @@ export const inject = ['slots', 'locale', 'remote', 'remote.models', 'configForm
  */
 export function apply(ctx: ClientContext): void {
   const t = ctx.locale.bind(NS)
-  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-settings-subagent: dictionaries')
+  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'ui-settings-subagent: dictionaries')
   const limits = new SubagentLimitsCardController(ctx.configForms.get(SUBAGENT_NS))
   ctx.effect(() => () => { limits.dispose() }, 'ui-settings-subagent: limits form subscription')
   const models = new SubagentModelSelectionCardController(
     ctx.configForms.get(SUBAGENT_MODEL_SELECTION_NS),
     ctx,
   )
+  // The usage dashboard Remote is optional: its reader attaches when the
+  // namespace mounts, and an unmounted one leaves the usage row hidden.
+  ctx.inject(['remote.usageDashboard'], (usageCtx) => {
+    models.attachUsageLoader(async () => {
+      const result = await usageCtx.remote.usageDashboard.summary(shanghaiRangeDays(7))
+      if (!result.ok) throw new Error(`usageDashboard.summary failed: ${result.error.code}: ${result.error.message}`)
+      return result.value.days
+    })
+  })
   const limitsFace = limits.inject()
   const modelsFace = models.inject()
   // The model catalogue is not part of any settings section: adapters come and
@@ -90,4 +105,12 @@ export function apply(ctx: ClientContext): void {
     locale: NS,
     inject: () => subagentCardFace(limitsFace, modelsFace),
   }, SubagentCard))), 'ui-settings-subagent: page')
+  ctx.effect(() => ctx.configForms.whileServed([SUBAGENT_MODEL_SELECTION_NS], () => ctx.slots.inject('settings.section', () => ctx.slots.register({
+    name: 'settings.section',
+    id: 'subagent-model-pool',
+    order: 15,
+    label: () => t('modelPoolNav'),
+    locale: NS,
+    inject: () => modelsFace,
+  }, ModelPoolSection))), 'ui-settings-subagent: model pool section')
 }

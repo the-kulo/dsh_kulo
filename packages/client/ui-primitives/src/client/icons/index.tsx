@@ -734,3 +734,21 @@ export const IconRemoteConnectionOutlineRegular = productIcon('remote-connection
 
 /** Medium remote connection phone artwork; both weights preserve its filled contours. */
 export const IconRemoteConnectionOutlineMedium = productIcon('remote-connection-outline', 'medium')
+
+/** Regular one-pixel leaf artwork. */
+export const IconLeafOutlineRegular = productIcon('leaf-outline', 'regular')
+
+/** Medium leaf artwork with a 1.3px stroke. */
+export const IconLeafOutlineMedium = productIcon('leaf-outline', 'medium')
+
+/** Regular one-pixel open-book artwork. */
+export const IconBookOutlineRegular = productIcon('book-outline', 'regular')
+
+/** Medium open-book artwork with a 1.3px stroke. */
+export const IconBookOutlineMedium = productIcon('book-outline', 'medium')
+
+/** Regular one-pixel padlock artwork. */
+export const IconLockOutlineRegular = productIcon('lock-outline', 'regular')
+
+/** Medium padlock artwork with a 1.3px stroke. */
+export const IconLockOutlineMedium = productIcon('lock-outline', 'medium')

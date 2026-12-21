@@ -28,6 +28,33 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
 }
 
 /**
+ * The durable git binding recorded on a workspace: remote URL, an ordered
+ * promotion chain, the active branch, and the commit/push policies. Stored as
+ * an optional field on the workspace record; absent means the workspace is not
+ * bound to a repository.
+ */
+export interface WorkspaceGitBinding {
+  /** Remote URL recorded for this workspace, e.g. `git@github.com:org/repo.git`. */
+  readonly remote: string
+  /**
+   * Ordered promotion chain of user-defined branch names. The first entry is
+   * the entry branch; `promote` merges the active branch into the next entry.
+   */
+  readonly branches: readonly string[]
+  /** Currently checked-out branch; always a member of {@link branches}. */
+  readonly activeBranch: string
+  /** When true, the git consumer commits after each agent turn that changed files. */
+  readonly autoCommit: boolean
+  /**
+   * When true, every commit the harness creates and every promotion also
+   * publishes the affected branch to the bound remote.
+   */
+  readonly autoPush: boolean
+  /** ISO-8601 instant the binding was recorded. */
+  readonly boundAt: string
+}
+
+/**
  * Activity families a `workspace/session-activity` listener may report. This
  * package declares none: each provider merges its own key from a module both
  * its Host and Client faces import, so a consumer that renders the families
@@ -105,6 +132,49 @@ export interface Workspace {
    */
   getSessionHeaders(): readonly SessionHeader[]
 
+  /** Durable git binding, or undefined when this workspace is not bound to a repository. */
+  readonly git: WorkspaceGitBinding | undefined
+
+  /**
+   * Record or replace the git binding; returns the stored binding.
+   * @param binding - Remote URL, promotion chain, active branch, and the
+   * commit/push policies. `boundAt` is stamped by the method.
+   * @returns the stored binding with the stamped timestamp.
+   */
+  bindGit(binding: Omit<WorkspaceGitBinding, 'boundAt'>): Promise<WorkspaceGitBinding>
+
+  /** Remove the git binding; idempotent. */
+  unbindGit(): Promise<void>
+
+  /**
+   * Update only the auto-commit policy of an existing binding; rejects when
+   * the workspace is unbound.
+   * @param autoCommit - New auto-commit policy.
+   */
+  setGitAutoCommit(autoCommit: boolean): Promise<void>
+
+  /**
+   * Update only the auto-push policy of an existing binding; rejects when the
+   * workspace is unbound.
+   * @param autoPush - New auto-push policy.
+   */
+  setGitAutoPush(autoPush: boolean): Promise<void>
+
+  /**
+   * Replace the promotion chain; rejects when the workspace is unbound. The
+   * active branch is kept when it remains on the chain, else the first entry.
+   * @param branches - ordered promotion chain.
+   * @param activeBranch - explicit active branch, or the kept/fallback entry.
+   */
+  setGitBranches(branches: readonly string[], activeBranch?: string): Promise<void>
+
+  /**
+   * Switch the active branch to another member of the chain; rejects when the
+   * workspace is unbound or the branch is not on the chain.
+   * @param branch - a branch already on the chain.
+   */
+  setActiveBranch(branch: string): Promise<void>
+
   /**
    * Replace the display title durably.
    * @param title - New title; any string, duplicates across workspaces allowed.
@@ -119,11 +189,15 @@ export interface Workspace {
    * live or persisted
    * header cwd must resolve to an existing directory equal to {@link path};
    * unknown ids, missing or invalid cwd values, and mismatches reject without
-   * writing.
+   * writing. `independentCwd` skips the cwd validation for a dedicated-zone
+   * Session that owns its own project directory and is listed here only for
+   * grouping.
    * @param sessionId - The session to record.
+   * @param options - `independentCwd` accounts the Session under this
+   *   Workspace path without requiring its cwd to equal it.
    * @returns resolution after durability.
    */
-  attachSession(sessionId: SessionId): Promise<void>
+  attachSession(sessionId: SessionId, options?: { readonly independentCwd?: boolean }): Promise<void>
 
   /**
    * Move an accounted session within the manual order, DOM-insertBefore-like:

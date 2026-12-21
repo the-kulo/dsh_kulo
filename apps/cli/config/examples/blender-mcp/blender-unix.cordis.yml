@@ -1,0 +1,13 @@
+# macOS/Linux variant of blender.cordis.yml: `uvx` is a native executable, so
+# no `cmd /c` wrapper is needed. See blender.cordis.yml for prerequisites.
+- insert:
+    - id: blender-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: blender
+        transport: stdio
+        command: uvx
+        args: ['blendmcp']
+        cwd: !!js process.cwd()
+        toolCallTimeoutMs: 300000
+        failOnStartupError: false

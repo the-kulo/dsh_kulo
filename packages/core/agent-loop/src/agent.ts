@@ -83,6 +83,19 @@ function requestProposal(header: EpochHeader): LlmCallConfig {
 }
 
 /**
+ * Compare the route fields a step preparation pins, so a replacement selection
+ * that changes any of them re-prepares instead of failing the next request.
+ * @param left - one selection.
+ * @param right - the selection to compare against.
+ * @returns whether both name the same provider, model, and reasoning effort.
+ */
+function sameRoute(left: Readonly<ModelSelection>, right: Readonly<ModelSelection>): boolean {
+  return left.provider === right.provider
+    && left.model === right.model
+    && left.reasoningEffort === right.reasoningEffort
+}
+
+/**
  * Read the cause `cancel()` passed when aborting a loop-owned signal, copying
  * only the fields `turn/end` records. The live reason stays the caller's
  * object, and Node's fetch assigns a `stack` onto it that `Session.append`
@@ -292,8 +305,7 @@ export class ReactLoopAgent implements Agent {
     if (selection === undefined) {
       throw new Error(`agent "${this.id}" has no provider/model: set AgentOptions.provider and AgentOptions.model or record a model selection`)
     }
-    const toolStep = ToolStep.capture(this.loopCtx.tools, this)
-    const assembly = await this.loopCtx.systemPrompt.assemble({ ...assembleContextFor(this, signal), modelSelection: selection, toolStep })
+    const { toolStep, assembly } = await this.prepareRoute(selection, signal)
     signal.throwIfAborted()
     const decision = await this.dispatch.waterfall(
       'agent/pre-step', { messages: claimed, ...position, signal, modelSelection: selection },
@@ -309,6 +321,25 @@ export class ReactLoopAgent implements Agent {
     signal.throwIfAborted()
     if (decision.kind === 'reject') return decision
     return { ...decision, assembly, selection, toolStep }
+  }
+
+  /**
+   * Declare one route's tool entries and assemble its system prompt. Shared by
+   * step preparation and a mid-step route replacement so both derive identical
+   * request context.
+   * @param selection - model selection to prepare.
+   * @param signal - cancellation for the step.
+   * @returns the step's declared tool entries and the assembly for this route.
+   */
+  private async prepareRoute(
+    selection: Readonly<ModelSelection>,
+    signal: AbortSignal,
+  ): Promise<{ toolStep: ToolStep; assembly: PromptAssembly }> {
+    const toolStep = ToolStep.capture(this.loopCtx.tools, this)
+    const assembly = await this.loopCtx.systemPrompt.assemble({
+      ...assembleContextFor(this, signal), modelSelection: selection, toolStep,
+    })
+    return { toolStep, assembly }
   }
 
   /** Open one turn before claiming its first proposed step. */
@@ -426,12 +457,14 @@ export class ReactLoopAgent implements Agent {
     const { turn, step, abort: { signal } } = this.phase
     signal.throwIfAborted()
 
-    const { assembly } = decision
+    let selection = decision.selection
+    let assembly = decision.assembly
+    let toolStep = decision.toolStep
     let firstAttempt = true
     while (true) {
-      const { config, preparedCall } = await this.prepareRequest(turn, step, decision.selection, signal)
+      const { config, preparedCall } = await this.prepareRequest(turn, step, selection, signal)
       const currentContext = this.loopCtx.systemPrompt.refreshContext(assembly, {
-        ...assembleContextFor(this, signal), modelSelection: decision.selection,
+        ...assembleContextFor(this, signal), modelSelection: selection,
       })
       const sections = renderContextSections(currentContext)
       const context = this.runtimeContext.project(sections)
@@ -542,6 +575,15 @@ export class ReactLoopAgent implements Agent {
           if (action?.kind !== 'retry') {
             throw LlmError.fromFailure(finish.failure)
           }
+          // A recovery that names a replacement route re-prepares the step for
+          // it: the retried request, its declared tools, and the system prompt
+          // must all agree on one selection.
+          if (action.selection !== undefined && !sameRoute(action.selection, selection)) {
+            const next = await this.prepareRoute(action.selection, signal)
+            selection = { ...action.selection }
+            assembly = next.assembly
+            toolStep = next.toolStep
+          }
           continue
         }
 
@@ -571,7 +613,7 @@ export class ReactLoopAgent implements Agent {
         try {
           const result = await this.loopCtx.tools.execute({
             calls: toolCalls, signal, agent: this, log: { turn, step },
-            maxParallelToolCalls, toolStep: decision.toolStep,
+            maxParallelToolCalls, toolStep,
           })
           for (const context of result.additionalContexts) {
             this.inbox.splice('next-step', this.inbox.nextStep.length, 0, [context])

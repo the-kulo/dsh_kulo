@@ -1,0 +1,208 @@
+/** Locale bundles for the token usage Settings dashboard. */
+
+import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
+
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
+  interface LocaleNamespaceMap {
+    /** Token usage dashboard copy. */
+    'settings.usage': UsageLocaleKey
+  }
+}
+
+export type UsageLocaleKey =
+  | 'locale' | 'title' | 'date' | 'allHistory' | 'today'
+  | 'loadFailed' | 'retry' | 'emptyTitle' | 'emptyDescription' | 'incomplete'
+  | 'kimi' | 'lakala' | 'other' | 'requests' | 'totalTokens' | 'tokens' | 'input' | 'cached' | 'output' | 'model'
+  | 'weekday' | 'legendLess' | 'legendMore' | 'dayTotal'
+  | 'rangeToday' | 'range7d' | 'range30d' | 'rangeAll' | 'rangeCustom'
+  | 'customFrom' | 'customTo'
+  | 'metricRequests' | 'metricConsumed' | 'metricCacheHit' | 'consumedHint'
+  | 'moreMetrics' | 'lessMetrics'
+  | 'overview' | 'trend' | 'trendTokens' | 'trendRequests'
+  | 'details' | 'tabDaily' | 'tabProvider' | 'tabModel'
+  | 'provider' | 'cacheHit' | 'cacheHitDash'
+  | 'activity' | 'noData'
+  | 'loading' | 'inputHint' | 'shareOfConsumed'
+  | 'granularityHour' | 'granularityDay' | 'granularityWeek'
+  | 'tabConsumption' | 'tabTrend' | 'tabRequestDist' | 'tabRequestRank' | 'tabCacheAnalysis'
+  | 'kpiInputTokens' | 'kpiOutputTokens' | 'kpiCachedTokens' | 'kpiCacheHitRate'
+  | 'chartTokenTotal' | 'chartRequests' | 'chartTotal' | 'chartCacheHit' | 'chartHitRate'
+  | 'tableModel' | 'tableTime' | 'tableInput' | 'tableOutput' | 'tableCached' | 'tableHitRate'
+  | 'paginationPrev' | 'paginationNext' | 'paginationInfo'
+  | 'modelFilter' | 'query' | 'totalCount' | 'weekLabel' | 'close'
+
+/** English strings for every usage dashboard locale key. */
+export const en: Record<UsageLocaleKey, string> = {
+  locale: 'en-US',
+  title: 'Token usage',
+  date: 'Usage date',
+  allHistory: 'All history',
+  today: 'Today',
+  loadFailed: 'Token usage could not be loaded.',
+  retry: 'Retry',
+  emptyTitle: 'No token usage yet',
+  emptyDescription: 'Usage appears after a model reports tokens for this period.',
+  incomplete: 'Some usage was omitted because its actual provider or model was unavailable.',
+  kimi: 'Kimi',
+  lakala: 'Lakala',
+  other: 'Other models',
+  requests: '{count} requests',
+  totalTokens: 'Total tokens',
+  tokens: 'Tokens',
+  input: 'Input',
+  cached: 'Cached',
+  output: 'Output',
+  model: 'Model / route',
+  weekday: 'W',
+  legendLess: 'Less',
+  legendMore: 'More',
+  dayTotal: '{total} tokens · {requests} requests',
+  rangeToday: 'Today',
+  range7d: 'Last 7 days',
+  range30d: 'Last 30 days',
+  rangeAll: 'All',
+  rangeCustom: 'Custom',
+  customFrom: 'Start date',
+  customTo: 'End date',
+  metricRequests: 'Total requests',
+  metricConsumed: 'Consumed tokens',
+  metricCacheHit: 'Cache hit rate',
+  consumedHint: 'Input + cached + output',
+  moreMetrics: 'More metrics',
+  lessMetrics: 'Show less',
+  overview: 'Overview',
+  trend: 'Trend',
+  trendTokens: 'Tokens',
+  trendRequests: 'Requests',
+  details: 'Details',
+  tabDaily: 'Request details',
+  tabProvider: 'Provider breakdown',
+  tabModel: 'Model breakdown',
+  provider: 'Provider',
+  cacheHit: 'Cache hit rate',
+  cacheHitDash: '\u2014',
+  activity: 'Activity',
+  noData: 'No data',
+  loading: 'Loading\u2026',
+  inputHint: 'Includes cached read/write',
+  shareOfConsumed: '{share} of consumed tokens',
+  granularityHour: 'Hourly',
+  granularityDay: 'Daily',
+  granularityWeek: 'Weekly',
+  tabConsumption: 'Consumption distribution',
+  tabTrend: 'Call trend',
+  tabRequestDist: 'Request count distribution',
+  tabRequestRank: 'Request count ranking',
+  tabCacheAnalysis: 'Cache hit analysis',
+  kpiInputTokens: 'Total input tokens',
+  kpiOutputTokens: 'Total output tokens',
+  kpiCachedTokens: 'Cache hit tokens',
+  kpiCacheHitRate: 'Overall cache hit rate',
+  chartTokenTotal: 'Token total',
+  chartRequests: 'Requests',
+  chartTotal: 'Total',
+  chartCacheHit: 'Cache hit',
+  chartHitRate: 'Hit rate',
+  tableModel: 'Model',
+  tableTime: 'Time',
+  tableInput: 'Total input',
+  tableOutput: 'Output',
+  tableCached: 'Cached',
+  tableHitRate: 'Hit rate',
+  paginationPrev: 'Previous',
+  paginationNext: 'Next',
+  paginationInfo: '{from}\u2013{to} of {total}',
+  modelFilter: 'Model filter',
+  query: 'Query',
+  totalCount: 'Total: {count}',
+  weekLabel: 'W{week}',
+  close: 'Close',
+}
+
+/** Simplified Chinese strings for every usage dashboard locale key. */
+export const zh: Record<UsageLocaleKey, string> = {
+  locale: 'zh-CN',
+  title: 'Token 用量',
+  date: '用量日期',
+  allHistory: '全部历史',
+  today: '今天',
+  loadFailed: '无法加载 Token 用量',
+  retry: '重试',
+  emptyTitle: '暂无 Token 用量',
+  emptyDescription: '模型报告此时间段的 Token 用量后会显示在这里。',
+  incomplete: '部分用量因缺少实际提供商或模型信息而未计入',
+  kimi: 'Kimi',
+  lakala: 'Lakala',
+  other: '其他模型',
+  requests: '{count} 次请求',
+  totalTokens: '总 Token',
+  tokens: 'Token',
+  input: '输入',
+  cached: '缓存',
+  output: '输出',
+  model: '模型 / 路由',
+  weekday: '一',
+  legendLess: '少',
+  legendMore: '多',
+  dayTotal: '{total} Token \u00b7 {requests} 次请求',
+  rangeToday: '当天',
+  range7d: '近7天',
+  range30d: '近30天',
+  rangeAll: '全部',
+  rangeCustom: '自定义',
+  customFrom: '开始日期',
+  customTo: '结束日期',
+  metricRequests: '总请求数',
+  metricConsumed: '真实消耗',
+  metricCacheHit: '缓存命中率',
+  consumedHint: '输入 + 缓存 + 输出',
+  moreMetrics: '更多指标',
+  lessMetrics: '收起',
+  overview: '概览',
+  trend: '趋势',
+  trendTokens: 'Tokens',
+  trendRequests: '请求',
+  details: '详细数据',
+  tabDaily: '请求明细',
+  tabProvider: '供应商聚合',
+  tabModel: '模型聚合',
+  provider: '供应商',
+  cacheHit: '缓存命中率',
+  cacheHitDash: '\u2014',
+  activity: '活跃度',
+  noData: '暂无数据',
+  loading: '加载中\u2026',
+  inputHint: '含缓存读取/写入',
+  shareOfConsumed: '占真实消耗的 {share}',
+  granularityHour: '按小时',
+  granularityDay: '按天',
+  granularityWeek: '按周',
+  tabConsumption: '消耗分布',
+  tabTrend: '调用趋势',
+  tabRequestDist: '调用次数分布',
+  tabRequestRank: '调用次数排行',
+  tabCacheAnalysis: '缓存命中分析',
+  kpiInputTokens: '总输入 Token',
+  kpiOutputTokens: '总输出 Token',
+  kpiCachedTokens: '缓存命中 Token',
+  kpiCacheHitRate: '整体缓存命中率',
+  chartTokenTotal: 'Token 总量',
+  chartRequests: '请求数',
+  chartTotal: '总计',
+  chartCacheHit: '缓存命中',
+  chartHitRate: '命中率',
+  tableModel: '模型',
+  tableTime: '时间',
+  tableInput: '总输入',
+  tableOutput: '输出',
+  tableCached: '缓存命中',
+  tableHitRate: '命中率',
+  paginationPrev: '上一页',
+  paginationNext: '下一页',
+  paginationInfo: '第 {from}\u2013{to} 条，共 {total} 条',
+  modelFilter: '模型筛选',
+  query: '查询',
+  totalCount: '总计：{count}',
+  weekLabel: '第{week}周',
+  close: '关闭',
+}

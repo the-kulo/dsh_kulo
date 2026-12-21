@@ -13,6 +13,8 @@ import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type { AccountUpdate, AccountDetails } from '@deepseek-ai/dsh-deepseek-account/types'
 import type { OnboardingChange } from './onboarding-contract.ts'
 import type { PlatformBridge } from './PlatformOverlay.tsx'
+import type { DreaminaSnapshot } from './dreamina-snapshot.ts'
+import { dreaminaEn, dreaminaZh, type DreaminaKey } from './dreamina-locales.ts'
 import { ContactConfig, CONTACT_CONFIG_GLOBAL } from '../contact-config.ts'
 import { contactUrl } from './contact-url.ts'
 import { authorizeUrlWithTheme } from './authorize-url.ts'
@@ -39,7 +41,10 @@ export type { AccountKey } from './locales.ts'
 export type { AccountUi, AccountUiState, AccountNotificationsOwnerProps } from './account-ui.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
-  interface LocaleNamespaceMap { 'settings.account': AccountKey }
+  interface LocaleNamespaceMap {
+    'settings.account': AccountKey
+    'settings.dreamina': DreaminaKey
+  }
 }
 
 declare module '@deepseek-ai/cordis' {
@@ -61,6 +66,8 @@ export function apply(ctx: Context): void {
   const desktop = 'dshDesktop' in globalThis
   ctx.effect(() => ctx.locale.register('settings.account', { en, zh, ja, es, fr, de, ru, pt }), 'account: dictionaries')
   const t = ctx.locale.bind('settings.account')
+  const dreaminaT = ctx.locale.bind('settings.dreamina')
+  ctx.effect(() => ctx.locale.register('settings.dreamina', { en: dreaminaEn, zh: dreaminaZh }), 'account: dreamina dictionary')
   const page = globalThis as Partial<Record<typeof CONTACT_CONFIG_GLOBAL, unknown>>
   const config = ContactConfig(page[CONTACT_CONFIG_GLOBAL] ?? {})
   let snapshot: AccountSnapshot = {
@@ -73,6 +80,37 @@ export function apply(ctx: Context): void {
   const publish = (value: AccountSnapshot) => { snapshot = value; for (const listener of listeners) listener() }
   const avatar = new AccountAvatarLoader((value) => { publish({ ...snapshot, avatar: value }) })
   ctx.effect(() => () => { avatar.dispose() }, 'account: profile picture lifetime')
+  // The 即梦 read is independent of the DeepSeek grant: the first account frame
+  // starts one background read whose view the card reuses, and only an explicit
+  // Sync re-runs the local CLI.
+  let dreamina: DreaminaSnapshot = { view: undefined, busy: false }
+  const dreaminaListeners = new Set<() => void>()
+  const publishDreamina = (value: DreaminaSnapshot): void => {
+    dreamina = value
+    for (const listener of dreaminaListeners) listener()
+  }
+  const syncDreamina = async (): Promise<void> => {
+    if (dreamina.busy) return
+    publishDreamina({ ...dreamina, busy: true })
+    try {
+      const result = await ctx.remote.dreaminaAccount.getAccount()
+      publishDreamina({
+        view: result.ok ? result.value : { status: 'unavailable', reason: 'failed', message: null },
+        busy: false,
+      })
+    } catch (_error) {
+      // A transport failure reads like any other failed sync; the card offers Sync again.
+      publishDreamina({ view: { status: 'unavailable', reason: 'failed', message: null }, busy: false })
+    }
+  }
+  /**
+   * Start the background read once; a cached view or an in-flight read stays untouched.
+   * @returns after the read settles, or immediately when one already exists.
+   */
+  const ensureDreamina = async (): Promise<void> => {
+    if (dreamina.view !== undefined || dreamina.busy) return
+    await syncDreamina()
+  }
   /** @param locale - requested language. @returns client metadata with the current timezone. */
   const client = (locale: string) => accountClientMetadata(locale, process.env.DSH_CLIENT_VERSION)
   ctx.provide('accountUi', { getSnapshot: () => snapshot, clientMetadata: client })
@@ -133,9 +171,13 @@ export function apply(ctx: Context): void {
       return stream.dispose()
     }
     void (async () => {
+      let ensured = false
       for await (const frame of stream) {
         // A frame the stream delivered before the revocation is not this grant's to apply.
         if (grant.ended) return
+        // The first frame carries the account state, so the 即梦 read can start
+        // alongside it and be cached before the Settings page opens.
+        if (!ensured) { ensured = true; void ensureDreamina() }
         const credentialsChanged = frame.value.type === 'credentials-changed'
         const view = frame.value.state
         const generationChanged = frame.generation !== accountGeneration
@@ -196,6 +238,9 @@ export function apply(ctx: Context): void {
     subscribeModelSignInRequired: listener => ctx.remote.$on('deepseek-account/model-sign-in-required', listener),
     ...nativePlatform === undefined ? {} : { openPlatformPage: platformPageOpener(refreshAccount) },
     refreshAccount,
+    dreaminaT: key => dreaminaT(key),
+    syncDreamina,
+    ensureDreamina,
     contactUs() {
       // Sample the account, build and environment before awaiting native information, so
       // a profile the read outlasts cannot replace the UID this click reported.
@@ -231,6 +276,10 @@ export function apply(ctx: Context): void {
       account: {
         getSnapshot: () => snapshot,
         subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener) } },
+      },
+      dreamina: {
+        getSnapshot: () => dreamina,
+        subscribe: (listener) => { dreaminaListeners.add(listener); return () => { dreaminaListeners.delete(listener) } },
       },
     },
     async start() {

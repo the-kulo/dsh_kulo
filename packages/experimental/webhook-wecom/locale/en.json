@@ -1,0 +1,6 @@
+{
+    "meta":  {
+                 "description":  "Sends messages to WeCom (企业微信) group webhook bots.",
+                 "title":  "WeCom webhook"
+             }
+}

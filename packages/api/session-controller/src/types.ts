@@ -25,6 +25,11 @@ declare module '@deepseek-ai/dsh-session-projection/types' {
      * it, so a list row would repeat one host-wide fact.
      */
     imageLimits: SessionProjectionSummaryExcluded<ImageAttachmentLimits>
+    /**
+     * Dedicated sidebar zone the Session belongs to, written at creation as a
+     * `session/zone` log record. Null for ordinary Sessions.
+     */
+    zone: PersistedSessionZone | null
   }
 }
 
@@ -150,6 +155,10 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'session/title-invalid': { readonly sessionId: SessionId }
     'session/fork-unavailable': { readonly sessionId: SessionId }
     'session/migration-required': { readonly sessionId: SessionId }
+    /** A live Session has no Agent owner that this Host may dispose, so deletion cannot proceed. */
+    'session/live-agent': { readonly sessionId: SessionId }
+    /** Persistent Session data could not be removed. */
+    'session/delete-failed': { readonly sessionId: SessionId }
     'subagent/not-found': {
       readonly parentSessionId: SessionId
       readonly childSessionId: SessionId
@@ -207,16 +216,54 @@ export interface SessionSearchValue {
   readonly hasMore: boolean
 }
 
+/** Dedicated sidebar zone a Session may be created into. */
+export type SessionZone = 'quick-qa'
+
+/**
+ * Zone value a committed `session/zone` record may carry. `secure` is retired
+ * and nothing creates it; it stays readable so an already-committed log opens.
+ */
+export type PersistedSessionZone = SessionZone | 'secure'
+
+/**
+ * Zone-owned agent preset defaults. A create that names a zone and omits
+ * `agentPreset` runs that zone's preset, so a zone can carry the composition it
+ * implies; an explicit `agentPreset` still wins.
+ */
+export interface ZonePresetPolicy {
+  /**
+   * Preset a quick-qa Session runs when the request names no preset. Omission
+   * leaves the quick-qa zone on the deployment default.
+   */
+  readonly quickQaPreset?: string
+}
+
 /** Request for a Session for a new conversation. */
 export interface SessionCreateRequest {
-  /** Workspace the Session joins; exclusive with `cwd`. */
+  /** Workspace the Session joins; exclusive with `cwd` and `quick`. */
   readonly workspaceId?: WorkspaceId
-  /** Directory the Session owns when no Workspace is named. */
+  /** Directory the Session owns when neither a Workspace nor `quick` is named. */
   readonly cwd?: string
+  /**
+   * Quick-answer placement: the Host assigns the creating zone's directory as
+   * durable metadata, never attaches the Session to a Workspace, and never
+   * reuses a Workspace-listed Session.
+   */
+  readonly quick?: boolean
   /** Blank Session to reuse while it is reusable, or the identity of a new Session when none is stored under it. */
   readonly sessionId?: SessionId
-  /** Preset the Session runs, replacing a reused Session's recorded preset; the configured default when omitted. */
+  /**
+   * Preset the Session runs, replacing a reused Session's recorded preset.
+   * Omission resolves the zone's configured preset when the request names a
+   * zone, otherwise the deployment default.
+   */
   readonly agentPreset?: string
+  /**
+   * Dedicated sidebar zone the Session joins, orthogonal to `agentPreset`.
+   * A quick-qa Session requires `quick: true`, never joins a Workspace, and
+   * uses the zone's own project directory as its durable cwd.
+   */
+  readonly zone?: SessionZone
 }
 
 /** Session creation response value. */
@@ -225,6 +272,10 @@ export interface SessionCreateValue {
   readonly sessionId: SessionId
   /** Preset the Session runs, when the deployment composes a preset roster. */
   readonly agentPreset?: string
+  /** Dedicated sidebar zone the Session was created into, when requested. */
+  readonly zone?: SessionZone
+  /** Workspace the Session is listed in, or null when none lists it. */
+  readonly workspaceId: WorkspaceId | null
 }
 
 /** Session model-selection request. */
@@ -316,6 +367,11 @@ export interface SessionCancelRequest {
 export interface SessionCancelValue {
   readonly accepted: true
 }
+
+/** Session deletion request. */
+export interface SessionDeleteRequest { readonly sessionId: SessionId }
+/** Receipt after persistent Session data is removed. */
+export interface SessionDeleteValue { readonly removed: true }
 
 /** Client-minted prompt identity used to reconcile optimistic and durable messages. */
 export type SessionRequestId = Branded<'session-request-id'>

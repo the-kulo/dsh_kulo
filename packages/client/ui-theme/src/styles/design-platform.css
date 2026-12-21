@@ -84,6 +84,7 @@ body {
   --dsw-static-red-600-a08: rgb(236 19 19 / 8%);
   --dsw-static-red-900: rgb(87, 12, 12);
   --dsw-static-violet-400: rgb(167, 139, 250);
+  --dsw-static-violet-500: rgb(145, 78, 246);
   --dsw-static-violet-600: rgb(124, 58, 237);
 }
 
@@ -170,6 +171,7 @@ body[data-ds-dark-theme] {
   --dsw-static-red-600-a08: rgb(236 19 19 / 8%);
   --dsw-static-red-900: rgb(87, 12, 12);
   --dsw-static-violet-400: rgb(167, 139, 250);
+  --dsw-static-violet-500: rgb(145, 78, 246);
   --dsw-static-violet-600: rgb(124, 58, 237);
 }
 
@@ -250,7 +252,7 @@ body {
   --dsw-alias-json-tree-property: #881391;
   --dsw-alias-json-tree-punctuation: #202124;
   --dsw-alias-json-tree-string: #c41a16;
-  --dsw-alias-label-caption: var(--dsw-static-neutral-bluish-400);
+  --dsw-alias-label-caption: var(--dsw-static-neutral-bluish-700);
   --dsw-alias-label-deep-diving: color-mix(in srgb, var(--dsw-static-deepseek-500) 70%, var(--dsw-static-blue-950));
   --dsw-alias-label-deep-diving-shimmer: color-mix(in srgb, var(--dsw-static-deepseek-500) 30%, var(--dsw-static-blue-950));
   --dsw-alias-label-dimmed: var(--dsw-static-neutral-bluish-200);
@@ -262,7 +264,7 @@ body {
   --dsw-alias-label-primary: var(--dsw-static-neutral-bluish-1000);
   --dsw-alias-label-secondary: var(--dsw-static-neutral-bluish-700);
   --dsw-alias-label-shimmer: color-mix(in srgb, var(--dsw-static-neutral-1000) 30%, transparent);
-  --dsw-alias-label-tertiary: var(--dsw-static-neutral-bluish-600);
+  --dsw-alias-label-tertiary: var(--dsw-static-neutral-bluish-700);
   --dsw-alias-menu-icon: var(--dsw-static-neutral-bluish-800);
   --dsw-alias-link: var(--dsw-static-deepseek-500);
   --dsw-alias-markdown-citation: var(--dsw-static-neutral-bluish-100);
@@ -279,6 +281,13 @@ body {
   --dsw-alias-scrollbar-hover-l2: var(--dsw-static-neutral-300);
   --dsw-alias-state-business-primary: var(--dsw-static-deepseek-500);
   --dsw-alias-state-business-tertiary: var(--dsw-static-deepseek-100);
+  /* Reasoning-effort ramp: hue walks blue → violet as the level rises. */
+  --dsw-alias-state-effort-min: var(--dsw-static-deepseek-500);
+  --dsw-alias-state-effort-max: var(--dsw-static-violet-500);
+  --dsw-alias-state-effort-rail: var(--dsw-static-neutral-200);
+  --dsw-alias-state-effort-knob: var(--dsw-alias-button-elevated-fill);
+  --dsw-alias-state-effort-dot: var(--dsw-static-neutral-400);
+  --dsw-alias-state-effort-dot-passed: rgb(255 255 255 / 55%);
   --dsw-alias-code-diff-added: var(--dsw-static-green-500-a08);
   --dsw-alias-code-diff-deleted: var(--dsw-static-red-600-a08);
   --dsw-alias-file-diff-added-bg: rgb(230, 244, 231);
@@ -405,7 +414,7 @@ body[data-ds-dark-theme] {
   --dsw-alias-json-tree-property: #5db0d7;
   --dsw-alias-json-tree-punctuation: #e8eaed;
   --dsw-alias-json-tree-string: #f28b82;
-  --dsw-alias-label-caption: var(--dsw-static-neutral-bluish-600);
+  --dsw-alias-label-caption: var(--dsw-static-neutral-bluish-400);
   --dsw-alias-label-deep-diving: color-mix(in srgb, var(--dsw-static-deepseek-450) 55%, var(--dsw-static-neutral-bluish-400));
   --dsw-alias-label-deep-diving-shimmer: color-mix(in srgb, var(--dsw-static-blue-300) 65%, var(--dsw-static-deepseek-400));
   --dsw-alias-label-dimmed: var(--dsw-static-neutral-bluish-750);
@@ -434,6 +443,12 @@ body[data-ds-dark-theme] {
   --dsw-alias-scrollbar-hover-l2: var(--dsw-static-neutral-550);
   --dsw-alias-state-business-primary: var(--dsw-static-deepseek-400);
   --dsw-alias-state-business-tertiary: var(--dsw-static-deepseek-800);
+  --dsw-alias-state-effort-min: var(--dsw-static-deepseek-400);
+  --dsw-alias-state-effort-max: var(--dsw-static-violet-400);
+  --dsw-alias-state-effort-rail: var(--dsw-static-neutral-bluish-750);
+  --dsw-alias-state-effort-knob: var(--dsw-static-neutral-bluish-100);
+  --dsw-alias-state-effort-dot: var(--dsw-static-neutral-bluish-500);
+  --dsw-alias-state-effort-dot-passed: rgb(255 255 255 / 55%);
   --dsw-alias-code-diff-added: var(--dsw-static-green-500-a12);
   --dsw-alias-code-diff-deleted: var(--dsw-static-red-400-a12);
   --dsw-alias-file-diff-added-bg: rgb(31, 49, 36);

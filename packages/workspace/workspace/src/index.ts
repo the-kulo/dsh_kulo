@@ -18,6 +18,11 @@ import { WorkspaceEntity } from './entity.ts'
 import type { WorkspaceEntityHost } from './entity.ts'
 
 export { WorkspaceMoveInvalidError } from './entity.ts'
+export {
+  WorkspaceGitRemoteInvalidError,
+  WorkspaceGitBranchInvalidError,
+  WorkspaceGitUnboundError,
+} from './entity.ts'
 import { defaultWorkspaceTitle, fullyQualifiedWorkspacePath, realpathNormalize } from './paths.ts'
 import { workspaceDomainSpec } from './spec.ts'
 import type { WorkspaceDomainState, WorkspaceRecord } from './spec.ts'
@@ -25,6 +30,7 @@ import type { SessionActivity, Workspace, WorkspaceId as WorkspaceIdBrand } from
 
 export type {
   SessionActivity, SessionActivityItem, SessionActivityKind, SessionActivityKindMap, Workspace,
+  WorkspaceGitBinding,
 } from './types.ts'
 export { workspaceDomainState, workspaceRecord, workspaceDomainSpec } from './spec.ts'
 export type { WorkspaceDomainState, WorkspaceRecord } from './spec.ts'
@@ -607,6 +613,31 @@ export class WorkspaceRegistry extends Service {
         ...state,
         pinnedSessionIds: state.pinnedSessionIds.filter(id => id !== sessionId),
       })
+    })
+  }
+
+  /**
+   * Remove one deleted Session from every Workspace account and from the registry-global
+   * archive and pin sets. The operation is idempotent and runs after the Session's durable
+   * log was removed; no Session artifact is read or recreated. Failures leave removal
+   * unpublished to the caller and must be resolved before reporting the Session deleted.
+   * @param sessionId - deleted Session identity.
+   * @returns after all accepted Workspace mutations are durable.
+   */
+  async removeSession(sessionId: SessionId): Promise<void> {
+    await this.enqueueOperation(async () => {
+      const state = this.requireState()
+      const archivedSessionIds = state.archivedSessionIds.filter(id => id !== sessionId)
+      const pinnedSessionIds = state.pinnedSessionIds.filter(id => id !== sessionId)
+      if (archivedSessionIds.length !== state.archivedSessionIds.length
+        || pinnedSessionIds.length !== state.pinnedSessionIds.length) {
+        await this.setState({ ...state, archivedSessionIds, pinnedSessionIds })
+      }
+      for (const workspace of this.list()) await workspace.detachSession(sessionId)
+      this.headers.delete(sessionId)
+      this.sessionPaths.delete(sessionId)
+      this.missingSessionPaths.delete(sessionId)
+      this.invalidSessionPaths.delete(sessionId)
     })
   }
 

@@ -164,6 +164,7 @@ export class ModelDirectory {
   private syncInputs(): void {
     if (this.disposed) return
     const catalog = this.catalog.store.getSnapshot()
+    const groups = catalog.value === null ? [] : catalog.value.groups
     const projected = modelSelectionProjection(this.projected.getSnapshot())
     const defaultSelection = this.address() === undefined
       ? catalog.value?.default
@@ -178,7 +179,7 @@ export class ModelDirectory {
         current: catalog.value === null ? null : this.store.getSnapshot().current,
         ...retainedEffort === undefined ? {} : { retainedEffort },
         routable: null,
-        groups: catalog.value?.groups ?? [],
+        groups,
         failures: catalog.value?.failures ?? [],
         status: catalog.status === 'error' ? 'error' : 'loading',
         pending: this.store.getSnapshot().pending,
@@ -193,7 +194,7 @@ export class ModelDirectory {
       current: selection ?? null,
       ...retainedEffort === undefined ? {} : { retainedEffort },
       routable,
-      groups: catalog.value.groups,
+      groups,
       failures: catalog.value.failures,
       status: this.store.getSnapshot().status === 'selecting'
         ? 'selecting'

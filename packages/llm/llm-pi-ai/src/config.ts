@@ -84,14 +84,20 @@ export const DEFAULT_CONTEXT_WINDOW = 1_000_000
 export const DEFAULT_MAX_TOKENS = 128_000
 
 /**
- * Modalities assumed for a model neither configuration nor the catalog
- * declares. Text is the floor every supported protocol certainly carries, so
- * this is the absence of a declaration rather than a guess at the endpoint:
- * nothing can interrogate a gateway for its modalities, and the two wrong
- * answers do not cost the same. Under-claiming refuses the image before it is
- * attached, naming the model. Over-claiming admits one the provider then
- * rejects mid-turn, after the message is durable, leaving the session
- * repeating a request that cannot succeed.
+ * Image-input probes one route sends per catalog refresh unless configured
+ * otherwise. A gateway can list hundreds of chat models, and each probe is a
+ * billable request the deployment did not otherwise ask for; the bound keeps
+ * one refresh's discovery cost predictable while later refreshes consider the
+ * rest.
+ */
+export const DEFAULT_IMAGE_INPUT_PROBE_LIMIT = 20
+
+/**
+ * Modalities assumed before a model neither configuration nor the catalog
+ * declares is probed. Text is the floor every supported protocol certainly
+ * carries. Runtime discovery may promote this fallback after a provider accepts
+ * the fixed image-input probe; an inconclusive probe leaves it unchanged rather
+ * than claiming that a transport or authentication failure proves text-only.
  */
 export const DEFAULT_INPUT: readonly PiAiModality[] = ['text']
 
@@ -164,6 +170,23 @@ export interface PiAiProviderProfile {
    * to answer instead.
    */
   defaultInput?: PiAiModality[]
+  /**
+   * Whether runtime discovery sends one fixed 1x1 Base64 PNG to each newly
+   * discovered model whose endpoint does not declare input modalities. A
+   * successful response adds `image` to the model's runtime capabilities;
+   * failures retain {@link defaultInput} and are retried on a later refresh.
+   * Endpoint-declared modalities, an explicit per-model override, and a
+   * {@link defaultInput} already declaring `image` are never probed or
+   * overridden. Omission enables the probe; `false` disables these model
+   * requests.
+   */
+  imageInputProbe?: boolean
+  /**
+   * Most image-input probes one route sends in one catalog refresh, bounding
+   * billable requests when an endpoint lists many models. Unprobed models keep
+   * {@link defaultInput} and are considered again on the next refresh.
+   */
+  imageInputProbeLimit?: number
   /** Provider request headers, validated against Fetch when the profile resolves; Harness attribution wins reserved names. */
   headers?: Record<string, string>
   /** Provider-neutral pi-ai reasoning level. */
@@ -213,11 +236,20 @@ export interface PiAiProviderProfile {
   requestImageMaxBytes?: number
   /** Provider-owned model-request retry policy; omission uses normal mode with five retries. */
   retryPolicy?: RetryPolicyConfig
+  /**
+   * Whether runtime discovery may interrogate this route's endpoint and add
+   * advertised models to the runtime catalog as an additive overlay. Omission
+   * enables it; `false` keeps the runtime list exactly the configured catalog.
+   * Discovery never writes configuration back and never removes a configured
+   * model, so a curated `models` list may still gain vendor additions unless
+   * this flag is set.
+   */
+  discovery?: boolean
 }
 
 /** Validated profile with its route stamped and every adapter-owned default resolved. */
 export interface ResolvedPiAiProviderProfile
-  extends Omit<PiAiProviderProfile, 'apiKeyEnv' | 'retryPolicy' | 'models' | 'displayName' | 'requestImageMaxBytes'> {
+  extends Omit<PiAiProviderProfile, 'apiKeyEnv' | 'retryPolicy' | 'models' | 'displayName' | 'requestImageMaxBytes' | 'imageInputProbeLimit'> {
   /** Harness route key and the `Models` collection key (the configuration dict key). */
   provider: string
   /** Resolved display name for selectors and configuration surfaces. */
@@ -238,6 +270,8 @@ export interface ResolvedPiAiProviderProfile
   requestImagePixelBudget: number
   /** Configured hard per-image cap in raw encoded bytes, before the request budget is shared. */
   maxImageBytes?: number
+  /** Positive per-refresh image-input probe bound after defaulting. */
+  imageInputProbeLimit: number
   /** Immutable retry policy captured with this provider route. */
   retryPolicy: ResolvedRetryPolicy
   /**
@@ -389,6 +423,8 @@ const profile = z.object({
   defaultContextWindow: z.number().step(1).min(1).default(DEFAULT_CONTEXT_WINDOW),
   defaultMaxTokens: z.number().step(1).min(1).default(DEFAULT_MAX_TOKENS),
   defaultInput: z.array(z.union(MODALITIES)).default([...DEFAULT_INPUT]),
+  imageInputProbe: z.boolean(),
+  imageInputProbeLimit: z.number().step(1).min(1).default(DEFAULT_IMAGE_INPUT_PROBE_LIMIT),
   headers: z.dict(z.string()),
   reasoning: z.union(THINKING_LEVELS),
   thinkingBudgets,
@@ -396,6 +432,7 @@ const profile = z.object({
   transport: z.union(['sse', 'websocket', 'websocket-cached', 'auto']),
   timeoutMs: z.natural(),
   websocketConnectTimeoutMs: z.natural(),
+  discovery: z.boolean(),
   streamIdleTimeoutMs: z.number().min(Number.MIN_VALUE).max(MAX_TIMER_DELAY_MS).default(DEFAULT_STREAM_IDLE_TIMEOUT_MS),
   maxRequestImageBytes: z.number().step(1).min(1).default(DEFAULT_MAX_REQUEST_IMAGE_BYTES),
   maxRequestImages: z.number().step(1).min(1).default(DEFAULT_MAX_REQUEST_IMAGES),
@@ -563,6 +600,10 @@ export function resolveProfiles(
     if (defaultInput.length === 0) {
       throw new Error(`llm-pi-ai: provider "${provider}" defaultInput must name at least one modality`)
     }
+    const imageInputProbeLimit = source.imageInputProbeLimit ?? DEFAULT_IMAGE_INPUT_PROBE_LIMIT
+    if (!Number.isInteger(imageInputProbeLimit) || imageInputProbeLimit <= 0) {
+      throw new Error(`llm-pi-ai: provider "${provider}" imageInputProbeLimit must be a positive integer`)
+    }
     // The route key, not the installed provider's own name: the directory has
     // always shown route keys, and a catalog route must not silently rename
     // itself on every configuration surface just because it gained a profile.
@@ -608,6 +649,7 @@ export function resolveProfiles(
       imageOffloadCountQuantum,
       requestImagePixelBudget,
       requestImageBudgetCount,
+      imageInputProbeLimit,
       retryPolicy: resolveRetryPolicy(retryPolicy, `llm-pi-ai: provider "${provider}" retryPolicy`),
       ...rest.headers === undefined ? {} : { headers: { ...rest.headers } },
       ...rest.thinkingBudgets === undefined ? {} : { thinkingBudgets: { ...rest.thinkingBudgets } },

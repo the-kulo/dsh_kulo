@@ -1,0 +1,89 @@
+/* One sidebar zone under the Workspace browser (quick-qa). Expanded
+   zones share the zones seat height by equal flex grows from a zero basis, so
+   each open body owns an equal slice and scrolls inside it instead of pushing
+   its neighbors out. A collapsed zone keeps only its fixed header. The header
+   matches the Workspace browser's section header: same height, typography,
+   and hover surface, so the three areas read as siblings. */
+
+.root {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.root:not(.expanded) {
+  flex: none;
+}
+
+.header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 4px;
+  margin-bottom: 4px;
+  box-sizing: border-box;
+  border-radius: var(--dsw-radius-md);
+  color: var(--dsw-alias-label-tertiary);
+  transition: background-color 120ms var(--ds-ease-in-out);
+}
+
+@media (hover: hover) {
+  .header:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.chevron {
+  flex: none;
+  color: inherit;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.newButton {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  color: inherit;
+}
+
+.newButton:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .newButton:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.body {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}

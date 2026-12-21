@@ -1,4 +1,4 @@
-/** Source-safe task-board browser registration. */
+/** Source-safe task-board and history-tab browser registration. */
 
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
@@ -11,6 +11,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-model-selection/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { TeamDisableConfirmation, type TeamDisableConfirmationInjected, type TeamDisableRequest } from './TeamDisableConfirmation.tsx'
+import { TeamHistoryView } from './TeamHistoryView.tsx'
 import { TeamModePane, TeamModeToggle, type TeamModePaneInjected } from './TeamModeToggle.tsx'
 import { teamActivities, TeamTaskContent } from './TeamBoard.tsx'
 import { TeamCommandRow } from './TeamCommandRow.tsx'
@@ -106,4 +107,11 @@ export function registerAgentTeamUi(ctx: ClientContext): void {
     key: 'shared-tasks',
     locale: NS,
   }, TeamTaskContent))
+  ctx.slots.inject('conversation.view', () => ctx.slots.register({
+    name: 'conversation.view',
+    id: 'agent-team',
+    order: 20,
+    locale: NS,
+    label: () => t('tab.label'),
+  }, TeamHistoryView))
 }

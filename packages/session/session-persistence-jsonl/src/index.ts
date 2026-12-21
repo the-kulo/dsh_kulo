@@ -666,6 +666,31 @@ export class JsonlSessionPersistence extends SessionPersistence {
     return snapshots
   }
 
+  /**
+   * Remove one stored session and every format generation it owns.
+   * A created-but-unmaterialized session never reached durable storage, so an
+   * absent artifact is the idempotent no-op; an active writer keeps the id.
+   * @param id - the stored session to remove.
+   * @throws {SessionAlreadyOwnedError} when a writer or another deletion owns the id.
+   */
+  override async delete(id: SessionId): Promise<void> {
+    this.tracker.beginDelete(id)
+    try {
+      const snap = await this.stat(id)
+      if (snap === undefined) return
+      const dir = sessionDir(this.root, snap.header.cwd, id)
+      this.coldLogMemo.delete(id)
+      const preparation = this.migrationPreparations.get(id)
+      if (preparation !== undefined) {
+        this.migrationPreparations.delete(id)
+        preparation.controller.abort()
+      }
+      await rm(dir, { recursive: true, force: true })
+    } finally {
+      this.tracker.endDelete(id)
+    }
+  }
+
   // --- handle-facing storage internals (package-private via the handle class below) ---
 
   /** Resolve and read one stored log, refusing loudly when the artifact is absent. */

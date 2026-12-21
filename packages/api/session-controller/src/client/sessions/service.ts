@@ -5,7 +5,8 @@ import { SessionSeq, type SessionId, type SessionOrigin } from '@deepseek-ai/dsh
 import { workspaceTitleOf } from '@deepseek-ai/dsh-util-workspace-path'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import { SESSION_SEARCH_RESULT_LIMIT } from '../../types.ts'
-import type { SessionProjectionSummaryValues } from '@deepseek-ai/dsh-session-projection/types'
+import type { SessionProjectionSummaryValues, SessionProjectionViewValues } from '@deepseek-ai/dsh-session-projection/types'
+import type { SessionZone } from '../../types.ts'
 import {
   createSnapshotStore, notifySubscribers, type ObservableSnapshot, type SnapshotStore,
 } from '@deepseek-ai/dsh-client-store'
@@ -99,6 +100,22 @@ export class SessionForkError extends Error {
     readonly sourceSessionId: SessionId,
   ) {
     super(`session fork failed: ${rpcError.code}: ${rpcError.message}`)
+  }
+}
+
+/** Structured session-delete failure. */
+export class SessionDeleteError extends Error {
+  override readonly name = 'SessionDeleteError'
+
+  /**
+   * @param rpcError - Host business or folded transport error.
+   * @param sessionId - the Session deletion was requested for.
+   */
+  constructor(
+    readonly rpcError: RemoteFailure,
+    readonly sessionId: SessionId,
+  ) {
+    super(`session delete failed: ${rpcError.code}: ${rpcError.message}`)
   }
 }
 
@@ -367,7 +384,7 @@ export class ClientSessions implements ISessions {
    * Read projections without starting migration; retry failed or migration-deferred reads.
    * @param sessionId - Session to inspect without opening its conversation.
    */
-  refreshProjections(sessionId: SessionId): Promise<void> {
+  refreshProjections(sessionId: SessionId): Promise<Readonly<Partial<SessionProjectionViewValues>> | undefined> {
     return this.manager.refreshProjections(sessionId)
   }
 
@@ -449,20 +466,35 @@ export class ClientSessions implements ISessions {
   /**
    * Create a Host Session and publish its catalog row before resolving.
    * Callers retain the returned identity before borrowing its binding.
-   * @param opts - target workspace or directory, an optional blank Session to reuse, and an optional Agent preset.
+   * With `quick`, the Host assigns its default directory without joining or
+   * reusing any Workspace-listed Session.
+   * @param opts - target workspace or directory (or quick placement), an optional blank Session to reuse, an optional Agent preset, and the dedicated sidebar zone.
    * @returns the created or reused session id.
    * @throws {SessionCreateError} with the requested id.
    */
   async create(opts: {
     workspaceId?: WorkspaceId
     cwd?: string
+    quick?: boolean
     sessionId?: SessionId
     agentPreset?: string
+    zone?: SessionZone
   } = {}): Promise<SessionId> {
     const result = await this.manager.create(opts)
     if (!result.ok) throw new SessionCreateError(result.error, opts.sessionId)
     this.projectList()
     return result.value.sessionId
+  }
+
+  /**
+   * Delete a Session permanently through the Host and drop its local row.
+   * @param sessionId - Session to delete.
+   * @throws {SessionDeleteError} with the Session id.
+   */
+  async delete(sessionId: SessionId): Promise<void> {
+    const result = await this.manager.delete(sessionId)
+    if (!result.ok) throw new SessionDeleteError(result.error, sessionId)
+    this.projectList()
   }
 
   /**

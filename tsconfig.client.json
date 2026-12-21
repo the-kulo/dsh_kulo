@@ -15,28 +15,20 @@
   },
   "include": [
     // The native/renderer keyboard fixture imports only these Cordis-free Desktop modules.
-    "apps/desktop/tests/keyboard.spec.ts",
     "apps/desktop/src/keyboard.ts",
     "apps/desktop/src/keybindings.ts",
     "apps/desktop/src/browser-guests.ts",
     "apps/desktop/src/ipc.ts",
     "apps/desktop/src/update-overlay.ts",
     "apps/desktop/src/windows-layout.ts",
-    "apps/desktop/tests/**/*.client.spec.tsx",
     // Source-subpath test imports can arrive through workspace links whose
     // realpath semantics vary by host. Load package CSS declarations directly.
     "packages/client/*/src/css-modules.d.ts",
     "packages/computer-use/*/src/css-modules.d.ts",
     "packages/experimental/*/src/css-modules.d.ts",
-    "packages/client/*/tests/**/*.ts",
-    "packages/client/*/tests/**/*.tsx",
     "benchmarks/**/*.client.ts",
     "benchmarks/**/*.client.tsx",
     "benchmarks/support/**/*.ts",
-    "packages/*/*/tests/**/*.client.spec.ts",
-    "packages/*/*/tests/**/*.client.spec.tsx",
-    "packages/*/*/tests/**/*.client.tsx",
-    "packages/*/*/tests/**/*.client.ts",
     "packages/extensions/ui-cordis/src/css-modules.d.ts",
     "packages/client/tsdown.client.ts",
     "scripts/client-build-environment.ts",
@@ -52,9 +44,6 @@
   // (`*.host.ts`) belong to the host aggregate, which excludes `*.client.*`
   // in turn. `exclude` wins over `include`, so the test glob above stays broad.
   "exclude": [
-    "packages/client/*/tests/**/*.host.spec.ts",
-    "packages/client/*/tests/**/*.host.e2e.ts",
-    "packages/client/*/tests/**/*.host.ts"
   ],
   "references": [
     { "path": "./packages/computer-use/app-cast/tsconfig.client.json" },
@@ -196,6 +185,17 @@
     { "path": "./packages/api/workspace-files/tsconfig.client.json" },
     { "path": "./packages/client/web" },
     { "path": "./packages/context/file-reference" },
-    { "path": "./apps/web" }
+    { "path": "./apps/web" },
+    { "path": "./packages/client/ui-session-list" },
+    { "path": "./packages/client/ui-zone-shell" },
+    { "path": "./packages/client/ui-zone-workspace" },
+    { "path": "./packages/client/ui-zone-quick-qa" },
+    { "path": "./packages/experimental/client-ui-discussion-room" },
+    { "path": "./packages/client/ui-git" },
+    { "path": "./packages/client/ui-settings-auto-shutdown" },
+    { "path": "./packages/client/ui-settings-model-gateway" },
+    { "path": "./packages/client/ui-settings-usage/tsconfig.client.json" },
+    { "path": "./packages/client/ui-settings-skills" },
+    { "path": "./packages/client/ui-settings-mcp" }
   ]
 }

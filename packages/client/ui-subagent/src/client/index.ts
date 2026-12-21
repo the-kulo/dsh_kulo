@@ -1,4 +1,4 @@
-/** Web subagent catalog, navigation, activity reporting, and addressed-session composer owner. */
+/** Web subagent catalog, history view, navigation, activity reporting, and addressed-session composer owner. */
 import { createElement, type ReactNode } from 'react'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { SubagentAddress } from '@deepseek-ai/dsh-subagent/client'
@@ -7,6 +7,7 @@ import type { ComposerChainProps } from '@deepseek-ai/dsh-client-ui-conversation
 import { IconAgentsOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { SubagentHeaderLineage } from './SubagentHeaderLineage.tsx'
 import { subagentActivities, type SubagentCatalogInjected } from './SubagentCatalog.tsx'
+import { SubagentHistoryView } from './SubagentHistoryView.tsx'
 import { SubagentRowActions, type SubagentRowActionsInjected } from './SubagentRowActions.tsx'
 import {
   SubagentReadOnlyComposer, type SubagentReadOnlyMatch,
@@ -31,6 +32,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
 
 export type { SubagentCatalogInjected } from './SubagentCatalog.tsx'
 export type { SubagentHeaderLineageProps } from './SubagentHeaderLineage.tsx'
+export type { SubagentHistoryViewProps } from './SubagentHistoryView.tsx'
 export type { SubagentRowActionsInjected, SubagentRowActionsProps } from './SubagentRowActions.tsx'
 export type {
   SubagentReadOnlyComposerProps, SubagentReadOnlyMatch,
@@ -180,4 +182,11 @@ export function apply(ctx: ClientContext): void {
       select: selectReadOnlySubagent,
     }, SubagentReadOnlyComposer),
   )
+  ctx.slots.inject('conversation.view', () => ctx.slots.register({
+    name: 'conversation.view',
+    id: 'subagent',
+    order: 30,
+    locale: NS,
+    label: () => t('tab.label'),
+  }, SubagentHistoryView))
 }

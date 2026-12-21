@@ -1,0 +1,139 @@
+# 跟进记录（PENDING）
+
+本文件是**专门的跟进清单**，记录测试/排查中发现、但本轮**尚未修改**的项，按项目结构分区。
+每条含：位置、问题、证据。CSS Modules 的哈希类名只能定位到包，标 `推断` 的需按语义类名再确认。
+
+- 最后更新：2026-12-21（0.3.0-rc.3 升级）
+- 关联：`tmp/test-reports/SUMMARY.md`（测试总结）、`tmp/test-reports/<domain>/`（各域证据）
+
+## 0.3.0-rc.3 升级待跟进
+
+| 位置 | 问题 | 证据 |
+|---|---|---|
+| `packages/client/ui-settings-models` | 「刷新模型」按钮 / runtime-only 模型提示 UI 未接回（API 层已就绪：`llm.refreshModels`、`operations.refreshModels`、`store.runtimeModels`） | 本轮只恢复上游 `ModelsSection`/`ProviderEditor` |
+| `packages/client/ui-model-selection` | 个人版推理强度滑块未接回 rc3 新 `ModelSelect`（`EffortSlider.tsx` 文件保留，无引用） | model-select 相关旧测试已删两个文件 |
+| `packages/session/session-persistence*` | 会话删除只做 UI + Host 删除接口（停 Agent、移出 workspace、发 removed、客户端删行），磁盘日志/投影缓存不删，重启后回来 | 见 `api/session-controller` README Known Limitations |
+| `packages/client/ui-settings-subagent/tests` | 旧测试（来自上游 rc3）按「默认模型」语义编写，与个人模型池 UI（无 defaultModel/selectDefault）不匹配，未重写 | vitest：controllers/card/apply 多个失败 |
+| `packages/subagent/tool-subagent/tests` | 部分上游测试仍按 rc3 工具注册表旧用法（`tools.restrict()` 需 scoped ctx、重复注册等）编写，未迁移到个人 model-pool/router/orchestration 组合 | vitest：depth-context、list-models、model-selection-settings 等失败 |
+| `packages/client/ui-git/tests/GitSection.spec.tsx` | workspace 选择器宽度断言在 jsdom 下得到空字符串（预期 178px），环境/样式相关 | vitest:99-100 |
+| `apps/cli/tests/profiles/acp/cordis.yml` | `scripts/verify-cordis-config.ts` 对该测试 fixture 报 `root must be a Loader entry array`（升级前上游分支即存在） | 该文件未改动 |
+| `tsconfig.host.json` / `tsconfig.client.json` | 个人分支策略：类型检查聚合排除 tests/benchmarks/snapshots；测试文件保留供 vitest。与上游全量 typecheck 行为不同 | `**/tests/**`、`**/*.spec.ts` 等 exclude 项 |
+| `scripts/gen-tool-catalog.ts` / `scripts/render-benchmark-report.ts` | 因引用测试/benchmark fixture 被排除出 host 类型检查聚合 | 同上 |
+
+## packages/client（产品 UI，全部未改）
+
+| 位置 | 问题 | 证据 |
+|---|---|---|
+| `ui-settings-skills/src/client/SkillsSection.tsx:264-269`（搜索）、`:236-241`（添加仓库） | `forms.placeholderOnlyLabel` major：只有 placeholder，无 `aria-label`/`<label>` | settings step-13 |
+| `ui-settings-models`（`ProviderEditor.tsx` / `ModelsSection.module.css`） | `contrast.insufficient`（`credentialHint`「Env var not detected…」）；`typography.tinyText` 11px（`helpButton`）；`smallTarget` 19×19 | settings step-12 |
+| `ui-settings-general`（`SettingsRoot.tsx` / `.module.css`） | mobile `responsive.offscreenContent`：5 个 `navCell` 在 390px 右缘被裁；`smallTarget` | mobile step-23/24 |
+| `ui-settings-usage`（推断，CSS `WoGYjW`） | `visual-hierarchy.multiplePrimaries`：3 个主按钮 | settings step-14 |
+| `ui-session-list`（`ZoneFrame.tsx` / `zone.module.css`） | mobile `smallTarget`：`railButton` 36×36 等 | mobile 各步 |
+| `ui-sidebar`（`SidebarRoot.tsx` / `.module.css`） | mobile `smallTarget`：`panelRow` 36×36、`iconButton` 36×36 等 | mobile 各步 |
+| `ui-plugin-manager`（`PluginManagerPage.tsx` / `versions.tsx`） | mobile `smallTarget`：`cardTitle` 60×20、`statusTag` 10px 小文本 | mobile step-24 |
+| `ui-primitives`（Button / Switch / Input） | 按钮 28–32px、开关等触达偏小（`_button_1ulci_2`、`_switch_1ik0f`） | mobile/settings 各步 |
+| `ui-git/src/client/settings/GitSection.tsx`（推断，CSS `DfGOCG`） | `typography.tinyText` 11px（`hint`） | settings step-15 |
+| 设置页通用（`AVW0hW_arrow`、`rhDPYa_selector`、`expk-q_close`、`YGMhXa/oF-Gaa/TjItTa_trigger`） | `smallTarget` 20×14 / 71×16 等 | settings step-11、mobile |
+
+> mobile `smallTarget` 共约 70 条，分布在侧栏 / 会话列表 / 设置 / 插件页 / 通用按钮；是否属真缺陷需按 `dsh-responsive-ui` 复核。
+
+## packages/experimental/ui-qa（测试工具，未改）
+
+| 位置 | 问题 |
+|---|---|
+| `src/collector.ts:244-252` + `src/analyzers.ts:558-572` | `interaction.focusSuppressed` 18 条 major 疑似误报：只查 `outline:none/0`，不查 `box-shadow` 替代焦点环（例：`packages/client/ui-deliverables/src/client/Deliverables.module.css:15`） |
+| `src/collector.ts:260` | `snapshot.viewport` 用 `window.innerWidth`，记布局视口（1560×3376）而非请求视口（390×844）；影响 `analyzers.ts:244` 的触达阈值与 `:518` 的离屏判定 |
+| `container/scenarios/desktop.json` | 未关「Get started」弹窗 → `03-plugins` 快照带遮挡 |
+| `container/scenarios/settings.json` | `Account` 导航不存在 → `clickText` 落空，`17-settings-account` 实为 Model gateway 页 |
+| `container/scenarios/mobile.json` | `clickText "Plugins"` 未真正导航（抽屉，命中隐藏元素）→ `24` 与 `23` 截图字节相同 |
+| 场景语言 | 英文 `clickText` 在 zh-CN locale 全落空（留证 `tmp/test-reports/client-ui/desktop-as-is-zh/`） |
+
+## packages/api/git-controller + packages/git/git（未改）
+
+- 隔离实例启动告警：`git-controller (@deepseek-ai/dsh-api-git-controller): pending (waiting for service: git)`，Git 设置页功能未验证。
+
+## python（未改）
+
+| 位置 | 问题 |
+|---|---|
+| `python/sdk/src/deepseek_harness/client.py:584` | `_default_launch_args` 直接 exec `dsh_bin`（`.js`），无 node 包装 / Windows 分支 → `test_account_provider_signout_snapshot` `WinError 193` |
+| `python/sdk-runtime/src/deepseek_harness_runtime/_resources.py:47` | 对非 win32 目标校验 `S_IXUSR`，Windows 构造不出 → `test_runtime_resolution` 5 个失败 |
+| `python/sdk/tests/test_macos_deployment_target.py`、`test_office_render.py` | 依赖已回取（见下），现可收集/通过 |
+
+## 环境 / 机器（非仓库，未改）
+
+- 工作区 **Low integrity 标签**（DSH 沙箱 `workspace-write` 常驻残留）→ `build:web` 的 esbuild `Access is denied`。详见 `tmp/test-reports/SUMMARY.md` 第 6 节。
+
+## 本轮已处理（对比）
+
+- 删除 3 个 `pytest-of-gly` 噪声提交（备份 `backup/pytest-noise-cleanup-20261202`）。
+- 从 `a30467e608` 回取 4 个缺失文件 + 依赖（`scripts/build-python-release.py`、`scripts/fixtures/` 23 文件），已提交为 `2803d6c549` / `35d61ee7be` / `cc899d270f`。
+- Python SDK：8 失败 + 2 收集错误 → 6 失败 + 0 错误 / 10 跳过。
+- `ui-settings-usage` 红门禁：目标会话已修（非本轮）。
+
+## 已修复（2026-12-02，Token 用量页）
+
+- **柱状图与横坐标不对齐**：`UsageConsumptionChart.tsx` / `UsageTrendChart.tsx` 的首尾 x 轴标签用 `textAnchor=start/end` 锚在条形中心，导致视觉上偏移半个字宽。改为一律 `middle`（对齐条形/数据点中心）。已用隔离实例（复制 `DSH_HOME` + 强制 en）截图核对：W45–W49 与条形逐一对齐。
+- **统计很慢**：`packages/client/ui-settings-usage/src/index.ts`。实测全量重读 396 个会话日志（91MB / 107k 事件）≈ **6.9s**；一次含 60 个陈旧会话的刷新 ≈ **2.9s**（并发 8 仅 1.4×，瓶颈是逐文件解压+JSON 解析）。改动：
+  - `summary()` 缓存非空时**立即返回缓存**，刷新放后台（cold cache 仍等待首扫）；
+  - `refresh()` 改为**有界并发（8）** + **逐会话失败隔离**（一个坏会话不拖垮整轮）；
+  - `refreshIfNeeded()` 失败也**消耗刷新窗口**，避免每个 summary 都重扫。
+  - 验证：`tsc -b` exit 0；`packages/client` 13 文件 / 69 用例全过；`build:web` exit 0；`ui-settings-usage` bundle 已重建。
+  - ⚠️ Host 侧改动需**重启 dsh web** 才生效（3080 正在运行，未重启）。
+
+## 已修复（2026-12-02，设置左侧导航）
+
+- **排序**：按主题分组，调整各 `settings.section` 注册项的 `order`：
+  账号(-10) → 通用(0) → 模型(10) → 模型池(15) → 模型网关(20) → 内置插件(30) → 技能(35) → Token 用量(40) → Git(50)。
+  涉及 `ui-settings-subagent` / `ui-settings-model-gateway` / `ui-settings-plugins` / `ui-settings-skills` / `ui-settings-usage` / `ui-git`。
+  随后按用户要求改为**按导航标签的渲染宽度升序**（canvas `measureText`）；用户反馈“从小到大不好看”，
+  已**改回按 `order` 的 curated 顺序**（`账号` 置顶）：
+  账号 → 通用设置 → 模型 → 模型池 → 模型网关 → 内置插件 → 技能 → Token 用量 → Git。
+- **改名**：`ui-settings-account` 的导航标签 `账号与余额` → **`账号`**（`src/client/locales.ts` 的 `nav`，
+  以及 `quotaDescription`、`locales/onboarding.ts` 两处 “设置 → 账号与余额” 文案同步改为 “设置 → 账号”）。
+- **图标**：`ui-settings-general/src/client/SettingsRoot.tsx` 的 `navIcon` 之前只认 5 个 id，其余全部落到设置齿轮（截图里 Skills/Token usage/Git/Model Pool/Model gateway 全是齿轮）。现每个 id 一个语义图标：
+  账号 User、通用 Settings、模型 Data、模型池 Users、模型网关 Globe、内置插件 CordisPlugin、技能 Skill、Token 用量 Gauge、Git Branch。
+- 验证：`build.ts --scope check` 2 passed；`packages/client` 69 用例全过；7 个包 bundle 已重建；隔离实例截图核对（端口 61689，复制 DSH_HOME + 强制 en）——9 行顺序与图标逐一对上。
+- 说明：客户端改动经 `client-hmr`（500ms 轮询 `lib/client.js`）推送，**不用重启 dsh web**。
+
+## 已修复（2026-12-02，侧栏三个 zone 工具行与 header 的「+」错位）
+
+- 现象（用户截图）：zone header 行的「+」与下方工具行（搜索/视图选项/添加…）右缘不齐，工具行整体偏右 4–8px。轻问答 / 工作区 / 安全区三个 zone 都犯。
+- 根因：三个 zone 的 `.sectionHeader` 都用 `margin-right: -4px` 让工具行 bleed 到 zone 边缘，而 accordion header 有 `padding: 0 4px`，其「+」按钮右缘在内容盒右缘，两者差 8px。
+- 改动：
+  - `ui-zone-secure` / `ui-zone-quick-qa`：`.sectionHeader` `margin-right: -4px → 4px`。
+  - `ui-zone-workspace`：`.root:not(.rail) .sectionHeader` 是**死规则**（workspace zone 不渲染自己的 `.root`，祖先是 AccordionSection 的 root），其 `margin-right/margin-top` 从未生效；已把这两个值并入基础 `.sectionHeader`。
+- 验证：`build.ts --scope check` 2 passed；`packages/client` 69 用例全过；三个包 bundle 重建；隔离实例截图逐像素测量——
+  安全区工具行末位图标 249–258 对齐「+」247–260；工作区 247–260 与「+」完全重合；轻问答 248–259 对齐「+」247–260。
+
+## 已修复（2026-12-03，非对话 View 仍显示输入框）
+
+- 现象（用户截图）：切到「轨迹」View 时，底部对话输入框仍然显示。用户要求：只有对话（Chat View）才有输入框。
+- 改动（`ui-conversation`）：
+  - `apply.ts`：每个 Session 一个 active-View 源（`activeViewFor`），在 `activateView`（所有切 View 的唯一入口）里更新；binding 释放时删除；
+    工厂 inject 新增 `hooks.activeView`（无 Session 时用稳定默认源 = `DEFAULT_VIEW_ID`）。
+  - `contract/slots.ts`：`ConversationInjected.hooks` 增加 `activeView: ObservableSnapshot<string>`。
+  - `ConversationContent.tsx`：`useActiveView` 读当前 View，写 `data-conversation-view` 到 composer seat。
+  - `ConversationRoot.module.css`：`.composerSeat[data-conversation-view]:not([data-conversation-view='chat']) { display: none }`
+    （seat 保持挂载，草稿 textarea DOM 不丢；`display:none` 让 `--dsh-composer-height` 归零）。
+- 验证：`tsc -b packages/client/ui-conversation` exit 0；`build.ts --scope check` 2 passed；`packages/client` 69 用例全过；bundle 已重建；
+  隔离实例（复制 `DSH_HOME` + zh + 独立端口）截图：对话 tab 有输入框 → 点「轨迹」后消失 → 点回「对话」又出现（三张截图哈希互不相同，逐张目视确认）。
+
+## 构建顺序坑：client bundle 吃 `lib/types`
+
+- `packages/client/*/tsdown.config.ts` 的入口是 **`lib/types/index.js`**（Host 编译产物），不是 `src`。
+- 所以**只跑 `tsdown --env.DSH_BUILD_FACE client`（或 `pnpm --filter <pkg> run bundle`）而不先刷新 `lib/types`，会把旧产物重新打包**——2026-12-02 18:08 就是这样让设置导航图标退回齿轮的。
+- 正确做法：改完 client 源码先跑 Host 编译（`tsc -b tsconfig.host.json`，或 `pnpm exec tsx scripts/build.ts --scope artifacts` 走完整顺序），再跑 client bundle。
+- 另：`build.ts --scope artifacts` 最后一步 `pnpm run build:web` 在本机会因 esbuild `%TEMP%` ACL 失败并**清空 `apps/web/dist`**；需按 `SUMMARY.md` 第 6 节用工作区本地 `TEMP/TMP` 单独重建 `build:web`。
+
+## 已处理（2026-12-17，安全区整体移除）
+
+- 用户决定：安全区（secure zone）整特性删除，不留兼容开关、不做迁移 UI。
+- 删除的包：`packages/client/ui-zone-secure`、`packages/fs/fs-zones`，以及 `packages/bundle/web-app/presets/secure.patch.yml`。
+- Host：`SessionZone = 'quick-qa'`；`PersistedSessionZone = SessionZone | 'secure'` 只用于读取已提交日志与 `zone` 投影（`liveZone()` 把 legacy `secure` 当普通会话，不授予任何能力）。删除 `secure-zone.ts`、`zones.secureDir` / `ZoneDirectories.secureDir`、`ModelCatalog.secureLocalModels`、`applyZoneBoundary`；fs 的 `FS_ZONE_DENIED`、tool-fs / tool-fs-search / tool-str-replace-editor 的 zone 断言；sandbox / sandbox-policy 的 `excludedRoots`（`danger-full-access` 重新完全无围栏）；ptc-runtime-node 的 excludedRoots 比较。
+- Client：`ZoneId = 'quick-qa' | 'workspace'`；`secureDirs` 契约、4 个 `secureDir*` toast、会话列表 secure folder 的包含判定/分组/行/文案、`ui-zone-workspace` 的隔离提示、`ui-settings-model-gateway` 第 3 个 zone、`ui-agent-preset` secure 预设文案、`ui-model-selection` 的 zone 收窄、`ui-conversation` 的只读 folder chip 全部移除；`slot-catalog.ts` 底部 slot 只剩 `QuickQaPanel`。
+- 配置/网关：base / headless / sdk-minimal / web-app 的 bundle yml 删除 fs-zones 挂载、`excludedRoots`、`zones.secureDir`、`secure:` 配置块；model-gateway `Zone = 'workspace' | 'quick-qa'` 且删除 `localModels`，`gatewayZoneOf` 只认 `quick-qa`（含 legacy `secure` 的其余值落 `workspace`）；`agent-preset-registry` 删除 secure 内置预设；三个 tsconfig 聚合、`PROJECT_STRUCTURE.md`、`pnpm-lock.yaml` 同步。
+- 3080 用的 profile（`~/.dsh/profiles/web/cordis.patch.yml`）已删 8 条 `zone: secure` 路由，其余内容未动；否则重启后 model-gateway 校验失败。
+- 验证：`tsc -b tsconfig.host.json` / `tsc -b tsconfig.client.json` exit 0；session-controller 1/1、model-routing 10/10、`packages/client` 79/79（12 files）；`build:lib:client` 254 个 bundle exit 0（先刷新 host `lib/types`）；`build:web`（工作区本地 `TEMP/TMP`）exit 0，dist 中 `安全区|Secure zone|ui-zone-secure` 0 命中。隔离实例两次（`--port 0`、`--no-open`、独立 `DSH_HOME`+`HOME`+`USERPROFILE`）：空 home（49744）确认侧栏/设置/模型网关只有轻问答与工作区；再用 **3080 profile 的干净拷贝**（50409）确认清理后的 profile 能正常启动、模型网关拓扑只有轻问答/工作区两条链（各 3 个去重模型）、控制台 0 错误，数据只落在临时 home。截图 `tmp/smoke-sidebar-clean.png`、`tmp/smoke-settings.png`、`tmp/smoke-model-gateway.png`；实例、端口、临时 home 均已回收。
+- 遗留：6 个 `node_modules/@deepseek-ai/dsh-fs-zones` 悬空链接要等下次完整 `pnpm install` 清理；`~/.dsh/storages/fs_zones.json` 与 `~/.dsh/sessions/--*zones-secure--` 是孤儿数据，未删；3080 进程仍跑旧 Host 代码（影子效应：前端已重建，刷新页面即可看到两个 zone，Host 侧改动需重启 `dsh web` 生效）。
+- 坑：`vitest` 的路径过滤会同时匹配 `tmp/fork-base/**` 的旧快照（572 个假失败），用 `--dir packages/<group>` 限定；`pnpm install --lockfile-only` 可只清 `pnpm-lock.yaml` 里的已删 importer，不动 `node_modules`；PowerShell 里别用 `$home` 存路径（只读自动变量，赋值静默失败会让 `DSH_HOME`/拷贝目标落到 `C:\Users\gly`，本轮已出现过一次并已清理）。

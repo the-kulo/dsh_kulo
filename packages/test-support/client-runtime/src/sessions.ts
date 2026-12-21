@@ -1,5 +1,6 @@
 /** Test-owned Session Controller faces over declarative fixtures. */
 import type { Context } from '@deepseek-ai/cordis'
+import type { SessionProjectionViewValues } from '@deepseek-ai/dsh-session-projection/types'
 import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import {
   createScope, MutableSessionEventSource, scopeOf, SESSION_SEARCH_RESULT_LIMIT,
@@ -315,7 +316,7 @@ export class TestSessions implements ISessions {
 
   /** Calls observed on the service-level face, newest last. */
   readonly calls: {
-    method: 'create' | 'refreshProjections' | 'refresh' | 'search' | 'fork'
+    method: 'create' | 'refreshProjections' | 'refresh' | 'search' | 'fork' | 'delete'
     args: unknown[]
   }[] = []
 
@@ -644,9 +645,9 @@ export class TestSessions implements ISessions {
   }
 
   /** Record a projection refresh; fixture callers drive snapshots explicitly. */
-  refreshProjections(sessionId: SessionId): Promise<void> {
+  refreshProjections(sessionId: SessionId): Promise<Readonly<Partial<SessionProjectionViewValues>> | undefined> {
     this.calls.push({ method: 'refreshProjections', args: [sessionId] })
-    return Promise.resolve()
+    return Promise.resolve(undefined)
   }
 
   /** Record a list refresh; fixture callers publish list state explicitly. */
@@ -685,6 +686,17 @@ export class TestSessions implements ISessions {
   fork(opts: Parameters<ISessions['fork']>[0]): Promise<SessionId> {
     this.calls.push({ method: 'fork', args: [opts] })
     return Promise.resolve(opts.sessionId)
+  }
+
+  /**
+   * Recorded delete stub: the fixture catalog keeps its rows (UI and Host delete
+   * are covered against the production service; this face only proves the call).
+   * @param sessionId - Session whose deletion was requested.
+   * @returns nothing; the call is recorded for assertions.
+   */
+  delete(sessionId: SessionId): Promise<void> {
+    this.calls.push({ method: 'delete', args: [sessionId] })
+    return Promise.resolve()
   }
 
   /**

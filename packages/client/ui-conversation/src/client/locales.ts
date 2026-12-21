@@ -427,6 +427,8 @@ export const zh = {
   'terminal.expandRest': '… 其余 {n} 行',
   'terminal.sendInput': '（发送输入）',
   'terminal.session': '终端 {sessionId}',
+  // Personal fork additions.
+  'image.quickQaOnly': '轻问答只能添加图片',
 } satisfies Record<string, string>
 
 /** The conversation namespace key union. */
@@ -854,6 +856,8 @@ export const en = {
   // aligned with these English values.
   'terminal.sendInput': '(send input)',
   'terminal.session': 'Terminal {sessionId}',
+  // Personal fork additions.
+  'image.quickQaOnly': 'Quick answers accepts images only',
 } satisfies Record<ConversationKey, string>
 
 /** Japanese copy, checked against the English keys. */
@@ -1276,6 +1280,8 @@ export const ja = {
   'terminal.expandRest': '… 残り{n}行',
   'terminal.sendInput': '(入力を送信)',
   'terminal.session': 'ターミナル {sessionId}',
+  // Personal fork additions.
+  'image.quickQaOnly': 'Quick answers accepts images only',
 } satisfies Record<keyof typeof en, string>
 
 /** Spanish dictionary, checked against the English keys. */
@@ -1700,6 +1706,8 @@ export const es = {
   'detail.schedule.active': 'Habilitado',
   'detail.schedule.paused': 'Pausada',
   'detail.schedule.ended': 'Finalizada',
+  // Personal fork additions.
+  'image.quickQaOnly': 'Quick answers accepts images only',
 } satisfies Record<keyof typeof en, string>
 
 /** French dictionary, checked against the English keys. */
@@ -2124,6 +2132,8 @@ export const fr = {
   'detail.schedule.active': 'Activé',
   'detail.schedule.paused': 'Suspendue',
   'detail.schedule.ended': 'Terminée',
+  // Personal fork additions.
+  'image.quickQaOnly': 'Quick answers accepts images only',
 } satisfies Record<keyof typeof en, string>
 
 /** German dictionary, checked against the English keys. */
@@ -2548,6 +2558,8 @@ export const de = {
   'detail.schedule.active': 'Aktiviert',
   'detail.schedule.paused': 'Pausiert',
   'detail.schedule.ended': 'Beendet',
+  // Personal fork additions.
+  'image.quickQaOnly': 'Quick answers accepts images only',
 } satisfies Record<keyof typeof en, string>
 
 /** Russian dictionary, checked against the English keys. */
@@ -2972,6 +2984,8 @@ export const ru = {
   'detail.schedule.active': 'Включено',
   'detail.schedule.paused': 'Приостановлена',
   'detail.schedule.ended': 'Завершена',
+  // Personal fork additions.
+  'image.quickQaOnly': 'Quick answers accepts images only',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */
@@ -3396,4 +3410,6 @@ export const pt = {
   'detail.schedule.active': 'Habilitado',
   'detail.schedule.paused': 'Pausada',
   'detail.schedule.ended': 'Concluída',
+  // Personal fork additions.
+  'image.quickQaOnly': 'Quick answers accepts images only',
 } satisfies Record<keyof typeof en, string>

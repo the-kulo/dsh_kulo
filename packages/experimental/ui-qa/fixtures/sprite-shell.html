@@ -1,0 +1,1012 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sprite shell</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: #ffffff; color: #111111; }
+  .hint { color: #b9b9b9; font-size: 12px; }
+  .go { width: 30px; height: 20px; padding: 0; }
+</style>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="icon-0" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-1" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-2" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-3" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-4" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-5" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-6" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-7" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-8" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-9" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-10" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-11" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-12" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-13" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-14" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-15" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-16" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-17" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-18" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-19" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-20" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-21" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-22" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-23" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-24" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-25" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-26" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-27" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-28" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-29" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-30" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-31" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-32" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-33" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-34" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-35" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-36" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-37" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-38" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-39" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-40" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-41" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-42" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-43" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-44" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-45" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-46" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-47" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-48" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-49" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-50" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-51" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-52" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-53" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-54" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-55" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-56" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-57" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-58" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-59" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-60" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-61" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-62" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-63" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-64" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-65" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-66" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-67" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-68" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-69" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-70" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-71" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-72" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-73" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-74" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-75" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-76" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-77" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-78" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-79" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-80" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-81" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-82" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-83" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-84" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-85" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-86" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-87" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-88" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+  <symbol id="icon-89" viewBox="0 0 16 16">
+  <path d="M0 0h8v8h-8z" fill="currentColor"></path>
+  <path d="M1 1h8v8h-8z" fill="currentColor"></path>
+  <path d="M2 2h8v8h-8z" fill="currentColor"></path>
+  <path d="M3 3h8v8h-8z" fill="currentColor"></path>
+  <path d="M4 4h8v8h-8z" fill="currentColor"></path>
+  <path d="M5 5h8v8h-8z" fill="currentColor"></path>
+  <path d="M6 6h8v8h-8z" fill="currentColor"></path>
+  <path d="M7 7h8v8h-8z" fill="currentColor"></path>
+  <path d="M8 8h8v8h-8z" fill="currentColor"></path>
+  </symbol>
+</svg>
+</head>
+<body>
+<main>
+  <h1 tabindex="0">Signup</h1>
+  <p class="hint">Already have an account? Sign in instead.</p>
+  <input id="email" placeholder="you@example.com">
+  <button class="go" type="button">Go</button>
+</main>
+</body>
+</html>

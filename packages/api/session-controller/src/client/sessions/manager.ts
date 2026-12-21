@@ -7,9 +7,11 @@ import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import type {
   SessionControlBaseline,
   SessionControlFrame,
+  SessionDeleteValue,
   SessionProjectionHints,
   SessionRenameValue,
   SessionSummary,
+  SessionZone,
 } from '../../types.ts'
 import { mergeOrderedBaseline } from '../ordered-baseline.ts'
 import { isRemoteFailure } from '@deepseek-ai/dsh-api-gateway/client'
@@ -71,7 +73,7 @@ export interface SessionProjectionSnapshot {
 }
 
 interface ProjectionInflight {
-  readonly promise: Promise<void>
+  readonly promise: Promise<Readonly<Partial<SessionProjectionViewValues>> | undefined>
   readonly controller: AbortController
 }
 
@@ -335,12 +337,14 @@ export class SessionManager {
   /**
    * Read projections without starting migration; retry failed or migration-deferred reads.
    * @param sessionId - Session to inspect without opening its conversation.
-   * @returns completion of the current or newly started read.
+   * @returns the authoritative values read, or undefined after cancellation; list notification remains batched.
    */
-  refreshProjections(sessionId: SessionId): Promise<void> {
+  refreshProjections(sessionId: SessionId): Promise<Readonly<Partial<SessionProjectionViewValues>> | undefined> {
     const existing = this.projectionInflight.get(sessionId)
     if (existing !== undefined) return existing.promise
-    if (this.projectionLoads.get(sessionId)?.state === 'ready') return Promise.resolve()
+    if (this.projectionLoads.get(sessionId)?.state === 'ready') {
+      return Promise.resolve(this.projectionStore(sessionId).values())
+    }
     const controller = new AbortController()
     const store = this.projectionStore(sessionId)
     const initialValues = store.values()
@@ -349,7 +353,7 @@ export class SessionManager {
     const operation = (async () => {
       try {
         const result = await this.remote.session.projections({ sessionId }, controller.signal)
-        if (controller.signal.aborted) return
+        if (controller.signal.aborted) return undefined
         if (result.ok) {
           const value = result.value
           if (value !== null) {
@@ -375,7 +379,7 @@ export class SessionManager {
           this.projectionLoads.set(sessionId, { state: 'error', error: result.error })
         }
       } catch (error: unknown) {
-        if (controller.signal.aborted) return
+        if (controller.signal.aborted) return undefined
         if (!isRemoteFailure(error)) throw error
         this.projectionLoads.set(sessionId, { state: 'error', error })
       } finally {
@@ -384,6 +388,7 @@ export class SessionManager {
           this.notifier.markDirty()
         }
       }
+      return store.values()
     })()
     this.projectionInflight.set(sessionId, { promise: operation, controller })
     return operation
@@ -485,24 +490,31 @@ export class SessionManager {
    * Contract session.create; on success merge into summaries immediately (no
    * wait for the next refresh). A created session is blank by definition
    * (entity birth precedes the first message).
-   * @param opts - target workspace or working directory, an optional blank Session to reuse, and an optional Agent preset.
+   * @param opts - target workspace or working directory (or quick placement), an optional blank Session to reuse, an optional Agent preset, and the dedicated sidebar zone.
    * @returns the create result, naming the Session the Host created or reused.
   */
   async create(
     opts: {
       workspaceId?: WorkspaceId
       cwd?: string
+      quick?: boolean
       sessionId?: SessionId
       agentPreset?: string
+      zone?: SessionZone
     } = {},
-  ): Promise<RemoteResult<{ sessionId: SessionId }>> {
+  ): Promise<RemoteResult<{ sessionId: SessionId; workspaceId: WorkspaceId | null }>> {
     const shared = {
       ...(opts.sessionId === undefined ? {} : { sessionId: opts.sessionId }),
       ...(opts.agentPreset === undefined ? {} : { agentPreset: opts.agentPreset }),
+      ...(opts.zone === undefined ? {} : { zone: opts.zone }),
     }
     const payload = opts.workspaceId !== undefined
       ? { workspaceId: opts.workspaceId, ...shared }
-      : { ...(opts.cwd === undefined ? {} : { cwd: opts.cwd }), ...shared }
+      : {
+        ...(opts.cwd === undefined ? {} : { cwd: opts.cwd }),
+        ...(opts.quick === undefined ? {} : { quick: opts.quick }),
+        ...shared,
+      }
     const result = await this.remote.session.create(payload)
     if (result.ok) {
       this.recordMutation({ kind: 'placeholder', summary: { agentAvailable: true,
@@ -569,6 +581,19 @@ export class SessionManager {
     const result = await this.remote.session.rename({ sessionId, title })
     if (result.ok) {
       this.projectionStore(sessionId).apply('title', result.value.title, SessionSeq(result.value.seq))
+    }
+    return result
+  }
+
+  /**
+   * Delete one Session on the Host and remove its local summary after acceptance.
+   * @param sessionId - ordinary Session to delete.
+   * @returns the Host deletion result.
+   */
+  async delete(sessionId: SessionId): Promise<RemoteResult<SessionDeleteValue>> {
+    const result = await this.remote.session.delete({ sessionId })
+    if (result.ok) {
+      this.recordMutation({ kind: 'remove', sessionId })
     }
     return result
   }

@@ -231,6 +231,24 @@ export abstract class SessionPersistence extends Service {
    * @returns one snapshot per stored session.
    */
   abstract list(options?: SessionPersistenceListOptions): Promise<readonly SessionPersistenceSnapshot[]>
+
+  /**
+   * Remove one stored Session and every generation owned by the backend.
+   * Deleting an absent Session is an idempotent no-op. Write opens and creates
+   * racing the deletion reject rather than publishing a replacement; read
+   * handles have no ownership guarantee after removal.
+   *
+   * Backends whose durable format cannot remove a Session keep this default,
+   * which rejects: a caller that reports "deleted" must never publish a
+   * removal the storage did not perform.
+   * @param id - stored Session to remove.
+   * @returns resolution after the backend has removed durable state.
+   * @throws {SessionAlreadyOwnedError} when a writer owns the Session or deletion is already running.
+   * @throws {Error} when this backend cannot delete stored Sessions.
+   */
+  async delete(id: SessionId): Promise<void> {
+    throw new Error(`session persistence backend "${this.constructor.name}" cannot delete stored Session "${id}"`)
+  }
 }
 
 export default SessionPersistence

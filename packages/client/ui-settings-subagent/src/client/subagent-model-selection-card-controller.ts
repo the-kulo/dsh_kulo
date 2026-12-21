@@ -1,4 +1,4 @@
-/** Staged editor for the Host-owned subagent default route and model allowlist. */
+/** Staged editor for the Host-owned subagent model allowlist. */
 
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { ModelProviderGroup } from '@deepseek-ai/dsh-api-settings-controller/types'
@@ -14,14 +14,75 @@ export interface AllowedSubagentModel {
   model: string
 }
 
+/** Work natures a model may serve; mirrors the Host model-pool vocabulary. */
+export const MODEL_WORK_NATURES = ['code', 'test', 'research', 'discussion', 'sensitive', 'simple'] as const
+
+/** One work nature. */
+export type ModelWorkNature = typeof MODEL_WORK_NATURES[number]
+
+/** Work natures, declared cost/speed, and automatic availability for one exact route. */
+export interface ModelCapabilityTag {
+  provider: string
+  model: string
+  /** Intelligence level 1–5; higher wins first. */
+  level: 1 | 2 | 3 | 4 | 5
+  /** Work natures this model serves; automatic routing filters on this list. */
+  natures: ModelWorkNature[]
+  /** Accepted input modalities; default text-only. */
+  inputModalities: ('text' | 'image')[]
+  autoSelectable: boolean
+  /** Explicit precedence among same-specialty candidates; higher wins, defaults to 0. */
+  priority?: number | undefined
+  /** Declared relative price tier; undeclared sorts after every declared tier. */
+  cost?: 'free' | 'low' | 'standard' | 'high' | undefined
+  /** Declared relative speed tier; undeclared sorts after every declared tier. */
+  speed?: 'fast' | 'balanced' | 'slow' | undefined
+  /** Declared context window; undeclared means the live directory value. */
+  contextWindow?: number | undefined
+  /** Concurrency pool a fan-out spreads across; undeclared uses the provider id. */
+  pool?: string | undefined
+}
+
+/** Aggregated seven-day requests and tokens for one exact route. */
+export interface ModelUsageSummary {
+  requests: number
+  totalTokens: number
+}
+
+/** Daily provider/model usage rows read from the Host usage dashboard. */
+interface UsageDayLike {
+  providers: readonly {
+    models: readonly {
+      provider: string
+      model: string
+      requests: number
+      totalTokens: number
+    }[]
+  }[]
+}
+
+/** Optional loader for the usage dashboard; undefined when the Remote is not mounted. */
+export type ModelUsageLoader = () => Promise<readonly UsageDayLike[]>
+
+/** Inclusive Asia/Shanghai YYYY-MM-DD range ending today, spanning `days` days. */
+export function shanghaiRangeDays(days: number): { from: string; to: string } {
+  const day = 24 * 60 * 60 * 1000
+  const format = (time: number): string =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(time)
+  const to = format(Date.now())
+  return { from: format(new Date(`${to}T00:00:00+08:00`).getTime() - (days - 1) * day), to }
+}
+
 /** Settings fields stored for subagent model selection. */
 export interface SubagentModelSelectionSettings {
-  /** Whether model-facing child route selection is authorized; each delegation reads the saved value. */
+  /** Whether model-facing child route selection applies to new Sessions. */
   enabled: boolean
   /** Exact child routes offered to newly composed top-level Sessions. */
   allowedModels: AllowedSubagentModel[]
-  /** Route for children started without route fields; omission inherits the parent route. */
-  defaultModel?: AllowedSubagentModel
+  /** Whether automatic model assignment by task category is active. */
+  autoSelect: boolean
+  /** Provider/model entries with work-nature metadata that auto-selection resolves against. */
+  modelCapabilities: ModelCapabilityTag[]
 }
 
 /** One catalog row joined with a stored route that may no longer be advertised. */
@@ -36,24 +97,29 @@ export interface SubagentModelCandidate extends AllowedSubagentModel {
   available: boolean
   /** Whether the current draft authorizes this route. */
   selected: boolean
+  /** Configured specialty and automatic availability; absence keeps the route manual-only. */
+  capability?: ModelCapabilityTag
 }
 
 /** State rendered by the staged allowlist card. */
 export interface SubagentModelSelectionCardState extends SettingsFormShell {
   /** Whether the draft enables model-facing child route selection. */
   enabled: boolean
-  /** Live catalog joined with stored routes. */
+  /** Live catalog joined with stored routes and capability metadata. */
   candidates: readonly SubagentModelCandidate[]
-  /** Live catalog joined with the stored default route; `selected` marks the draft default. */
-  defaultCandidates: readonly SubagentModelCandidate[]
-  /** Key of the draft default route, or undefined to inherit the parent route. */
-  defaultKey: string | undefined
   /** Adapter-directory request state. */
   catalogStatus: 'idle' | 'loading' | 'ready' | 'error'
   /** Whether any provider-local catalog request failed. */
   catalogPartial: boolean
   /** Whether a newer Host revision invalidated the current draft. */
   conflicted: boolean
+  /** Whether automatic model assignment by capabilities is active. */
+  autoSelect: boolean
+  /**
+   * Seven-day usage per route, or null while loading or when loading failed.
+   * Undefined means the Host usage dashboard is not mounted; the row is hidden.
+   */
+  usage: ReadonlyMap<string, ModelUsageSummary> | null | undefined
 }
 
 /** Registration-side face for the subagent model-selection card. */
@@ -62,17 +128,35 @@ export interface SubagentModelSelectionCardFace {
     /** Card snapshot bound by the renderer as useSubagentModelSelectionCard. */
     subagentModelSelectionCard: SnapshotStore<SubagentModelSelectionCardState>
   }
-  /** Stage the enabled state. */
+  /** Stage the enabled state; enabling also loads the adapter directory. */
   toggleEnabled: () => void
   /** Stage one exact route as allowed or denied. */
   toggleModel: (key: string) => void
-  /** Stage the default route by candidate key, or undefined to inherit the parent route. */
-  selectDefault: (key: string | undefined) => void
+  /** Stage whether automatic model selection by work nature is active. */
+  toggleAutoSelect: () => void
+  /** Stage whether one allowed route is available for automatic selection. */
+  toggleAutoSelectable: (key: string) => void
+  /** Replace the work natures for one allowed route. */
+  setCapabilityNatures: (key: string, natures: readonly ModelWorkNature[]) => void
+  /** Replace the routing priority for one allowed route. */
+  setCapabilityPriority: (key: string, priority: string) => void
+  /** Replace the intelligence level (1–5) for one allowed route. */
+  setCapabilityLevel: (key: string, level: string) => void
+  /** Replace the declared context window; empty undeclares it. */
+  setCapabilityContextWindow: (key: string, contextWindow: string) => void
+  /** Replace the accepted input modalities. */
+  setCapabilityModalities: (key: string, modalities: readonly string[]) => void
+  /** Replace the declared price tier; an empty value undeclares it. */
+  setCapabilityCost: (key: string, cost: string) => void
+  /** Replace the declared speed tier; an empty value undeclares it. */
+  setCapabilitySpeed: (key: string, speed: string) => void
+  /** Replace the concurrency pool; an empty value undeclares it. */
+  setCapabilityPool: (key: string, pool: string) => void
   /** Retry the adapter directory. */
   retryCatalog: () => void
-  /** Persist the switch and exact routes as one revision-fenced mutation. */
+  /** Persist the switch, routes, and capability metadata as one revision-fenced mutation. */
   save: () => void
-  /** Drop the staged enabled state and route choices. */
+  /** Drop every staged model-selection field. */
   discard: () => void
 }
 
@@ -90,17 +174,21 @@ export function subagentModelKey(route: AllowedSubagentModel): string {
  * @param groups - Current model directory grouped by provider.
  * @param stored - Routes in the effective settings value.
  * @param selected - Opaque route keys selected in the current draft.
+ * @param capabilities - Configured specialty and automatic-availability metadata.
  * @returns Candidate rows for the card.
  */
 export function subagentModelCandidates(
   groups: readonly ModelProviderGroup[],
   stored: readonly AllowedSubagentModel[],
   selected: ReadonlySet<string>,
+  capabilities: readonly ModelCapabilityTag[] = [],
 ): SubagentModelCandidate[] {
   const storedByKey = new Map(stored.map(route => [subagentModelKey(route), route]))
+  const capabilityByKey = new Map(capabilities.map(capability => [subagentModelKey(capability), capability]))
   const candidates = groups.flatMap(group => group.models.map((model): SubagentModelCandidate => {
     const route = { provider: group.id, model: model.id }
     const key = subagentModelKey(route)
+    const capability = capabilityByKey.get(key)
     storedByKey.delete(key)
     return {
       ...route,
@@ -109,10 +197,12 @@ export function subagentModelCandidates(
       modelName: model.name,
       available: true,
       selected: selected.has(key),
+      ...capability === undefined ? {} : { capability },
     }
   }))
   for (const route of storedByKey.values()) {
     const key = subagentModelKey(route)
+    const capability = capabilityByKey.get(key)
     candidates.push({
       ...route,
       key,
@@ -120,21 +210,39 @@ export function subagentModelCandidates(
       modelName: route.model,
       available: false,
       selected: selected.has(key),
+      ...capability === undefined ? {} : { capability },
     })
   }
   return candidates
-}
-
-function sameDefault(left: AllowedSubagentModel | undefined, right: AllowedSubagentModel | undefined): boolean {
-  return left === undefined || right === undefined
-    ? left === right
-    : subagentModelKey(left) === subagentModelKey(right)
 }
 
 function sameRoutes(left: readonly AllowedSubagentModel[], right: readonly AllowedSubagentModel[]): boolean {
   if (left.length !== right.length) return false
   const rightKeys = new Set(right.map(subagentModelKey))
   return left.every(route => rightKeys.has(subagentModelKey(route)))
+}
+
+function sameCapabilities(left: readonly ModelCapabilityTag[], right: readonly ModelCapabilityTag[]): boolean {
+  if (left.length !== right.length) return false
+  const capabilityKey = (cap: ModelCapabilityTag): string =>
+    `${cap.provider}\0${cap.model}\0${cap.natures.join(',')}\0${cap.autoSelectable}`
+    + `\0${String(cap.priority)}\0${String(cap.cost)}\0${String(cap.speed)}\0${String(cap.pool)}`
+  const rightKeys = new Set(right.map(capabilityKey))
+  return left.every(cap => rightKeys.has(capabilityKey(cap)))
+}
+
+/** Normalize a declared cost tier edit; an empty string undeclares it. */
+function parseCapabilityCost(value: string): ModelCapabilityTag['cost'] | undefined {
+  return value === 'free' || value === 'low' || value === 'standard' || value === 'high'
+    ? value
+    : undefined
+}
+
+/** Normalize a declared speed tier edit; an empty string undeclares it. */
+function parseCapabilitySpeed(value: string): ModelCapabilityTag['speed'] | undefined {
+  return value === 'fast' || value === 'balanced' || value === 'slow'
+    ? value
+    : undefined
 }
 
 /** Bridges one configuration form and the live adapter directory onto a staged card. */
@@ -144,7 +252,8 @@ export class SubagentModelSelectionCardController {
   private catalogStatus: SubagentModelSelectionCardState['catalogStatus'] = 'idle'
   private draftEnabled: boolean | undefined
   private draftRoutes: Map<string, AllowedSubagentModel> | undefined
-  private draftDefault: AllowedSubagentModel | undefined
+  private draftAutoSelect: boolean | undefined
+  private draftModelCapabilities: Map<string, ModelCapabilityTag> | undefined
   private draftRevision: number | undefined
   private saving = false
   private failed = false
@@ -152,12 +261,16 @@ export class SubagentModelSelectionCardController {
   private disposed = false
   private saveGeneration = 0
   private catalogGeneration = 0
+  private usage: ReadonlyMap<string, ModelUsageSummary> | null = null
+  private usageGeneration = 0
+  private usageLoading = false
   private readonly store: SnapshotStore<SubagentModelSelectionCardState>
   private readonly unsubscribe: () => void
+  private loadUsage: ModelUsageLoader | undefined
 
   /**
    * @param scope - bound `subagent-model-selection` configuration form.
-   * @param ctx - the card plugin's context, whose `remote.models` namespace
+   * @param ctx - the card plugin's context, whose `remote.session` namespace
    * answers the Host model catalog.
    */
   constructor(
@@ -168,13 +281,29 @@ export class SubagentModelSelectionCardController {
     this.unsubscribe = scope.subscribe(() => {
       if (!this.saving && this.draftRoutes !== undefined
         && this.scope.getSnapshot().revision !== this.draftRevision) {
-        if (this.matchesHost()) this.clearDraft()
+        if (this.currentEnabled() === this.enabled()
+          && sameRoutes(this.currentRoutes(), this.desiredRoutes())
+          && this.currentAutoSelect() === this.autoSelectEnabled()
+          && sameCapabilities(this.currentCapabilities(), this.desiredCapabilities())) this.clearDraft()
         else this.conflicted = true
       }
-      if (this.catalogWanted()) void this.loadCatalog()
+      if (this.enabled() && this.catalogStatus === 'idle') void this.loadCatalog()
       this.publish()
     })
-    if (this.catalogWanted()) void this.loadCatalog()
+    if (this.enabled() && this.catalogStatus === 'idle') void this.loadCatalog()
+    // Usage is only meaningful for a pool that can auto-select; loading it
+    // scans the Session store, so a disabled pool defers that work.
+    if (this.enabled()) void this.refreshUsage()
+  }
+
+  /**
+   * Attach the usage reader once its Remote namespace mounts, then load.
+   * @param loader - reader of the Host usage dashboard.
+   */
+  attachUsageLoader(loader: ModelUsageLoader): void {
+    if (this.disposed) return
+    this.loadUsage = loader
+    void this.refreshUsage()
   }
 
   /** Stop observing settings and suppress late directory/write settlements. */
@@ -182,6 +311,7 @@ export class SubagentModelSelectionCardController {
     this.disposed = true
     this.saveGeneration += 1
     this.catalogGeneration += 1
+    this.usageGeneration += 1
     this.unsubscribe()
   }
 
@@ -194,35 +324,24 @@ export class SubagentModelSelectionCardController {
       hooks: { subagentModelSelectionCard: this.store },
       toggleEnabled: () => { this.toggleEnabled() },
       toggleModel: (key) => { this.toggleModel(key) },
-      selectDefault: (key) => { this.selectDefault(key) },
       retryCatalog: () => { void this.loadCatalog() },
       save: () => { void this.save() },
       discard: () => { this.discard() },
+      toggleAutoSelect: () => { this.toggleAutoSelect() },
+      toggleAutoSelectable: (key) => { this.toggleAutoSelectable(key) },
+      setCapabilityNatures: (key, natures) => { this.setCapabilityNatures(key, natures) },
+      setCapabilityPriority: (key, priority) => { this.setCapabilityPriority(key, priority) },
+      setCapabilityLevel: (key, level) => { this.setCapabilityLevel(key, level) },
+      setCapabilityContextWindow: (key, contextWindow) => { this.setCapabilityContextWindow(key, contextWindow) },
+      setCapabilityModalities: (key, modalities) => { this.setCapabilityModalities(key, modalities) },
+      setCapabilityCost: (key, cost) => { this.setCapabilityCost(key, cost) },
+      setCapabilitySpeed: (key, speed) => { this.setCapabilitySpeed(key, speed) },
+      setCapabilityPool: (key, pool) => { this.setCapabilityPool(key, pool) },
     }
   }
 
   private currentRoutes(): AllowedSubagentModel[] {
     return this.scope.getSnapshot().value?.allowedModels.map(route => ({ ...route })) ?? []
-  }
-
-  private currentDefault(): AllowedSubagentModel | undefined {
-    const route = this.scope.getSnapshot().value?.defaultModel
-    return route === undefined ? undefined : { provider: route.provider, model: route.model }
-  }
-
-  private desiredDefault(): AllowedSubagentModel | undefined {
-    return this.draftRoutes === undefined ? this.currentDefault() : this.draftDefault
-  }
-
-  private matchesHost(): boolean {
-    return this.currentEnabled() === this.enabled()
-      && sameRoutes(this.currentRoutes(), this.desiredRoutes())
-      && sameDefault(this.currentDefault(), this.desiredDefault())
-  }
-
-  /** The default-route choice is always shown, so the catalog loads once the form is ready. */
-  private catalogWanted(): boolean {
-    return this.catalogStatus === 'idle' && this.scope.getSnapshot().status === 'ready'
   }
 
   private currentEnabled(): boolean {
@@ -244,7 +363,13 @@ export class SubagentModelSelectionCardController {
       this.draftRoutes = new Map(
         snapshot.value?.allowedModels.map(route => [subagentModelKey(route), { ...route }]) ?? [],
       )
-      this.draftDefault = this.currentDefault()
+      this.draftAutoSelect = snapshot.value?.autoSelect ?? false
+      this.draftModelCapabilities = new Map(
+        snapshot.value?.modelCapabilities.map(capability => [
+          subagentModelKey(capability),
+          { ...capability, natures: [...capability.natures] },
+        ]) ?? [],
+      )
       this.draftRevision = snapshot.revision
     }
     return this.draftRoutes
@@ -256,16 +381,16 @@ export class SubagentModelSelectionCardController {
     this.beginDraft()
     this.draftEnabled = !this.draftEnabled
     this.failed = false
+    if (this.draftEnabled && this.catalogStatus === 'idle') void this.loadCatalog()
+    if (this.draftEnabled) void this.refreshUsage()
     this.publish()
   }
 
-  private selectDefault(key: string | undefined): void {
+  private toggleAutoSelect(): void {
     const snapshot = this.scope.getSnapshot()
-    if (this.disposed || snapshot.status !== 'ready' || !snapshot.writable || this.saving) return
-    const candidate = key === undefined ? undefined : this.defaultCandidates().find(candidate => candidate.key === key)
-    if (key !== undefined && candidate === undefined) return
+    if (this.disposed || !this.enabled() || snapshot.status !== 'ready' || !snapshot.writable || this.saving) return
     this.beginDraft()
-    this.draftDefault = candidate === undefined ? undefined : { provider: candidate.provider, model: candidate.model }
+    this.draftAutoSelect = !this.draftAutoSelect
     this.failed = false
     this.publish()
   }
@@ -281,10 +406,81 @@ export class SubagentModelSelectionCardController {
     this.publish()
   }
 
+  /** Stage one capability edit; guard checks stay in the calling action. */
+  private editCapability(key: string, edit: (capability: ModelCapabilityTag) => ModelCapabilityTag): void {
+    if (this.disposed || this.saving || !this.scope.getSnapshot().writable) return
+    const candidate = this.candidates().find(candidate => candidate.key === key)
+    const routes = this.beginDraft()
+    if (candidate === undefined || !routes.has(key)) return
+    const current = this.draftModelCapabilities?.get(key)
+    this.draftModelCapabilities?.set(key, edit({
+      ...current === undefined ? {} : current,
+      provider: candidate.provider,
+      model: candidate.model,
+      natures: [...current?.natures ?? []],
+      autoSelectable: current?.autoSelectable ?? true,
+      // Legacy drafts predate the six dimensions; level 3 and text-only are the
+      // historical baseline.
+      level: current?.level ?? 3,
+      inputModalities: [...current?.inputModalities ?? ['text']],
+    }))
+    this.failed = false
+    this.publish()
+  }
+
+  private toggleAutoSelectable(key: string): void {
+    this.editCapability(key, capability => ({ ...capability, autoSelectable: !capability.autoSelectable }))
+  }
+
+  private setCapabilityNatures(key: string, natures: readonly ModelWorkNature[]): void {
+    this.editCapability(key, capability => ({ ...capability, natures: [...natures] }))
+  }
+
+  private setCapabilityPriority(key: string, priority: string): void {
+    if (priority.trim() !== '' && !/^-?\d+$/.test(priority.trim())) return
+    const parsed = priority.trim() === '' ? undefined : Number(priority.trim())
+    if (parsed !== undefined && !Number.isSafeInteger(parsed)) return
+    this.editCapability(key, capability => ({ ...capability, priority: parsed }))
+  }
+
+  private setCapabilityCost(key: string, cost: string): void {
+    this.editCapability(key, capability => ({ ...capability, cost: parseCapabilityCost(cost) }))
+  }
+
+  private setCapabilityLevel(key: string, level: string): void {
+    if (!/^[1-5]$/.test(level)) return
+    this.editCapability(key, capability => ({ ...capability, level: Number(level) as ModelCapabilityTag['level'] }))
+  }
+
+  private setCapabilityContextWindow(key: string, contextWindow: string): void {
+    const trimmed = contextWindow.trim()
+    if (trimmed !== '' && !/^\d+$/.test(trimmed)) return
+    const parsed = trimmed === '' ? undefined : Number(trimmed)
+    if (parsed !== undefined && (!Number.isSafeInteger(parsed) || parsed <= 0)) return
+    this.editCapability(key, capability => ({ ...capability, contextWindow: parsed }))
+  }
+
+  private setCapabilityModalities(key: string, modalities: readonly string[]): void {
+    this.editCapability(key, capability => ({
+      ...capability,
+      inputModalities: modalities.filter(modality => modality === 'text' || modality === 'image'),
+    }))
+  }
+
+  private setCapabilitySpeed(key: string, speed: string): void {
+    this.editCapability(key, capability => ({ ...capability, speed: parseCapabilitySpeed(speed) }))
+  }
+
+  private setCapabilityPool(key: string, pool: string): void {
+    const parsed = pool.trim()
+    this.editCapability(key, capability => ({ ...capability, pool: parsed === '' ? undefined : parsed }))
+  }
+
   private clearDraft(): void {
     this.draftEnabled = undefined
     this.draftRoutes = undefined
-    this.draftDefault = undefined
+    this.draftAutoSelect = undefined
+    this.draftModelCapabilities = undefined
     this.draftRevision = undefined
     this.failed = false
     this.conflicted = false
@@ -299,30 +495,48 @@ export class SubagentModelSelectionCardController {
   private candidates(): SubagentModelCandidate[] {
     const retained = new Map(this.currentRoutes().map(route => [subagentModelKey(route), route]))
     for (const [key, route] of this.draftRoutes ?? []) retained.set(key, route)
-    return subagentModelCandidates(this.catalogGroups, [...retained.values()], this.selected())
-  }
-
-  private defaultCandidates(): SubagentModelCandidate[] {
-    const retained = new Map<string, AllowedSubagentModel>()
-    for (const route of [this.currentDefault(), this.desiredDefault()]) {
-      if (route !== undefined) retained.set(subagentModelKey(route), route)
-    }
-    const desired = this.desiredDefault()
-    return subagentModelCandidates(this.catalogGroups, [...retained.values()],
-      new Set(desired === undefined ? [] : [subagentModelKey(desired)]))
+    return subagentModelCandidates(this.catalogGroups, [...retained.values()], this.selected(), this.desiredCapabilities())
   }
 
   private desiredRoutes(): AllowedSubagentModel[] {
     return [...this.draftRoutes?.values() ?? this.currentRoutes()].map(route => ({ ...route }))
   }
 
+  private currentAutoSelect(): boolean {
+    return this.scope.getSnapshot().value?.autoSelect ?? false
+  }
+
+  private autoSelectEnabled(): boolean {
+    return this.draftAutoSelect ?? this.currentAutoSelect()
+  }
+
+  private currentCapabilities(): ModelCapabilityTag[] {
+    return this.scope.getSnapshot().value?.modelCapabilities.map(capability => ({
+      ...capability,
+      natures: [...capability.natures],
+    })) ?? []
+  }
+
+  private desiredCapabilities(): ModelCapabilityTag[] {
+    if (this.draftModelCapabilities === undefined) return this.currentCapabilities()
+    return [...this.draftModelCapabilities.values()].map(capability => ({
+      ...capability,
+      natures: [...capability.natures],
+    }))
+  }
+
   private async save(): Promise<void> {
     const snapshot = this.scope.getSnapshot()
     const desiredEnabled = this.enabled()
     const desired = this.desiredRoutes()
-    const desiredDefault = this.desiredDefault()
+    const desiredAuto = this.autoSelectEnabled()
+    const desiredCaps = this.desiredCapabilities()
     if (this.disposed || snapshot.status !== 'ready' || !snapshot.writable || this.saving
-      || this.matchesHost() || (desiredEnabled && desired.length === 0)) return
+      || (this.currentEnabled() === desiredEnabled
+        && sameRoutes(this.currentRoutes(), desired)
+        && this.currentAutoSelect() === desiredAuto
+        && sameCapabilities(this.currentCapabilities(), desiredCaps))
+      || (desiredEnabled && desired.length === 0)) return
     if (this.draftRoutes !== undefined && snapshot.revision !== this.draftRevision) {
       this.conflicted = true
       this.publish()
@@ -340,14 +554,27 @@ export class SubagentModelSelectionCardController {
         path: ['allowedModels'],
         value: desired.map(route => ({ provider: route.provider, model: route.model })),
       },
-      ...sameDefault(this.currentDefault(), desiredDefault)
-        ? []
-        : [desiredDefault === undefined
-          ? { op: 'unset' as const, path: ['defaultModel'] }
-          : { op: 'set' as const, path: ['defaultModel'], value: { ...desiredDefault } }],
+      { op: 'set', path: ['autoSelect'], value: desiredAuto },
+      {
+        op: 'set',
+        path: ['modelCapabilities'],
+        value: desiredCaps.map(cap => ({
+          provider: cap.provider,
+          model: cap.model,
+          natures: [...cap.natures],
+          autoSelectable: cap.autoSelectable,
+          ...cap.priority === undefined ? {} : { priority: cap.priority },
+          ...cap.cost === undefined ? {} : { cost: cap.cost },
+          ...cap.speed === undefined ? {} : { speed: cap.speed },
+          ...cap.pool === undefined ? {} : { pool: cap.pool },
+        })),
+      },
     ], this.draftRevision)
     if (generation !== this.saveGeneration) return
-    const landed = this.matchesHost()
+    const landed = this.currentEnabled() === desiredEnabled
+      && sameRoutes(this.currentRoutes(), desired)
+      && this.currentAutoSelect() === desiredAuto
+      && sameCapabilities(this.currentCapabilities(), desiredCaps)
     this.saving = false
     this.failed = !landed
     if (landed) this.clearDraft()
@@ -360,7 +587,7 @@ export class SubagentModelSelectionCardController {
     this.catalogGeneration += 1
     this.catalogStatus = 'idle'
     this.catalogPartial = false
-    if (this.catalogWanted()) void this.loadCatalog()
+    if (this.enabled()) void this.loadCatalog()
     else this.publish()
   }
 
@@ -372,6 +599,40 @@ export class SubagentModelSelectionCardController {
     this.clearDraft()
     this.catalogGroups = []
     this.refreshCatalog()
+  }
+
+  /** Load seven-day usage through the optional dashboard loader. */
+  private async refreshUsage(): Promise<void> {
+    if (this.loadUsage === undefined || this.usageLoading) return
+    const generation = this.usageGeneration
+    this.usageLoading = true
+    this.usage = null
+    this.publish()
+    try {
+      const days = await this.loadUsage()
+      if (this.disposed || generation !== this.usageGeneration) return
+      const usage = new Map<string, ModelUsageSummary>()
+      for (const day of days) {
+        for (const provider of day.providers) {
+          for (const model of provider.models) {
+            const key = `${model.provider}\0${model.model}`
+            const totals = usage.get(key) ?? { requests: 0, totalTokens: 0 }
+            totals.requests += model.requests
+            totals.totalTokens += model.totalTokens
+            usage.set(key, totals)
+          }
+        }
+      }
+      this.usage = usage
+    } catch {
+      if (this.disposed || generation !== this.usageGeneration) return
+      this.usage = null
+    } finally {
+      if (generation === this.usageGeneration) {
+        this.usageLoading = false
+        this.publish()
+      }
+    }
   }
 
   private async loadCatalog(): Promise<void> {
@@ -394,23 +655,27 @@ export class SubagentModelSelectionCardController {
 
   private projection(): SubagentModelSelectionCardState {
     const snapshot = this.scope.getSnapshot()
+    const current = this.currentRoutes()
     const desired = this.desiredRoutes()
-    const desiredDefault = this.desiredDefault()
     const enabled = this.enabled()
+    const desiredAuto = this.autoSelectEnabled()
+    const desiredCaps = this.desiredCapabilities()
     return {
       available: snapshot.status === 'ready',
       writable: snapshot.writable,
-      dirty: !this.matchesHost(),
+      dirty: this.currentEnabled() !== enabled || !sameRoutes(current, desired)
+        || this.currentAutoSelect() !== desiredAuto
+        || !sameCapabilities(this.currentCapabilities(), desiredCaps),
       invalid: enabled && desired.length === 0,
       saving: this.saving,
       failed: this.failed,
       enabled,
       candidates: this.candidates(),
-      defaultCandidates: this.defaultCandidates(),
-      defaultKey: desiredDefault === undefined ? undefined : subagentModelKey(desiredDefault),
       catalogStatus: this.catalogStatus,
       catalogPartial: this.catalogPartial,
       conflicted: this.conflicted,
+      autoSelect: desiredAuto,
+      usage: this.loadUsage === undefined ? undefined : this.usage,
     }
   }
 

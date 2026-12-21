@@ -1,0 +1,17 @@
+{
+  "name": "Trial signup first visit",
+  "persona": {
+    "role": "first-time visitor evaluating the product",
+    "goal": "decide whether to start a trial and complete the signup form"
+  },
+  "steps": [
+    { "action": "navigate", "url": "./packages/experimental/ui-qa/fixtures/defective.html" },
+    { "action": "wait", "ms": 600 },
+    { "action": "snapshot", "label": "landing" },
+    { "action": "click", "selector": "#email" },
+    { "action": "type", "selector": "#email", "text": "priya@example.com" },
+    { "action": "snapshot", "label": "form-filled" },
+    { "action": "scroll", "direction": "down" },
+    { "action": "snapshot", "label": "below-fold" }
+  ]
+}

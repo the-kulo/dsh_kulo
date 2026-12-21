@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "UI QA agent",
+    "description": "Prototype agent that explores a product in a real browser and reports UI consistency and interaction problems.",
+    "detail": "README.md"
+  }
+}

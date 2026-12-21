@@ -1,0 +1,35 @@
+{
+  "extends": "../../../tsconfig.base.client.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib/types",
+    "tsBuildInfoFile": "lib/tsconfig.client.tsbuildinfo"
+  },
+  "files": [
+    "src/client/index.ts",
+    "src/client/locales.ts",
+    "src/client/UsageSection.tsx",
+    "src/client/UsageSummaryCard.tsx",
+    "src/client/UsageTimeRange.tsx",
+    "src/client/UsageTrendChart.tsx",
+    "src/client/UsageConsumptionChart.tsx",
+    "src/client/UsageRequestsChart.tsx",
+    "src/client/UsageRankingChart.tsx",
+    "src/client/UsageCacheTable.tsx",
+    "src/client/chartShared.ts",
+    "src/client/useContainerWidth.ts",
+    "src/client/usageAggregate.ts",
+    "src/css-modules.d.ts",
+    "src/types.ts",
+    "src/usage.ts"
+  ],
+  "references": [
+    { "path": "../../../vendor/cordis" },
+    { "path": "../../api/remotes/tsconfig.client.json" },
+    { "path": "../locale/tsconfig.client.json" },
+    { "path": "../ui-primitives" },
+    { "path": "../ui-renderer" },
+    { "path": "../ui-settings/tsconfig.client.json" },
+    { "path": "../ui-slots" }
+  ]
+}

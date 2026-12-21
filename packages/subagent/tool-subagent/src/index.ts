@@ -22,16 +22,20 @@ import {
 } from '@deepseek-ai/dsh-subagent'
 import type { SubagentProvider } from '@deepseek-ai/dsh-subagent'
 import {
+  classifyDelegationTask,
   delegationModelRequest,
   hasConfiguredLlmSelection,
   hasDelegationModelRequest,
   preflightChildLlmRoute,
   requestedAgentOptions,
+  selectModelForNature,
 } from './model-selection.ts'
-import type { AllowedModelRoute, DelegationModelRequest } from './model-selection.ts'
+import type { AllowedModelRoute, DelegationModelRequest, TaskClassifier } from './model-selection.ts'
 import { registerListSubagentModels } from './list-models.ts'
+import { registerOrchestrateTool } from './orchestrate-tool.ts'
+import { dreaminaDelegationDirective, resolveDreaminaModel } from './dreamina-model.ts'
 import { SubagentPresetSelection, type PresetSelectionConfig, type PresetSelectionRequest } from './preset-selection.ts'
-// Retains the released Session event declaration in emitted declarations.
+// Retains the released Session event declarations in emitted declarations.
 import './model-selection-state.ts'
 import type {} from './model-selection-settings.ts'
 
@@ -67,6 +71,14 @@ export interface Config extends PresetSelectionConfig {
    */
   modelDiscovery?: boolean
   /**
+   * Expose an optional `dreamina_model` field carrying the 即梦 generation model
+   * for this delegation. The id is resolved against the live catalog through the
+   * `dreaminaAccount` service before the child starts, and the resolved canonical
+   * id rides along as a model-visible delegation directive. Requires that
+   * service; a delegation that names a model without it fails loud.
+   */
+  dreaminaModelSelection?: boolean
+  /**
    * Agent options applied to every child; omitted fields use child-loop defaults.
    */
   agentOptions?: AgentOptions
@@ -88,6 +100,7 @@ export const Config: z<Config> = z.object({
   toolName: z.string().default('subagent'),
   modelSelection: z.boolean().default(false),
   modelDiscovery: z.boolean().default(false),
+  dreaminaModelSelection: z.boolean().default(false),
   // Prevent Schemastery from materializing omitted agentOptions as `{}`.
   agentOptions: z.object({
     provider: z.string(),
@@ -165,6 +178,10 @@ export function apply(ctx: Context, config: Config): void {
   const toolName = config.toolName ?? 'subagent'
 
   const modelSelectionEnabled = config.modelSelection === true
+  const dreaminaModelSelectionEnabled = config.dreaminaModelSelection === true
+  // Present only where the deployment mounts the cross-pool planner; the
+  // `orchestrate` tool exists exactly where that planner does.
+  const orchestration = ctx.get('subagentOrchestration')
 
   const assertSubagentProviderConfiguration = (subagentProvider: SubagentProvider): void => {
     presets.assertProvider(subagentProvider)
@@ -222,7 +239,10 @@ export function apply(ctx: Context, config: Config): void {
         section: DELEGATION_SECTION,
         order: 'TOOL_SUBAGENT',
         retirement: 'The subagent delegation tools are no longer available. Their instructions no longer apply.',
-        text: available => `Start independent delegations with ${available.map(name => `\`${name}\``).join(' or ')} together in one assistant message and continue useful work while they run. The concurrency limit of all the subagents is ${ctx.subagents.maxActiveSubagents}. When only waiting for their results remains, end your turn instead of sleeping or polling; the next result starts a new turn. Collect the subagent results required to complete the task before giving the user a final answer.\n\nBash, formatters, code generators, and scripts can overwrite concurrent edits without conflict detection; coordinate their changes explicitly. The agent integrating the work must review the final diff and run relevant tests.`,
+        text: available => `Start independent delegations with ${available.map(name => `\`${name}\``).join(' or ')} together in one assistant message and continue useful work while they run. The concurrency limit of all the subagents is ${ctx.subagents.maxActiveSubagents}. When only waiting for their results remains, end your turn instead of sleeping or polling; the next result starts a new turn. Collect the subagent results required to complete the task before giving the user a final answer.\n\nBash, formatters, code generators, and scripts can overwrite concurrent edits without conflict detection; coordinate their changes explicitly. The agent integrating the work must review the final diff and run relevant tests.`
+          + (orchestration === undefined
+            ? ''
+            : '\n\nSplit policy: implement a single code module directly; for several independent modules, a test suite, or research, call `orchestrate` and let the system decide the split and the model pool; use the discussion room for design debates.'),
       },
       description: wording.description
         + ' This tool starts an independently managed subagent and immediately returns its name. If you are still online when it finishes, the runtime automatically delivers its completion notice. The notice includes the final answer unless the child sent you a message just before finishing.'
@@ -231,6 +251,9 @@ export function apply(ctx: Context, config: Config): void {
           : ' This backend does not accept follow-up messages.')
         + (modelSelectionEnabled && subagentProvider.inheritsParentContext
           ? ' Changing the route can prevent provider-side reuse of the inherited conversation prefix.'
+          : '')
+        + (dreaminaModelSelectionEnabled
+          ? ' Supply `dreamina_model` to pin the 即梦 generation model for this delegation; the id is resolved against the live catalog before the child starts.'
           : ''),
       parameters: {
         description: {
@@ -271,6 +294,12 @@ export function apply(ctx: Context, config: Config): void {
             description: 'Reasoning effort id; requires `provider` and `model`. Omit to use that model\'s default effort.',
           },
         } : {},
+        ...dreaminaModelSelectionEnabled ? {
+          dreamina_model: {
+            type: 'string' as const,
+            description: '即梦 generation model id for this delegation (canonical id or catalog alias). Omit to let the child apply its own defaults.',
+          },
+        } : {},
       },
       output: {
         schema: {
@@ -294,13 +323,20 @@ export function apply(ctx: Context, config: Config): void {
 
         const agentPreset = presets.resolve(args as PresetSelectionRequest)
         const modelRequest = delegationModelRequest(args as DelegationModelRequest)
+        const dreaminaModel = await resolveDreaminaModel(
+          ctx,
+          (args as { dreamina_model?: unknown }).dreamina_model,
+        )
+        // Sampled per call: a settings edit applies to the next delegation in
+        // every running, restored, and child Session.
+        const policy = ctx.get('subagentModelSelection')?.selectionPolicy()
         const settingsRoute = hasDelegationModelRequest(modelRequest) ? undefined : settingsDefaultRoute(subagentProvider)
-        const routes = modelSelectionEnabled && hasDelegationModelRequest(modelRequest)
-          ? ctx.get('subagentModelSelection')?.allowedRoutes()
-          : undefined
-        const modelSelectionPolicy = routes === undefined ? undefined : { routes }
+        const automaticPolicy = hasDelegationModelRequest(modelRequest) || policy?.autoSelect !== true
+          ? undefined
+          : policy
         const parentOptions = parentAgentOptionsForDelegation(parent)
         const requiresRoutePreflight = hasDelegationModelRequest(modelRequest)
+          || automaticPolicy !== undefined
           || hasConfiguredLlmSelection(config.agentOptions)
           || settingsRoute !== undefined
         // Like an explicit route, the settings route clears configured and inherited effort so the model's default applies.
@@ -309,20 +345,57 @@ export function apply(ctx: Context, config: Config): void {
           : requiresRoutePreflight && providerRouteDefaults !== undefined
             ? { ...providerRouteDefaults, ...config.agentOptions }
             : config.agentOptions
-        const requestedChildAgentOptions = requestedAgentOptions(
+        let requestedChildAgentOptions = requestedAgentOptions(
           configuredChildAgentOptions,
           modelRequest,
           modelSelectionEnabled,
-          modelSelectionPolicy,
+          policy,
           parentOptions,
         )
+        if (automaticPolicy !== undefined) {
+          const classification = await classifyDelegationTask(
+            ctx.get('subagentModelRouter') as TaskClassifier | undefined,
+            args.description,
+            args.prompt,
+            exec.signal,
+          )
+          let selected: AllowedModelRoute
+          if (orchestration !== undefined) {
+            const plan = await orchestration.plan(
+              parent.session,
+              [{ description: args.description, prompt: args.prompt }],
+              [classification.nature],
+            )
+            const assignment = plan.assignments[0]
+            if (assignment === undefined) throw new Error('subagent orchestration planned no child')
+            selected = assignment.route
+          } else {
+            selected = selectModelForNature(
+              classification.nature,
+              automaticPolicy.routes,
+              automaticPolicy.modelCapabilities,
+            )
+          }
+          requestedChildAgentOptions = {
+            ...requestedChildAgentOptions,
+            provider: selected.provider,
+            model: selected.model,
+          }
+          parent.session.append('subagent/model-auto-selection', {
+            taskCategory: classification.category,
+            nature: classification.nature,
+            classifier: classification.source,
+            selectedProvider: selected.provider,
+            selectedModel: selected.model,
+          })
+        }
         if (subagentProvider.continuable !== true && requiresRoutePreflight) {
           const llm = ctx.get('llm')
           if (llm === undefined) {
             throw new ToolContextUnavailableError('cannot resolve the selected child LLM route because the `llm` service is unavailable')
           }
           const inheritParentReasoningEffort = providerRouteDefaults === undefined && !hasDelegationModelRequest(modelRequest)
-            && settingsRoute === undefined
+            && settingsRoute === undefined && automaticPolicy === undefined
           await preflightChildLlmRoute(
             llm,
             parentOptions,
@@ -340,7 +413,12 @@ export function apply(ctx: Context, config: Config): void {
         exec.signal.throwIfAborted()
         const maxDepth = ctx.subagents.resolveMaxDepth(config.maxDepth)
         const request = {
-          prompt: [{ type: 'text', text: args.prompt }] as ContentBlock[],
+          prompt: [{
+            type: 'text',
+            text: dreaminaModel === undefined
+              ? args.prompt
+              : `${args.prompt}\n\n${dreaminaDelegationDirective(dreaminaModel)}`,
+          }] as ContentBlock[],
           parent,
           ...agentPreset === undefined ? {} : { agentPreset },
           ...requestedChildAgentOptions !== undefined ? { agentOptions: requestedChildAgentOptions } : {},
@@ -378,6 +456,10 @@ export function apply(ctx: Context, config: Config): void {
   } else {
     // A backend fiber may activate later; a misspelled provider remains visible in this log.
     ctx.logger.info(`subagent provider "${config.provider}" not registered yet; the "${config.toolName ?? 'subagent'}" tool will register when it appears`)
+  }
+  // The planner-owned tool is registered exactly where the planner is mounted.
+  if (orchestration !== undefined) {
+    ctx.effect(() => registerOrchestrateTool(ctx, orchestration, { provider: config.provider }))
   }
   ctx.systemPrompt.context({
     name: `tool:${toolName}:depth`,

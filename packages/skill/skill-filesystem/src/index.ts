@@ -18,7 +18,7 @@ import * as nodeFs from 'node:fs/promises'
 import { lstat, readFile, realpath, stat } from 'node:fs/promises'
 import { unwatchFile, watchFile, type Stats } from 'node:fs'
 import * as nodePath from 'node:path'
-import { dirname, isAbsolute, join, posix, relative, resolve, sep, win32 } from 'node:path'
+import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep, win32 } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ExecHostRegistry, ExecHostRunner } from '@deepseek-ai/dsh-exec-host'
 import { ExecHostFiles } from '@deepseek-ai/dsh-fs-exec-host'
@@ -38,6 +38,7 @@ import {
   type SkillCandidate,
   type SkillDefinition,
   type SkillInvocationPolicy,
+  type SkillLayout,
   type SkillLookupOptions,
   type SkillProvider,
   type SkillProviderControl,
@@ -944,11 +945,17 @@ function buildSkillCandidate(
     provider,
     source: root.source,
     rank: root.rank,
+    layout: skillLayoutOf(locator),
     locator,
     resourceBase: directoryBase(locator),
     path: parsed.path,
     ...parsed.metadata !== undefined ? { metadata: parsed.metadata } : {},
   }
+}
+
+/** Directory bundles read `<name>/SKILL.md`; flat roots read `<name>.md` beside other skills. */
+function skillLayoutOf(locator: LocalLocator): SkillLayout {
+  return basename(locator.path) === 'SKILL.md' ? 'directory' : 'file'
 }
 
 /** The skill's directory as its resource base, naming the execution host that holds it. */

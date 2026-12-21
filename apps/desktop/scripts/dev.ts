@@ -12,7 +12,7 @@ import { prepareDevelopmentProject } from './development-project.ts'
 import { prepareDevelopmentApp } from './development-app.ts'
 import { prepareDevelopmentState } from './development-state.ts'
 import { nativeBuildEnvironment } from './native-package-builds.mjs'
-import { preparePrimaryRuntime } from './prepare-primary-runtime.ts'
+import { ensurePrimaryRuntime } from './prepare-primary-runtime.ts'
 
 const APP_ROOT = resolve(import.meta.dirname, '..')
 const REPOSITORY_ROOT = resolve(APP_ROOT, '..', '..')
@@ -127,6 +127,7 @@ async function main(): Promise<void> {
       { encoding: 'utf8', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }).trim(),
     pnpmVersion,
   }
+  let start = Date.now()
   prepareDevelopmentProject({
     projectDir: join(DEVELOPMENT_ROOT, 'project'),
     cliDir: join(REPOSITORY_ROOT, 'apps', 'cli'),
@@ -135,7 +136,10 @@ async function main(): Promise<void> {
     release,
     target: resolveDesktopBuildTarget(),
   })
-  await preparePrimaryRuntime()
+  console.log(`desktop development: development project ready in ${((Date.now() - start) / 1000).toFixed(1)}s`)
+  start = Date.now()
+  await ensurePrimaryRuntime()
+  console.log(`desktop development: primary runtime ready in ${((Date.now() - start) / 1000).toFixed(1)}s`)
   await launchElectron()
 }
 

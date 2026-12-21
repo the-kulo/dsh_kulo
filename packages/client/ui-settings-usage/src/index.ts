@@ -4,7 +4,7 @@
  *
  * A dashboard read enumerates the live-preferred corpus with
  * `ctx.sessionQuery.listSessions()` and reads one `ctx.sessionQuery.observeSession()`
- * projection cut per Session. Usage is folded by the `tokenUsage` projection, so
+ * projection cut per Session. Usage is folded by the `usageDashboardTokenUsage` projection, so
  * the persisted projection cache restores a Session's fold without replaying its
  * log and a read only pays for Sessions whose log moved.
  *

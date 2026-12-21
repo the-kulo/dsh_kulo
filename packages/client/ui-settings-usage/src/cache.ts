@@ -16,7 +16,7 @@ import { addUsage, shanghaiDay, shanghaiHour } from './usage.ts'
 import type { UsageBucketSummary, UsageTotals } from './types.ts'
 
 /** Projection key owned by the usage dashboard. */
-export const TOKEN_USAGE_KEY = 'tokenUsage'
+export const TOKEN_USAGE_KEY = 'usageDashboardTokenUsage'
 
 const totalsSchema = z.object({
   inputTokens: z.number().int().nonnegative(),

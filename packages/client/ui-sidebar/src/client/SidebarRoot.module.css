@@ -42,7 +42,9 @@
 :global([data-windows-titlebar]) .root .logoRow {
   height: 40px;
   margin: 0;
-  padding: 0;
+  /* 6px leading inset centers the 28px account trigger on the panel-glyph
+     column, whose 16px icons center 28px from the window edge. */
+  padding: 0 0 0 6px;
 }
 
 :global([data-windows-titlebar]) .toggle {

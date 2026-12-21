@@ -116,6 +116,7 @@ describe('SidebarRoot.module.css', () => {
 
   it('keeps the reviewed expanded spacing separate from rail and caption controls', () => {
     expect(declarations('.logoRow')?.get('padding')).toBe('6px 0 6px 4px')
+    expect(declarations(':global([data-windows-titlebar]) .root .logoRow')?.get('padding')).toBe('0 0 0 6px')
     expect(declarations('.logoRow')?.get('margin-bottom')).toBe('4px')
     expect(declarations('.accountSeat')?.get('flex')).toBe('none')
     expect(declarations(":global(html[data-platform='darwin']:not([data-fullscreen])) .root:not(.collapsed) > .topStrip > .toggle")?.get('transform')).toBe('translateX(4px)')

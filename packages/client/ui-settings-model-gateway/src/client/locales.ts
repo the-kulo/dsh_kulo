@@ -26,6 +26,14 @@ export type ModelGatewayLocaleKey =
   | 'natureDiscussion' | 'natureSensitive' | 'natureSimple'
   | 'routingLevel'
   | 'gatewayConflict'
+  | 'poolsTitle' | 'poolsDescription' | 'poolsEmpty' | 'poolsAdd'
+  | 'poolEditTitle' | 'poolEditorHint' | 'poolDelete'
+  | 'poolName' | 'poolNamePlaceholder' | 'poolUnnamed'
+  | 'poolSticky' | 'poolStickyHint' | 'poolStickyBadge'
+  | 'poolQuota' | 'poolQuotaHint' | 'poolQuotaPlaceholder' | 'poolQuotaPerDay' | 'poolQuotaUnlimited'
+  | 'poolModels' | 'poolModelsHint' | 'poolPrefixes' | 'poolPrefixesHint'
+  | 'poolAddMember' | 'poolRemoveMember' | 'poolRowModels' | 'poolRowPrefixes'
+  | 'poolPickModel' | 'poolModelPlaceholder' | 'poolPrefixPlaceholder'
 
 /** English copy. */
 export const en: Record<ModelGatewayLocaleKey, string> = {
@@ -104,6 +112,35 @@ export const en: Record<ModelGatewayLocaleKey, string> = {
   natureSimple: 'Simple',
   routingLevel: 'Level',
   gatewayConflict: 'Settings changed elsewhere. Discard your draft and try again.',
+  poolsTitle: 'Model pools',
+  poolsDescription: 'Pools group models for sticky routing and daily token quotas. A session that used a model in a sticky pool stays inside that pool afterwards.',
+  poolsEmpty: 'No pools yet.',
+  poolsAdd: 'Add pool',
+  poolEditTitle: 'Edit pool',
+  poolEditorHint: 'Set the pool name, sticky binding, daily token quota, and its models and prefixes.',
+  poolDelete: 'Delete pool',
+  poolName: 'Pool name',
+  poolNamePlaceholder: 'Pool name',
+  poolUnnamed: '(unnamed)',
+  poolSticky: 'Sticky binding',
+  poolStickyHint: 'After a session used a model in this pool, later requests stay inside the pool.',
+  poolStickyBadge: 'Sticky',
+  poolQuota: 'Daily token quota',
+  poolQuotaHint: 'Tokens the pool may consume per day. Leave empty for no limit.',
+  poolQuotaPlaceholder: 'Unlimited',
+  poolQuotaPerDay: '{tokens} per day',
+  poolQuotaUnlimited: 'No daily limit',
+  poolModels: 'Models',
+  poolModelsHint: 'Exact model ids. A model belongs to the first pool in the table that claims it.',
+  poolPrefixes: 'Prefixes',
+  poolPrefixesHint: 'Model id prefixes that join this pool when no exact member claims them.',
+  poolAddMember: 'Add',
+  poolRemoveMember: 'Remove',
+  poolRowModels: '{count} models',
+  poolRowPrefixes: '{count} prefixes',
+  poolPickModel: 'Choose a model',
+  poolModelPlaceholder: 'Model id',
+  poolPrefixPlaceholder: 'Prefix',
 }
 
 /** Simplified Chinese copy. */
@@ -183,6 +220,35 @@ export const zh: Record<ModelGatewayLocaleKey, string> = {
   natureSimple: '简单',
   routingLevel: '档位',
   gatewayConflict: '设置已在其他位置更新。请放弃修改后重试。',
+  poolsTitle: '模型池',
+  poolsDescription: '模型池把模型分组，用于粘性路由和每日 token 额度。会话用过粘性池内的模型后，后续请求会一直留在该池内。',
+  poolsEmpty: '暂无模型池。',
+  poolsAdd: '新增模型池',
+  poolEditTitle: '编辑模型池',
+  poolEditorHint: '设置池名称、粘性绑定、每日 token 额度，以及池内的模型与前缀。',
+  poolDelete: '删除模型池',
+  poolName: '池名称',
+  poolNamePlaceholder: '池名称',
+  poolUnnamed: '（未命名）',
+  poolSticky: '粘性绑定',
+  poolStickyHint: '会话用过池内模型后，后续请求只在这个池内选择。',
+  poolStickyBadge: '粘性',
+  poolQuota: '每日 token 额度',
+  poolQuotaHint: '该池每天可消耗的 token 数，留空表示不限。',
+  poolQuotaPlaceholder: '不限',
+  poolQuotaPerDay: '每天 {tokens}',
+  poolQuotaUnlimited: '不限每日额度',
+  poolModels: '模型',
+  poolModelsHint: '精确模型 id。一个模型归属表中第一个认领它的池。',
+  poolPrefixes: '前缀',
+  poolPrefixesHint: '模型 id 前缀，当没有精确成员认领时加入该池。',
+  poolAddMember: '添加',
+  poolRemoveMember: '移除',
+  poolRowModels: '{count} 个模型',
+  poolRowPrefixes: '{count} 个前缀',
+  poolPickModel: '选择模型',
+  poolModelPlaceholder: '模型 id',
+  poolPrefixPlaceholder: '前缀',
 }
 
 /** Translate seat over this page's dictionary, with `{name}` template params. */

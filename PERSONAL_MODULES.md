@@ -70,6 +70,15 @@
 - **验证**：`tsc -b tsconfig.host.json tsconfig.client.json` exit 0；`build:artifacts` 8/8 gate（497 client artifacts）；vitest 聚焦 10 个测试文件 285/285 通过（skeleton 43、review-chat 26、account 55、access-revocation 4、account-menu-styles 2、notices 17+1、brand 5、settings-root 34、session-controller manager、discussion-room）；隔离冒烟 `tmp/smoke-ui4.mjs`：hero 无标题/预览/鱼/hero.frame，侧栏顶部账号入口+折叠开关，未登录账号菜单仅「登录」且无通知栈，设置底部触发可打开 1200×880 / zoom 1.175 面板，收起轨道账号席位在折叠开关上方，0 页面/控制台错误；截图 `tmp/smoke-ui4-hero.png`、`smoke-ui4-account-menu.png`、`smoke-ui4-settings.png`、`smoke-ui4-rail.png`。
 - **附带修复**：Host 会话实例被移除但 durable 行仍在时，客户端在移除帧后重新拉取列表，使仍在列表中的常驻会话恢复可用（`packages/api/session-controller`，新增 `manager.client.spec.ts` 用例）。
 
+### 模型网关路由拓扑与模型池（2026-12-21）
+
+「设置 → 模型网关」页在六维路由拓扑基础上加入模型池（pool）拓扑：池是带粘性绑定与每日 token 额度的模型分组，运行时据此约束会话路由。
+
+- **Host 设置**（`packages/subagent/model-gateway/`）：新增 `ModelGatewayPool`（`id`/`name`/`models`/`prefixes`/`sticky`/`dailyQuota`）与 `pools`/`defaultPools` 配置字段；`pools.ts` 提供 `resolveModelPool`（精确成员优先于前缀，表序第一个认领者获胜）、`poolContains`、`poolById`。用户未存池表时回退到三池默认：LKL 内部（粘性，2 亿/天）、TC-Kimi（500 万/天）、其他 LKL（`LKL-` 前缀池，2 亿/天）。
+- **网关运行时**（`packages/llm/model-gateway-runtime/`）：新增 `policy.ts`（`PoolQuotaLedger` 按本地日计数、`decideStickyStep`、`eligibleRoutes`）。`agent/pre-step` 监听器在会话绑定粘性池后把漂移出池的选择重定向回池内（绑定来自会话历史中首个粘性池 `request/header` 的扫描，或当前选择本身落在粘性池）；`agent/request-error` 失败转移按绑定/额度过滤候选链：绑定会话只留在本池（额度耗尽也不出去，粘性是会话的硬边界），未绑定会话跳过额度耗尽池。`session/event` 监听器按 `request/header` 记忆会话最近路由，并把 `assistant/message` 的 usage 记入对应池的当日额度；`session/disposed` 清理会话级状态。
+- **客户端**（`packages/client/ui-settings-model-gateway/`）：控制器新增 `pools` 草稿与 `addPool`/`setPoolField`/`removePool` action（随整体保存一次性提交 `pools` 路径）；拓扑画布为命中池的路由节点渲染池徽章（粘性池加边框），画布上方渲染池图例（色块、名称、粘性标记、每日额度）；新增「模型池」管理卡与池编辑弹窗（名称、粘性开关、每日额度、模型/前缀成员列表，模型可从目录选择或手输）。未保存任何池时页面显示与运行时一致的三池回退默认。
+- **验证**：`tsc -b tsconfig.host.json tsconfig.client.json` exit 0；新增 `pools.spec.ts`（7 例）、`policy.spec.ts`（16 例）、拓扑池徽章用例，30/30 通过；`verify-config-catalog` 重新生成（顺带带出无关的 `storageDomain` 陈旧行）；host 两包与客户端 bundle 重新构建，产物含池代码。粘性/额度行为需要真实会话流量验证，待用户在实际使用中确认。
+
 ### 即梦同步修复与插件化审计（2026-12-21）
 
 - `ui-settings-account` 客户端 `inject` 补 `remote.dreaminaAccount`（rc3 将即梦读取从 `account/getDreaminaAccount` 拆为独立 `dreaminaAccount/getAccount` Remote；此前 Cordis 拒绝 `ctx.remote.dreaminaAccount` 访问，导致初始读取和 Sync 都显示同步失败）。新增 remote-mock 默认响应与 `apply.client.spec.ts` 回归用例；`apply.client.spec` 25/25 通过，隔离浏览器验证即梦卡片加载 675 积分且 Sync 正常。

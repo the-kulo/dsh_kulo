@@ -26,4 +26,25 @@ export const AllowedModelRouteSchema: z<AllowedModelRoute> = z.object({
   model: z.string().min(1).required(),
 })
 
+/**
+ * One editable model pool: a named group of models with sticky session
+ * binding and an optional daily token quota. The routing topology CRUD-edits
+ * pools; the gateway runtime binds sessions to sticky pools and skips
+ * quota-exhausted pools when choosing routes.
+ */
+export interface ModelGatewayPool {
+  /** Stable pool identity; the runtime binding cache and the editor reference it. */
+  readonly id: string
+  /** Display name shown on the topology and the pool editor. */
+  readonly name: string
+  /** Exact model ids belonging to this pool; matched before prefixes. */
+  readonly models: string[]
+  /** Model id prefixes whose models join this pool when no exact member claims them. */
+  readonly prefixes: string[]
+  /** Whether a session that used a pool model stays inside the pool afterwards. */
+  readonly sticky: boolean
+  /** Daily token quota for this pool; absent means unlimited. */
+  readonly dailyQuota?: number | undefined
+}
+
 export type { ModelProfile }

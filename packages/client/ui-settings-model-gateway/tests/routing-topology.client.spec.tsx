@@ -4,7 +4,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RoutingTopology } from '../src/client/RoutingTopology.tsx'
-import type { ModelGatewayCardState, GatewayModelProfile, GatewayRouteEntry } from '../src/client/model-gateway-card-controller.ts'
+import type { ModelGatewayCardState, GatewayModelProfile, GatewayPool, GatewayRouteEntry } from '../src/client/model-gateway-card-controller.ts'
 import { en, type ModelGatewayTranslate } from '../src/client/locales.ts'
 
 /** Resolve copy from this page's dictionary; unknown keys fall back to their name. */
@@ -40,6 +40,7 @@ function makeState(overrides: Partial<ModelGatewayCardState> = {}): ModelGateway
     enabled: true,
     routing: ranked,
     profiles: [profile('deepseek-v4-flash', 3), profile('deepseek-v4-pro', 4), profile('k3', 3)],
+    pools: [],
     conflicted: false,
     catalogProviders: ['lakala'],
     catalogModels: new Map([['lakala', ['deepseek-v4-flash', 'deepseek-v4-pro', 'k3']]]),
@@ -121,5 +122,35 @@ describe('RoutingTopology', () => {
     ]
     expect(editing.length).toBeGreaterThan(0)
     for (const button of editing) expect(button.hasAttribute('disabled')).toBe(true)
+  })
+
+  it('badges routes whose model belongs to a pool and legends the pool table', () => {
+    const pools: readonly GatewayPool[] = [
+      {
+        id: 'lkl-internal',
+        name: 'LKL 内部',
+        models: ['deepseek-v4-pro'],
+        prefixes: [],
+        sticky: true,
+        dailyQuota: 200_000_000,
+      },
+      {
+        id: 'tc-kimi',
+        name: 'TC-Kimi',
+        models: [],
+        prefixes: ['TC-'],
+        sticky: false,
+      },
+    ]
+    renderBoard(makeState({ pools }))
+    // The pro route claims the sticky pool; the chip and the legend both name it.
+    expect(screen.getAllByText('LKL 内部').length).toBeGreaterThanOrEqual(2)
+    // The sticky marker and the daily quota show in the legend.
+    expect(screen.getByText(en.poolStickyBadge)).toBeTruthy()
+    expect(screen.getByText(en.poolQuotaPerDay.replace('{tokens}', new Intl.NumberFormat().format(200_000_000)))).toBeTruthy()
+    // A pool without a route match appears in the legend only, without a sticky marker.
+    expect(screen.getAllByText('TC-Kimi')).toHaveLength(1)
+    // Routes outside every pool carry no chip: only the pro node is badged once.
+    expect(screen.getAllByText('LKL 内部')).toHaveLength(2)
   })
 })

@@ -3,6 +3,7 @@
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SettingsFormPathOp, SettingsFormScope, SettingsFormShell } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { randomUUID } from '@deepseek-ai/dsh-util-crypto'
 import type { ModelGatewayLocaleKey } from './locales.ts'
 
 /** Namespace of the Host-owned model gateway settings. */
@@ -56,6 +57,22 @@ export interface GatewayModelProfile {
   natures: GatewayNature[]
 }
 
+/** One editable model pool: a named group of models with sticky binding and an optional daily token quota. */
+export interface GatewayPool {
+  /** Stable pool identity; the runtime binding cache and the editor reference it. */
+  id: string
+  /** Display name shown on the topology and the pool editor. */
+  name: string
+  /** Exact model ids belonging to this pool; matched before prefixes. */
+  models: string[]
+  /** Model id prefixes whose models join this pool when no exact member claims them. */
+  prefixes: string[]
+  /** Whether a session that used a pool model stays inside the pool afterwards. */
+  sticky: boolean
+  /** Daily token quota for this pool; absent means unlimited. */
+  dailyQuota?: number | undefined
+}
+
 /** Settings document stored for the model gateway. */
 export interface ModelGatewaySettingsValue {
   /** Whether the gateway routing policy is active. */
@@ -64,10 +81,14 @@ export interface ModelGatewaySettingsValue {
   routing: GatewayRouteEntry[]
   /** Six-dimension profile per exact route. */
   profiles?: GatewayModelProfile[]
+  /** User-editable model pool table. */
+  pools?: GatewayPool[]
   /** Deployment default routing table used while the user routing is empty. */
   defaultRouting?: GatewayRouteEntry[]
   /** Deployment default profiles used while the user profiles are empty. */
   defaultProfiles?: GatewayModelProfile[]
+  /** Deployment default pool table used while the user pools are empty. */
+  defaultPools?: GatewayPool[]
 }
 
 /** State rendered by the staged gateway card. */
@@ -78,6 +99,8 @@ export interface ModelGatewayCardState extends SettingsFormShell {
   routing: readonly GatewayRouteEntry[]
   /** Live six-dimension profiles. */
   profiles: readonly GatewayModelProfile[]
+  /** Live model pools, resolved through the user, deployment, and fallback tables. */
+  pools: readonly GatewayPool[]
   /** Whether a newer Host revision invalidated the current draft. */
   conflicted: boolean
   /** Live provider ids for the routing provider/model candidate lists. */
@@ -109,9 +132,15 @@ export interface ModelGatewayCardFace {
     patch: Partial<Omit<GatewayModelProfile, 'provider' | 'model'>>,
   ) => void
   /** Append a new routing row, optionally pinned to a zone, provider, and model. */
-  addRoute: (seed?: { zone?: GatewayZone, provider?: string, model?: string }) => void
+  addRoute: (seed?: { zone?: GatewayZone; provider?: string; model?: string }) => void
   /** Remove one routing row. */
   removeRoute: (index: number) => void
+  /** Append a new empty pool to the pool table and return its id, or '' when the stage rejected the edit. */
+  addPool: () => string
+  /** Merge one field into the pool with the given id. */
+  setPoolField: (id: string, patch: Partial<Omit<GatewayPool, 'id'>>) => void
+  /** Remove the pool with the given id. */
+  removePool: (id: string) => void
   /** Persist all staged fields as one revision-fenced mutation. */
   save: () => void
   /** Drop every staged field. */
@@ -119,13 +148,13 @@ export interface ModelGatewayCardFace {
 }
 
 /** Zone options for the dropdown and the route topology lanes. */
-export const ZONE_OPTIONS: readonly { value: GatewayZone, key: ModelGatewayLocaleKey }[] = [
+export const ZONE_OPTIONS: readonly { value: GatewayZone; key: ModelGatewayLocaleKey }[] = [
   { value: 'quick-qa', key: 'zoneQuickQa' },
   { value: 'workspace', key: 'zoneWorkspace' },
 ]
 
 /** Cost tier options for the profile editor. */
-export const COST_OPTIONS: readonly { value: GatewayCostTier, key: ModelGatewayLocaleKey }[] = [
+export const COST_OPTIONS: readonly { value: GatewayCostTier; key: ModelGatewayLocaleKey }[] = [
   { value: 'free', key: 'costFree' },
   { value: 'low', key: 'costLow' },
   { value: 'standard', key: 'costStandard' },
@@ -133,14 +162,14 @@ export const COST_OPTIONS: readonly { value: GatewayCostTier, key: ModelGatewayL
 ]
 
 /** Speed tier options for the profile editor. */
-export const SPEED_OPTIONS: readonly { value: GatewaySpeedTier, key: ModelGatewayLocaleKey }[] = [
+export const SPEED_OPTIONS: readonly { value: GatewaySpeedTier; key: ModelGatewayLocaleKey }[] = [
   { value: 'fast', key: 'speedFast' },
   { value: 'balanced', key: 'speedBalanced' },
   { value: 'slow', key: 'speedSlow' },
 ]
 
 /** Intelligence level options for the profile editor. */
-export const LEVEL_OPTIONS: readonly { value: string, key: ModelGatewayLocaleKey }[] = [
+export const LEVEL_OPTIONS: readonly { value: string; key: ModelGatewayLocaleKey }[] = [
   { value: '1', key: 'level1' },
   { value: '2', key: 'level2' },
   { value: '3', key: 'level3' },
@@ -149,7 +178,7 @@ export const LEVEL_OPTIONS: readonly { value: string, key: ModelGatewayLocaleKey
 ]
 
 /** Work nature options for the profile editor. */
-export const NATURE_OPTIONS: readonly { value: GatewayNature, key: ModelGatewayLocaleKey }[] = [
+export const NATURE_OPTIONS: readonly { value: GatewayNature; key: ModelGatewayLocaleKey }[] = [
   { value: 'code', key: 'natureCode' },
   { value: 'test', key: 'natureTest' },
   { value: 'research', key: 'natureResearch' },
@@ -160,6 +189,47 @@ export const NATURE_OPTIONS: readonly { value: GatewayNature, key: ModelGatewayL
 
 const COST_RANK: Readonly<Record<GatewayCostTier, number>> = { free: 0, low: 1, standard: 2, high: 3 }
 const SPEED_RANK: Readonly<Record<GatewaySpeedTier, number>> = { fast: 0, balanced: 1, slow: 2 }
+
+/** Pool swatch palette: one hue per pool, cycling when more pools are added. */
+const POOL_COLORS: readonly string[] = [
+  'var(--dsw-alias-state-business-primary)',
+  'var(--dsw-alias-state-success-primary)',
+  'var(--dsw-alias-state-warn-primary)',
+  'var(--dsw-alias-state-error-primary)',
+  'var(--dsw-alias-state-done-primary)',
+  'var(--dsw-alias-state-idle-primary)',
+]
+
+/**
+ * Mirror of the Host fallback pool table, shown before any pool is saved so
+ * the topology and the pool card describe the pools the runtime already enforces.
+ */
+const FALLBACK_POOLS: readonly GatewayPool[] = [
+  {
+    id: 'lkl-internal',
+    name: 'LKL 内部',
+    models: ['LKL-GLM-5.2-FP8', 'LKL-GLM-5.3', 'LKL-GLM-5.3-Flash', 'LKL-Qwen3.8-27B', 'LKL-Qwen4-35B-A3B'],
+    prefixes: [],
+    sticky: true,
+    dailyQuota: 200_000_000,
+  },
+  {
+    id: 'tc-kimi',
+    name: 'TC-Kimi',
+    models: ['TC-kimi-k2.7-code', 'TC-kimi-k2.8-preview', 'TC-kimi-k3', 'TC-kimi-k3.1-pro'],
+    prefixes: [],
+    sticky: false,
+    dailyQuota: 5_000_000,
+  },
+  {
+    id: 'lkl-other',
+    name: '其他 LKL',
+    models: [],
+    prefixes: ['LKL-'],
+    sticky: false,
+    dailyQuota: 200_000_000,
+  },
+]
 
 /** Comparator mirroring `@deepseek-ai/dsh-model-routing` for topology display. */
 export function compareProfiles(left: GatewayModelProfile, right: GatewayModelProfile): number {
@@ -174,6 +244,32 @@ export function compareProfiles(left: GatewayModelProfile, right: GatewayModelPr
     : left.provider < right.provider ? -1 : 1
 }
 
+/**
+ * Resolve the pool one model id belongs to, mirroring the Host resolver for
+ * topology display: pools scan in table order, exact membership wins over
+ * prefixes inside one pool, and the first claiming pool wins overall.
+ * @param pools - the live pool table.
+ * @param model - provider-owned exact model id to resolve.
+ * @returns the first claiming pool, or undefined when no pool claims the model.
+ */
+export function resolveGatewayPool(pools: readonly GatewayPool[], model: string): GatewayPool | undefined {
+  for (const pool of pools) {
+    if (pool.models.includes(model) || pool.prefixes.some(prefix => model.startsWith(prefix))) return pool
+  }
+  return undefined
+}
+
+/**
+ * The swatch color one pool owns in the palette, keyed by its table position.
+ * @param pools - the live pool table.
+ * @param poolId - pool whose color is read.
+ * @returns the palette color, or undefined for an unknown pool id.
+ */
+export function poolColor(pools: readonly GatewayPool[], poolId: string): string | undefined {
+  const index = pools.findIndex(pool => pool.id === poolId)
+  return index === -1 ? undefined : POOL_COLORS[index % POOL_COLORS.length]
+}
+
 /** First catalog provider and its first model for a freshly added route, or empty when the directory is unavailable. */
 function catalogFirstRoute(
   providers: readonly string[],
@@ -185,7 +281,7 @@ function catalogFirstRoute(
   return { provider, model: model ?? '' }
 }
 
-function routeKey(route: { provider: string, model: string }): string {
+function routeKey(route: { provider: string; model: string }): string {
   return `${route.provider} ${route.model}`
 }
 
@@ -216,11 +312,23 @@ function shallowEqualProfiles(left: readonly GatewayModelProfile[], right: reado
   return true
 }
 
+function shallowEqualPools(left: readonly GatewayPool[], right: readonly GatewayPool[]): boolean {
+  if (left.length !== right.length) return false
+  for (let i = 0; i < left.length; i++) {
+    const l = left[i]!
+    const r = right[i]!
+    if (l.id !== r.id || l.name !== r.name || l.sticky !== r.sticky || l.dailyQuota !== r.dailyQuota
+      || l.models.join() !== r.models.join() || l.prefixes.join() !== r.prefixes.join()) return false
+  }
+  return true
+}
+
 /** Bridges the model gateway configuration form onto a staged card. */
 export class ModelGatewayCardController {
   private draftEnabled: boolean | undefined
   private draftRouting: GatewayRouteEntry[] | undefined
   private draftProfiles: GatewayModelProfile[] | undefined
+  private draftPools: GatewayPool[] | undefined
   private draftRevision: number | undefined
   private saving = false
   private failed = false
@@ -229,6 +337,7 @@ export class ModelGatewayCardController {
   private saveGeneration = 0
   private routingEdited = false
   private profilesEdited = false
+  private poolsEdited = false
   private readonly store: SnapshotStore<ModelGatewayCardState>
   private readonly unsubscribe: () => void
   private catalogProviders: readonly string[] = []
@@ -250,7 +359,8 @@ export class ModelGatewayCardController {
         && this.scope.getSnapshot().revision !== this.draftRevision) {
         if (this.currentEnabled() === this.enabled()
           && shallowEqualRouting(this.currentRouting(), this.desiredRouting())
-          && shallowEqualProfiles(this.currentProfiles(), this.desiredProfiles())) this.clearDraft()
+          && shallowEqualProfiles(this.currentProfiles(), this.desiredProfiles())
+          && shallowEqualPools(this.currentPools(), this.desiredPools())) this.clearDraft()
         else this.conflicted = true
       }
       this.publish()
@@ -307,6 +417,9 @@ export class ModelGatewayCardController {
       setProfileField: (provider, model, patch) => { this.setProfileField(provider, model, patch) },
       addRoute: (seed) => { this.addRoute(seed) },
       removeRoute: (index) => { this.removeRoute(index) },
+      addPool: () => this.addPool(),
+      setPoolField: (id, patch) => { this.setPoolField(id, patch) },
+      removePool: (id) => { this.removePool(id) },
       save: () => { void this.save() },
       discard: () => { this.discard() },
     }
@@ -332,6 +445,14 @@ export class ModelGatewayCardController {
     return source.map(profile => ({ ...profile, inputModalities: [...profile.inputModalities], natures: [...profile.natures] }))
   }
 
+  private currentPools(): GatewayPool[] {
+    const value = this.scope.getSnapshot().value
+    if (value === undefined) return []
+    const pools = value.pools ?? []
+    const source = pools.length > 0 ? pools : value.defaultPools ?? FALLBACK_POOLS
+    return source.map(pool => ({ ...pool, models: [...pool.models], prefixes: [...pool.prefixes] }))
+  }
+
   private enabled(): boolean {
     return this.draftEnabled ?? this.currentEnabled()
   }
@@ -344,12 +465,17 @@ export class ModelGatewayCardController {
     return this.draftProfiles ?? this.currentProfiles()
   }
 
+  private desiredPools(): GatewayPool[] {
+    return this.draftPools ?? this.currentPools()
+  }
+
   private beginDraft(): void {
     if (this.draftRouting === undefined) {
       const snapshot = this.scope.getSnapshot()
       this.draftEnabled = snapshot.value?.enabled ?? true
       this.draftRouting = this.currentRouting()
       this.draftProfiles = this.currentProfiles()
+      this.draftPools = this.currentPools()
       this.draftRevision = snapshot.revision
     }
   }
@@ -432,7 +558,7 @@ export class ModelGatewayCardController {
     profiles[index] = { ...profiles[index]!, provider, model }
   }
 
-  private addRoute(seed?: { zone?: GatewayZone, provider?: string, model?: string }): void {
+  private addRoute(seed?: { zone?: GatewayZone; provider?: string; model?: string }): void {
     const snapshot = this.scope.getSnapshot()
     if (this.disposed || snapshot.status !== 'ready' || !snapshot.writable || this.saving) return
     this.beginDraft()
@@ -467,13 +593,59 @@ export class ModelGatewayCardController {
     this.publish()
   }
 
+  private addPool(): string {
+    const snapshot = this.scope.getSnapshot()
+    if (this.disposed || snapshot.status !== 'ready' || !snapshot.writable || this.saving) return ''
+    this.beginDraft()
+    const pool: GatewayPool = {
+      id: randomUUID(),
+      name: '',
+      models: [],
+      prefixes: [],
+      sticky: false,
+    }
+    this.draftPools!.push(pool)
+    this.poolsEdited = true
+    this.failed = false
+    this.publish()
+    return pool.id
+  }
+
+  private setPoolField(id: string, patch: Partial<Omit<GatewayPool, 'id'>>): void {
+    const snapshot = this.scope.getSnapshot()
+    if (this.disposed || snapshot.status !== 'ready' || !snapshot.writable || this.saving) return
+    this.beginDraft()
+    const pools = this.draftPools!
+    const index = pools.findIndex(pool => pool.id === id)
+    if (index === -1) return
+    pools[index] = { ...pools[index]!, ...patch }
+    this.poolsEdited = true
+    this.failed = false
+    this.publish()
+  }
+
+  private removePool(id: string): void {
+    const snapshot = this.scope.getSnapshot()
+    if (this.disposed || snapshot.status !== 'ready' || !snapshot.writable || this.saving) return
+    this.beginDraft()
+    const pools = this.draftPools!
+    const index = pools.findIndex(pool => pool.id === id)
+    if (index === -1) return
+    pools.splice(index, 1)
+    this.poolsEdited = true
+    this.failed = false
+    this.publish()
+  }
+
   private clearDraft(): void {
     this.draftEnabled = undefined
     this.draftRouting = undefined
     this.draftProfiles = undefined
+    this.draftPools = undefined
     this.draftRevision = undefined
     this.routingEdited = false
     this.profilesEdited = false
+    this.poolsEdited = false
     this.failed = false
     this.conflicted = false
   }
@@ -489,10 +661,12 @@ export class ModelGatewayCardController {
     const desiredEnabled = this.enabled()
     const desiredRouting = this.desiredRouting()
     const desiredProfiles = this.desiredProfiles()
+    const desiredPools = this.desiredPools()
     if (this.disposed || snapshot.status !== 'ready' || !snapshot.writable || this.saving
       || (this.currentEnabled() === desiredEnabled
         && shallowEqualRouting(this.currentRouting(), desiredRouting)
-        && shallowEqualProfiles(this.currentProfiles(), desiredProfiles))) return
+        && shallowEqualProfiles(this.currentProfiles(), desiredProfiles)
+        && shallowEqualPools(this.currentPools(), desiredPools))) return
     if (this.draftRouting !== undefined && snapshot.revision !== this.draftRevision) {
       this.conflicted = true
       this.publish()
@@ -520,11 +694,19 @@ export class ModelGatewayCardController {
         })),
       })
     }
+    if (this.poolsEdited) {
+      ops.push({
+        op: 'set',
+        path: ['pools'],
+        value: desiredPools.map(pool => ({ ...pool, models: [...pool.models], prefixes: [...pool.prefixes] })),
+      })
+    }
     await this.scope.mutate(ops, this.draftRevision)
     if (generation !== this.saveGeneration) return
     const landed = this.currentEnabled() === desiredEnabled
       && shallowEqualRouting(this.currentRouting(), desiredRouting)
       && shallowEqualProfiles(this.currentProfiles(), desiredProfiles)
+      && shallowEqualPools(this.currentPools(), desiredPools)
     this.saving = false
     this.failed = !landed
     if (landed) this.clearDraft()
@@ -535,12 +717,14 @@ export class ModelGatewayCardController {
     const snapshot = this.scope.getSnapshot()
     const desiredRouting = this.desiredRouting()
     const desiredProfiles = this.desiredProfiles()
+    const desiredPools = this.desiredPools()
     return {
       available: snapshot.status === 'ready',
       writable: snapshot.writable,
       dirty: this.currentEnabled() !== this.enabled()
         || !shallowEqualRouting(this.currentRouting(), desiredRouting)
-        || !shallowEqualProfiles(this.currentProfiles(), desiredProfiles),
+        || !shallowEqualProfiles(this.currentProfiles(), desiredProfiles)
+        || !shallowEqualPools(this.currentPools(), desiredPools),
       invalid: false,
       saving: this.saving,
       failed: this.failed,
@@ -551,6 +735,7 @@ export class ModelGatewayCardController {
         inputModalities: [...profile.inputModalities],
         natures: [...profile.natures],
       })),
+      pools: desiredPools.map(pool => ({ ...pool, models: [...pool.models], prefixes: [...pool.prefixes] })),
       conflicted: this.conflicted,
       catalogProviders: this.catalogProviders,
       catalogModels: this.catalogModels,

@@ -7,9 +7,9 @@ import {
   Menu, Tag, Tooltip, type TagTone,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
-  GatewayLevel, GatewayModelProfile, GatewayRouteEntry, GatewayZone, ModelGatewayCardState,
+  GatewayLevel, GatewayModelProfile, GatewayRouteEntry, GatewayZone, GatewayPool, ModelGatewayCardState,
 } from './model-gateway-card-controller.ts'
-import { ZONE_OPTIONS, compareProfiles } from './model-gateway-card-controller.ts'
+import { ZONE_OPTIONS, compareProfiles, poolColor, resolveGatewayPool } from './model-gateway-card-controller.ts'
 import type { ModelGatewayLocaleKey, ModelGatewayTranslate } from './locales.ts'
 import css from './ModelGatewaySection.module.css'
 
@@ -62,6 +62,16 @@ const MAX_ZOOM = 2.5
 
 const REQUEST_ID = 'request'
 
+/** Format one token quota for the legend and pool card. */
+function formatTokens(tokens: number): string {
+  return new Intl.NumberFormat().format(tokens)
+}
+
+/** The display name one pool shows, with the unnamed placeholder for an empty name. */
+function poolName(pool: GatewayPool, t: ModelGatewayTranslate): string {
+  return pool.name === '' ? t('poolUnnamed') : pool.name
+}
+
 /** One zone's rank position for one exact route. */
 interface RouteOccurrence {
   zone: GatewayZone
@@ -78,15 +88,15 @@ interface LayoutNode {
   width: number
   height: number
   accent: string
-  portsIn: readonly { x: number, y: number }[]
-  portsOut: readonly { x: number, y: number }[]
+  portsIn: readonly { x: number; y: number }[]
+  portsOut: readonly { x: number; y: number }[]
   route?: {
     provider: string
     model: string
     profile: GatewayModelProfile | undefined
     occurrences: readonly RouteOccurrence[]
   }
-  zone?: { zone: GatewayZone, count: number }
+  zone?: { zone: GatewayZone; count: number }
 }
 
 /** One wire between two ports, resolved to a path only once nodes are placed. */
@@ -226,7 +236,7 @@ function buildLayout(state: ModelGatewayCardState): GraphLayout {
   for (const { nodes } of chains) {
     for (let i = 0; i + 1 < nodes.length; i++) routeKeysWithOutput.add(nodes[i]!.key)
   }
-  const routeNodes: LayoutNode[] = orderedRoutes.map(entry => {
+  const routeNodes: LayoutNode[] = orderedRoutes.map((entry) => {
     const node: LayoutNode = {
       id: `route:${entry.key}`,
       kind: 'route',
@@ -306,7 +316,7 @@ export function RoutingTopology(props: RoutingTopologyProps) {
   const { state, t, disabled, onEdit, onAdd } = props
   const graph = useMemo(() => buildLayout(state), [state])
   const nodeById = useMemo(() => new Map(graph.nodes.map(node => [node.id, node])), [graph])
-  const [overrides, setOverrides] = useState<Readonly<Record<string, { x: number, y: number }>>>({})
+  const [overrides, setOverrides] = useState<Readonly<Record<string, { x: number; y: number }>>>({})
   const [view, setView] = useState({ x: 0, y: 0, k: 1 })
   const [picker, setPicker] = useState<string | null>(null)
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -324,12 +334,22 @@ export function RoutingTopology(props: RoutingTopologyProps) {
 
   /** Effective node positions: the auto layout with the user's drags applied. */
   const positions = useMemo(() => {
-    const map = new Map<string, { x: number, y: number }>()
+    const map = new Map<string, { x: number; y: number }>()
     for (const node of graph.nodes) map.set(node.id, overrides[node.id] ?? { x: node.x, y: node.y })
     return map
   }, [graph, overrides])
 
-  const wires = useMemo(() => graph.edges.map(edge => {
+  /** The pool each route belongs to, resolved from the live pool table. */
+  const poolByRoute = useMemo(() => {
+    const map = new Map<string, GatewayPool | undefined>()
+    for (const node of graph.nodes) {
+      if (node.kind !== 'route' || node.route === undefined) continue
+      if (!map.has(node.id)) map.set(node.id, resolveGatewayPool(state.pools, node.route.model))
+    }
+    return map
+  }, [graph, state.pools])
+
+  const wires = useMemo(() => graph.edges.map((edge) => {
     const from = nodeById.get(edge.from)!
     const to = nodeById.get(edge.to)!
     const fromPort = from.portsOut[edge.fromPort]!
@@ -372,7 +392,7 @@ export function RoutingTopology(props: RoutingTopologyProps) {
       const rect = viewport.getBoundingClientRect()
       const centerX = event.clientX - rect.left
       const centerY = event.clientY - rect.top
-      setView(current => {
+      setView((current) => {
         const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, current.k * Math.exp(-event.deltaY * 0.0015)))
         const ratio = k / current.k
         return { k, x: centerX - (centerX - current.x) * ratio, y: centerY - (centerY - current.y) * ratio }
@@ -388,7 +408,7 @@ export function RoutingTopology(props: RoutingTopologyProps) {
     const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next))
     const centerX = viewport.clientWidth / 2
     const centerY = viewport.clientHeight / 2
-    setView(current => {
+    setView((current) => {
       const ratio = k / current.k
       return { k, x: centerX - (centerX - current.x) * ratio, y: centerY - (centerY - current.y) * ratio }
     })
@@ -452,7 +472,7 @@ export function RoutingTopology(props: RoutingTopologyProps) {
           <span className={css.toolbarControl}>
             <Button size="sm" className={css.toolbarButton} aria-label={t('zoomOut')}
               disabled={view.k <= MIN_ZOOM}
-              onMouseDown={event => { event.preventDefault() }}
+              onMouseDown={(event) => { event.preventDefault() }}
               onClick={() => { zoomTo(Math.round((view.k - 0.15) * 100) / 100) }}>
               <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M2 8h12" fill="none" stroke="currentColor" strokeWidth="1.5" />
@@ -465,7 +485,7 @@ export function RoutingTopology(props: RoutingTopologyProps) {
           <span className={css.toolbarControl}>
             <Button size="sm" className={css.toolbarButton} aria-label={t('zoomIn')}
               disabled={view.k >= MAX_ZOOM}
-              onMouseDown={event => { event.preventDefault() }}
+              onMouseDown={(event) => { event.preventDefault() }}
               onClick={() => { zoomTo(Math.round((view.k + 0.15) * 100) / 100) }}>
               <IconPlusOutlineRegular size={14} />
             </Button>
@@ -481,12 +501,34 @@ export function RoutingTopology(props: RoutingTopologyProps) {
         </Button>
       </div>
 
+      {state.pools.length > 0
+        ? (
+          <div className={css.poolLegend}>
+            {state.pools.map(pool => (
+              <span className={css.poolLegendItem} key={pool.id}>
+                <span
+                  className={css.poolSwatch}
+                  style={{ background: poolColor(state.pools, pool.id) }}
+                />
+                <span>{poolName(pool, t)}</span>
+                {pool.sticky ? <Tag tone="info">{t('poolStickyBadge')}</Tag> : null}
+                <span className={css.poolLegendMeta}>
+                  {pool.dailyQuota === undefined
+                    ? t('poolQuotaUnlimited')
+                    : t('poolQuotaPerDay', { tokens: formatTokens(pool.dailyQuota) })}
+                </span>
+              </span>
+            ))}
+          </div>
+        )
+        : null}
+
       <div
         className={css.canvas}
         ref={viewportRef}
         role="group"
         aria-label={t('topologyCanvas')}
-        onPointerDown={event => {
+        onPointerDown={(event) => {
           if (disabled || event.button !== 0) return
           event.currentTarget.setPointerCapture(event.pointerId)
           dragRef.current = {
@@ -498,7 +540,7 @@ export function RoutingTopology(props: RoutingTopologyProps) {
             baseY: view.y,
           }
         }}
-        onPointerMove={event => {
+        onPointerMove={(event) => {
           const drag = dragRef.current
           if (drag === null || event.pointerId !== drag.pointerId) return
           if (drag.id !== '') {
@@ -525,7 +567,7 @@ export function RoutingTopology(props: RoutingTopologyProps) {
           <svg className={css.wires} width={graph.worldWidth} height={graph.worldHeight} aria-hidden="true">
             {wires.map(wire => <path key={wire.id} d={wire.d} fill="none" stroke={wire.color} strokeWidth={2} />)}
           </svg>
-          {graph.nodes.map(node => {
+          {graph.nodes.map((node) => {
             const at = positions.get(node.id)!
             const shell = {
               left: at.x,
@@ -543,7 +585,7 @@ export function RoutingTopology(props: RoutingTopologyProps) {
                 <div className={css.graphNode} data-node={node.id} key={node.id} ref={bind} style={shell}>
                   <div
                     className={css.nodeHeader}
-                    onPointerDown={event => { onHeaderPointerDown(event, node) }}
+                    onPointerDown={(event) => { onHeaderPointerDown(event, node) }}
                     onPointerMove={onHeaderPointerMove}
                     onPointerUp={onHeaderPointerUp}
                     onPointerCancel={onHeaderPointerUp}
@@ -563,7 +605,7 @@ export function RoutingTopology(props: RoutingTopologyProps) {
                   <div className={css.nodeHeader}>
                     <span
                       className={css.dragHandle}
-                      onPointerDown={event => { onHeaderPointerDown(event, node) }}
+                      onPointerDown={(event) => { onHeaderPointerDown(event, node) }}
                       onPointerMove={onHeaderPointerMove}
                       onPointerUp={onHeaderPointerUp}
                       onPointerCancel={onHeaderPointerUp}
@@ -576,8 +618,8 @@ export function RoutingTopology(props: RoutingTopologyProps) {
                       <span className={css.toolbarControl}>
                         <Button size="sm" className={css.zoneAdd} aria-label={t('routingAdd')}
                           disabled={disabled}
-                          onPointerDown={event => { event.stopPropagation() }}
-                          onMouseDown={event => { event.preventDefault() }}
+                          onPointerDown={(event) => { event.stopPropagation() }}
+                          onMouseDown={(event) => { event.preventDefault() }}
                           onClick={() => { onAdd(zone.zone) }}>
                           <IconPlusOutlineRegular size={12} />
                         </Button>
@@ -594,6 +636,7 @@ export function RoutingTopology(props: RoutingTopologyProps) {
               )
             }
             const route = node.route!
+            const pool = poolByRoute.get(node.id)
             const ranks = route.occurrences
               .map(occurrence => t('routeZoneRank', {
                 rank: occurrence.rank,
@@ -604,7 +647,7 @@ export function RoutingTopology(props: RoutingTopologyProps) {
               <div className={css.graphNode} data-node={node.id} key={node.id} ref={bind} style={shell}>
                 <div
                   className={css.nodeHeader}
-                  onPointerDown={event => { onHeaderPointerDown(event, node) }}
+                  onPointerDown={(event) => { onHeaderPointerDown(event, node) }}
                   onPointerMove={onHeaderPointerMove}
                   onPointerUp={onHeaderPointerUp}
                   onPointerCancel={onHeaderPointerUp}
@@ -615,7 +658,7 @@ export function RoutingTopology(props: RoutingTopologyProps) {
                   type="button"
                   className={css.routeBody}
                   disabled={disabled}
-                  onPointerDown={event => { event.stopPropagation() }}
+                  onPointerDown={(event) => { event.stopPropagation() }}
                   onClick={() => { activate(node) }}
                   aria-label={t('routeNodeLabel', {
                     model: route.model, provider: route.provider, ranks,
@@ -623,6 +666,17 @@ export function RoutingTopology(props: RoutingTopologyProps) {
                 >
                   <span className={css.routeRow}>
                     <span className={css.routeProvider}>{route.provider}</span>
+                    {pool === undefined
+                      ? null
+                      : (
+                        <span
+                          className={pool.sticky ? `${css.poolChip} ${css.poolChipSticky}` : css.poolChip}
+                          style={{ '--pool-color': poolColor(state.pools, pool.id) } as CSSProperties}
+                        >
+                          <span className={css.poolDot} />
+                          {poolName(pool, t)}
+                        </span>
+                      )}
                     {route.profile === undefined
                       ? <Tag tone="neutral">?</Tag>
                       : <Tag tone={LEVEL_TONE[route.profile.level]}>
@@ -664,7 +718,7 @@ export function RoutingTopology(props: RoutingTopologyProps) {
         portal
         items={pickerItems}
         onClose={() => { setPicker(null) }}
-        onSelect={zone => {
+        onSelect={(zone) => {
           const occurrence = pickerNode?.route?.occurrences.find(item => item.zone === zone)
           setPicker(null)
           if (occurrence !== undefined) onEdit(occurrence.index)

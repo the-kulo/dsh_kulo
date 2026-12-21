@@ -21,7 +21,7 @@ import { en, zh, type ModelGatewayLocaleKey } from './locales.ts'
 export type { ModelGatewaySectionFace, ModelGatewaySectionProps } from './ModelGatewaySection.tsx'
 export type {
   ModelGatewayCardFace, ModelGatewayCardState,
-  GatewayRouteEntry, GatewayZone, GatewayModelProfile, GatewayLevel,
+  GatewayRouteEntry, GatewayZone, GatewayModelProfile, GatewayPool, GatewayLevel,
 } from './model-gateway-card-controller.ts'
 export type { ModelGatewayLocaleKey } from './locales.ts'
 

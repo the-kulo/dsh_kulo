@@ -6,6 +6,7 @@ import z from '@deepseek-ai/schemastery'
 import type { ModelIntelligenceLevel, ModelProfile, ModelRouteModality } from '@deepseek-ai/dsh-model-routing'
 import { ModelProfileSchema } from '@deepseek-ai/dsh-model-routing'
 import type { Zone } from './types.ts'
+import type { ModelGatewayPool } from './types.ts'
 
 /** One editable zone → model routing entry. Order comes from the model profile. */
 export interface ModelGatewayRouteEntry {
@@ -25,6 +26,8 @@ export interface ModelGatewaySettings {
   readonly routing: readonly ModelGatewayRouteEntry[]
   /** Six-dimension profile per exact route; ranking reads this. */
   readonly profiles: readonly ModelProfile[]
+  /** User-editable model pools with sticky binding and daily quotas. */
+  readonly pools: readonly ModelGatewayPool[]
 }
 
 /** Optional deployment base for the preference. */
@@ -35,10 +38,14 @@ export interface ModelGatewayConfigShape {
   readonly routing: Volatile<ModelGatewayRouteEntry[]>
   /** Initial profile table inherited when the user document does not override it. */
   readonly profiles: Volatile<ModelProfile[]>
+  /** Initial pool table inherited when the user document does not override it. */
+  readonly pools: Volatile<ModelGatewayPool[]>
   /** Deployment default routing table used when the user document carries no routing. */
   readonly defaultRouting: Volatile<ModelGatewayRouteEntry[]>
   /** Deployment default profiles used when the user document carries none. */
   readonly defaultProfiles: Volatile<ModelProfile[]>
+  /** Deployment default pool table used when the user document carries none. */
+  readonly defaultPools: Volatile<ModelGatewayPool[]>
 }
 
 const ZoneSchema = z.union([
@@ -53,6 +60,18 @@ export const ModelGatewayRouteEntrySchema: z<ModelGatewayRouteEntry> = z.object(
   model: z.string().min(1).required(),
 })
 
+const ModelIdSchema = z.string().min(1)
+
+/** Schema for {@link ModelGatewayPool}. */
+export const ModelGatewayPoolSchema: z<ModelGatewayPool> = z.object({
+  id: z.string().min(1).required(),
+  name: z.string().min(1).required(),
+  models: z.array(ModelIdSchema).default([]),
+  prefixes: z.array(ModelIdSchema).default([]),
+  sticky: z.boolean().default(false),
+  dailyQuota: z.number().step(1).min(1) as z<number | undefined>,
+})
+
 const LKL_MODEL = 'LKL-GLM-5.2-FP8'
 const FLASH_MODEL = 'deepseek-v4-flash'
 const PRO_MODEL = 'deepseek-v4-pro'
@@ -62,20 +81,53 @@ const K3_MODEL = 'k3'
  * Conservative fallback: the historical route shape with each model's
  * intelligence level, resolved at runtime from the live model directory.
  */
-const FALLBACK_SHAPE: readonly { readonly model: string, readonly level: ModelIntelligenceLevel }[] = [
+const FALLBACK_SHAPE: readonly { readonly model: string; readonly level: ModelIntelligenceLevel }[] = [
   { model: LKL_MODEL, level: 3 },
   { model: FLASH_MODEL, level: 3 },
   { model: K3_MODEL, level: 3 },
   { model: PRO_MODEL, level: 4 },
 ]
 
-const FALLBACK_ROUTING: readonly { readonly zone: Zone, readonly model: string }[] = [
+const FALLBACK_ROUTING: readonly { readonly zone: Zone; readonly model: string }[] = [
   { zone: 'workspace', model: LKL_MODEL },
   { zone: 'workspace', model: FLASH_MODEL },
   { zone: 'workspace', model: K3_MODEL },
   { zone: 'workspace', model: PRO_MODEL },
   { zone: 'quick-qa', model: LKL_MODEL },
   { zone: 'quick-qa', model: FLASH_MODEL },
+]
+
+/**
+ * Conservative fallback pool table: the internal LKL pool (sticky, 200M
+ * tokens/day), the TC-Kimi pool (5M tokens/day), and an other-LKL prefix
+ * pool (200M tokens/day). The editor CRUD-edits the user override of this
+ * table; the runtime reads the effective table through {@link current}.
+ */
+const FALLBACK_POOLS: readonly ModelGatewayPool[] = [
+  {
+    id: 'lkl-internal',
+    name: 'LKL 内部',
+    models: ['LKL-GLM-5.2-FP8', 'LKL-GLM-5.3', 'LKL-GLM-5.3-Flash', 'LKL-Qwen3.8-27B', 'LKL-Qwen4-35B-A3B'],
+    prefixes: [],
+    sticky: true,
+    dailyQuota: 200_000_000,
+  },
+  {
+    id: 'tc-kimi',
+    name: 'TC-Kimi',
+    models: ['TC-kimi-k2.7-code', 'TC-kimi-k2.8-preview', 'TC-kimi-k3', 'TC-kimi-k3.1-pro'],
+    prefixes: [],
+    sticky: false,
+    dailyQuota: 5_000_000,
+  },
+  {
+    id: 'lkl-other',
+    name: '其他 LKL',
+    models: [],
+    prefixes: ['LKL-'],
+    sticky: false,
+    dailyQuota: 200_000_000,
+  },
 ]
 
 /** Minimal structural face of the optional LLM directory used by the conservative fallback. */
@@ -89,8 +141,10 @@ export class ModelGatewayConfig extends Service {
     enabled: z.boolean().default(true).volatile(),
     routing: z.array(ModelGatewayRouteEntrySchema).default([]).volatile(),
     profiles: z.array(ModelProfileSchema).default([]).volatile(),
+    pools: z.array(ModelGatewayPoolSchema).default([]).volatile(),
     defaultRouting: z.array(ModelGatewayRouteEntrySchema).default([]).volatile().hidden(true),
     defaultProfiles: z.array(ModelProfileSchema).default([]).volatile().hidden(true),
+    defaultPools: z.array(ModelGatewayPoolSchema).default([]).volatile().hidden(true),
   })
 
   constructor(ctx: Context, private config: ModelGatewayConfigShape) {
@@ -99,7 +153,7 @@ export class ModelGatewayConfig extends Service {
 
   /**
    * Read the current effective gateway routing preference.
-   * @returns the resolved enabled state, routing table, and profiles.
+   * @returns the resolved enabled state, routing table, profiles, and pools.
    */
   current(): ModelGatewaySettings {
     return {
@@ -110,6 +164,7 @@ export class ModelGatewayConfig extends Service {
         inputModalities: [...profile.inputModalities],
         natures: [...profile.natures],
       })),
+      pools: this.effectivePools(),
     }
   }
 
@@ -137,11 +192,31 @@ export class ModelGatewayConfig extends Service {
     const defaults = this.config.defaultProfiles.get()
     const selected = configured.length > 0 ? configured
       : defaults.length > 0 ? defaults
-      : this.fallbackProfiles()
+        : this.fallbackProfiles()
     return selected.map(profile => ({
       ...profile,
       inputModalities: [...profile.inputModalities],
       natures: [...profile.natures],
+    }))
+  }
+
+  /**
+   * Resolve the pool table: the user override when present, otherwise the
+   * deployment `defaultPools`, otherwise the conservative fallback pools.
+   * The volatile snapshot is deeply frozen, so each pool is copied into the
+   * mutable member shape the interface and the schema describe.
+   * @returns the effective model pool table.
+   */
+  private effectivePools(): readonly ModelGatewayPool[] {
+    const configured = this.config.pools.get()
+    const defaults = this.config.defaultPools.get()
+    const selected = configured.length > 0 ? configured
+      : defaults.length > 0 ? defaults
+        : FALLBACK_POOLS
+    return selected.map(pool => ({
+      ...pool,
+      models: [...pool.models],
+      prefixes: [...pool.prefixes],
     }))
   }
 

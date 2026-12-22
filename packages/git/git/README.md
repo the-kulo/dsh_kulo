@@ -87,10 +87,12 @@ the plan omits are committed afterwards as
 commit.
 
 The planner tries the session's routed provider/model first, then the live
-model-gateway routes in tier order (`expert`, `pool`, `local`), up to
-`planAttempts` attempts. When every attempt fails — or no `llm` service is
-mounted — the turn falls back to the single template commit, so a planning
-failure never costs the changes.
+model-gateway routes in table order, up to `planAttempts` attempts. Each attempt
+runs at the route's least exposed reasoning effort (so thinking does not consume
+the answer budget) with an 8192-token output cap sized for the 200-line change
+list. When every attempt fails — or no `llm` service is mounted — the turn falls
+back to the single template commit, so a planning failure never costs the
+changes.
 
 Commits are pushed only when the binding sets `autoPush`, which also publishes
 promotions. The model does not see commits or pushes (no session event is added

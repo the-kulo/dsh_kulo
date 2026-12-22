@@ -4,11 +4,5 @@
       config:
         serverName: blender
         transport: stdio
-        command: 'C:\Users\gly\scoop\apps\miniconda3\current\Scripts\uvx.exe'
-        args: ['--python', '3.11', 'mcp-for-blender']
-        env:
-          UV_PYTHON_PREFERENCE: only-managed
-          UV_DEFAULT_INDEX: 'https://pypi.tuna.tsinghua.edu.cn/simple'
-          HTTP_PROXY: 'http://127.0.0.1:7890'
-          HTTPS_PROXY: 'http://127.0.0.1:7890'
+        command: 'C:\Users\gly\.local\bin\mcp-for-blender.exe'
         startupTimeoutMs: 120000

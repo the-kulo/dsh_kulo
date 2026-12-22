@@ -33,7 +33,11 @@ import z from '@deepseek-ai/schemastery'
 import { decideStickyStep, eligibleRoutes, PoolQuotaLedger, usageTokens } from './policy.ts'
 
 export const name = 'model-gateway-failover'
-export const inject = ['agents', 'llm']
+// Every service this plugin reads at apply time is declared here so activation
+// waits for it: reading them with ctx.get inside apply without injecting them
+// is a startup race (row order carries no load semantics) and a missing
+// service silently disables failover for the whole process lifetime.
+export const inject = ['agents', 'llm', 'modelGatewaySettings', 'sessionProjections']
 
 /** This executor has no config; the routing table owns the failover order. */
 export type Config = Readonly<Record<string, never>>
@@ -169,9 +173,8 @@ async function settleDownstream(next: () => Promise<RequestErrorAction>): Promis
  * routing on the agent request-recovery and step-preparation waterfalls.
  * @param ctx - plugin context owning the listener.
  * @param config - empty executor config; the routing table owns route order.
- * @returns when the listener is ready.
  */
-export async function apply(ctx: Context, config: Config = {}): Promise<void> {
+export function apply(ctx: Context, config: Config = {}): void {
   const [key] = Object.keys(config)
   if (key !== undefined) throw new Error(`model-gateway-failover: unknown key "${key}"`)
   const gateway = ctx.get('modelGatewaySettings') as { current(): ModelGatewaySettings } | undefined

@@ -193,8 +193,6 @@
     { "path": "./packages/client/ui-git" },
     { "path": "./packages/client/ui-settings-auto-shutdown" },
     { "path": "./packages/client/ui-settings-model-gateway" },
-    { "path": "./packages/client/ui-settings-usage/tsconfig.client.json" },
-    { "path": "./packages/client/ui-settings-skills" },
-    { "path": "./packages/client/ui-settings-mcp" }
+    { "path": "./packages/client/ui-settings-usage/tsconfig.client.json" }
   ]
 }

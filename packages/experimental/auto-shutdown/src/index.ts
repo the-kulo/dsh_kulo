@@ -94,14 +94,16 @@ export const Config = z.object({
  * @param config - validated Loader configuration.
  * @returns the resolved values for one watch cycle.
  */
-function resolveConfig(config: Config): ResolvedConfig {
+export function resolveConfig(config: Config): ResolvedConfig {
   return {
     armed: config.armed?.get() ?? false,
     idleMs: config.idleMs?.get() ?? DEFAULT_IDLE_MS,
     graceSeconds: config.graceSeconds?.get() ?? DEFAULT_GRACE_SECONDS,
     dryRun: config.dryRun?.get() ?? true,
     requireWork: config.requireWork?.get() ?? true,
-    command: config.command,
+    // Schemastery coerces an absent optional list to `[]`; an empty list is no
+    // explicit override, so the platform default command applies.
+    command: config.command !== undefined && config.command.length > 0 ? config.command : undefined,
   }
 }
 
@@ -291,7 +293,7 @@ export function apply(ctx: Context, config: Config): void {
       }),
     ]
     if (jobs !== undefined) {
-      disposers.push(jobs.events.subscribe({ owners: 'all' }, event => {
+      disposers.push(jobs.events.subscribe({ owners: 'all' }, (event) => {
         if (event.type === 'registered' || event.type === 'progress' || event.type === 'stopping') noteActivity()
         else reevaluate()
       }))

@@ -20,9 +20,9 @@ import type { CSSProperties, ReactElement, ReactNode } from 'react'
 import clsx from 'clsx'
 import {
   ConnectionIndicator, Tooltip, useModalLayer,
-  IconAgentPresetOutlineMedium, IconApiOutlineMedium, IconArchiveOutlineMedium, IconBranchOutlineMedium,
+  IconAgentPresetOutlineMedium, IconArchiveOutlineMedium, IconBranchOutlineMedium,
   IconCloseOutlineRegular, IconCordisPluginOutlineMedium, IconDataOutlineMedium, IconGaugeOutlineMedium,
-  IconGlobeOutlineMedium, IconRemoteConnectionOutlineMedium, IconSettingsOutlineMedium, IconSkillOutlineMedium,
+  IconGlobeOutlineMedium, IconRemoteConnectionOutlineMedium, IconSettingsOutlineMedium,
   IconUserOutlineMedium, IconUsersOutlineMedium,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ConnectionIndicatorState } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -63,7 +63,7 @@ function ContentScaler({ children }: { readonly children: ReactNode }): ReactEle
       window.addEventListener('resize', measure)
       return () => { window.removeEventListener('resize', measure) }
     }
-    const observer = new ResizeObserver(entries => {
+    const observer = new ResizeObserver((entries) => {
       update(entries[0]?.contentRect.width ?? 0)
     })
     observer.observe(parent)
@@ -89,8 +89,6 @@ function navIcon(id: string) {
   if (id === 'model-gateway') return <IconGlobeOutlineMedium size={16} />
   if (id === 'subagent-model-pool') return <IconUsersOutlineMedium size={16} />
   if (id === 'plugins') return <IconCordisPluginOutlineMedium size={16} />
-  if (id === 'skills') return <IconSkillOutlineMedium size={16} />
-  if (id === 'mcp') return <IconApiOutlineMedium size={16} />
   if (id === 'usage') return <IconGaugeOutlineMedium size={16} />
   if (id === 'git') return <IconBranchOutlineMedium size={16} />
   if (id === 'agent-presets') return <IconAgentPresetOutlineMedium size={16} />

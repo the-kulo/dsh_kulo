@@ -48,7 +48,7 @@ export interface ConnectorsActionOwnerProps {
 }
 
 /**
- * Tab props: the Plugins page's install, open, and own-page callbacks, the tab's actions and custom servers section,
+ * Tab props: the Plugins page's install, open, and own-page callbacks, the tab's actions and sections,
  * the dictionary, and the injected face.
  */
 export type ConnectorsTabProps = PropsRuntime<'plugins.tab'> & PropsRenderSlots<'connectors.actions' | 'connectors.custom'>
@@ -56,8 +56,8 @@ export type ConnectorsTabProps = PropsRuntime<'plugins.tab'> & PropsRenderSlots<
 
 /**
  * List every official connector above the custom servers section, with the tab's actions at the end of the first
- * heading's row; a missing connector installs at the running release through the page's install dialog, and an
- * installed one carries its enable switch. Once the states are read, a row opens the connector's page from anywhere
+ * heading's row; a missing connector installs at the running release through the page's install dialog, and
+ * an installed one carries its enable switch. Once the states are read, a row opens the connector's page from anywhere
  * outside its action: an installed connector's page on Installed, and otherwise a page of the tab's own. A connector's
  * and a server's page are the tab's own pages on the Plugins page: while one is open, the tab shows only that page,
  * under the crumb the Plugins page draws.

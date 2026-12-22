@@ -1,16 +1,16 @@
 /**
  * Create and edit dialog for one skill document: routing fields, invocation, and body.
- * @module @deepseek-ai/dsh-client-ui-settings-skills/client/SkillEditorDialog
+ * @module @deepseek-ai/dsh-client-ui-connectors/client/SkillEditorDialog
  */
 
-import { useState } from 'react'
+import { useCallback, useState, type ChangeEvent } from 'react'
 import type { SkillCreateInput, SkillDocument, SkillDocumentChange } from '@deepseek-ai/dsh-skill-market/types'
 import { Button, Input, Modal, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import css from './SkillEditorDialog.module.css'
 
 /** Dictionary namespace whose copy this dialog renders. */
-type NS = 'settings.skills'
+type NS = 'connectors.skills'
 
 /** The editable fields of one skill document. */
 export interface SkillEditorValues {
@@ -73,7 +73,7 @@ export interface SkillEditorDialogProps {
   readonly busy: boolean
   /** The last save failure, or null. */
   readonly failure: string | null
-  /** Translate seat of the skills Settings namespace. */
+  /** Translate seat of the skills section namespace. */
   readonly t: TranslateNS<NS>
   /** Close the dialog without saving. */
   readonly onClose: () => void
@@ -93,7 +93,7 @@ export function SkillEditorDialog({
   const [userInvocable, setUserInvocable] = useState(values.userInvocable)
   const nameValid = SKILL_NAME.test(name)
   const canSave = (editing || nameValid) && description.trim().length > 0 && !busy
-  const submit = (): void => {
+  const submit = useCallback(() => {
     onSubmit({
       name: name.trim(),
       description,
@@ -102,7 +102,10 @@ export function SkillEditorDialog({
       modelInvocable,
       userInvocable,
     })
-  }
+  }, [onSubmit, name, description, whenToUse, content, modelInvocable, userInvocable])
+  const changeName = useCallback((event: ChangeEvent<HTMLInputElement>) => { setName(event.target.value) }, [])
+  const changeDescription = useCallback((event: ChangeEvent<HTMLInputElement>) => { setDescription(event.target.value) }, [])
+  const changeWhenToUse = useCallback((event: ChangeEvent<HTMLInputElement>) => { setWhenToUse(event.target.value) }, [])
   return (
     <Modal
       open
@@ -127,7 +130,7 @@ export function SkillEditorDialog({
           disabled={editing || busy}
           aria-label={t('nameLabel')}
           placeholder={t('namePlaceholder')}
-          onChange={(event) => { setName(event.target.value) }}
+          onChange={changeName}
         />
         {editing ? null : <span className={css.hint}>{t('nameHint')}</span>}
       </label>
@@ -139,7 +142,7 @@ export function SkillEditorDialog({
           disabled={busy}
           aria-label={t('descriptionLabel')}
           placeholder={t('descriptionPlaceholder')}
-          onChange={(event) => { setDescription(event.target.value) }}
+          onChange={changeDescription}
         />
       </label>
       <label className={css.field}>
@@ -150,7 +153,7 @@ export function SkillEditorDialog({
           disabled={busy}
           aria-label={t('whenToUseLabel')}
           placeholder={t('whenToUsePlaceholder')}
-          onChange={(event) => { setWhenToUse(event.target.value) }}
+          onChange={changeWhenToUse}
         />
       </label>
       <div className={css.switches}>

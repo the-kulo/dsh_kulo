@@ -1,14 +1,15 @@
 /**
  * Connectors, browser half: the Plugins page tab that lists the official connectors, installs a missing one through
  * the page's install dialog, and opens each one's page, with the section and the add action that edit the
- * custom MCP servers, and the action that imports the MCP servers of Codex and Claude Code, through the Host's
- * `connectors` Remote.
+ * custom MCP servers, the action that imports the MCP servers of Codex and Claude Code, and the Skills tab, through
+ * the Host's `connectors` Remote.
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import remote from '@deepseek-ai/dsh-client-ui-connectors/remote'
 import type { ConnectorsActionOwnerProps } from './ConnectorsTab.tsx'
 import type { CustomServersOwnerProps } from './CustomServersSection.tsx'
 import type { ConnectorsLocaleKey } from './locales.ts'
+import type { SkillsLocaleKey } from './skills-locales.ts'
 import { mountConnectors } from './mount.ts'
 
 export { inject } from './mount.ts'
@@ -17,6 +18,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Connectors tab copy. */
     connectors: ConnectorsLocaleKey
+    /** Skills tab copy. */
+    'connectors.skills': SkillsLocaleKey
   }
   interface SlotMap {
     /**
@@ -37,8 +40,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
 }
 
 /**
- * Contribute the Connectors tab, its custom servers section, and the section's add and import actions for this
- * plugin's lifetime.
+ * Contribute the Connectors tab, its custom servers section, the section's add and import actions, and the Skills
+ * tab for this plugin's lifetime.
  * @param ctx - the browser plugin context.
  * @returns the disposer that withdraws the section and its actions before the generated Remote.
  */

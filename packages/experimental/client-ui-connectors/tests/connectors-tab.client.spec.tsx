@@ -25,7 +25,7 @@ function renderTab(state: TabState, version: string | undefined, language = 'en'
   const locale = createSnapshotStore({ active: language })
   // The custom servers section, reduced to a button that asks the tab for one server's page from its list and for the
   // list from a page, and the tab's actions, reduced to a button that asks for the form of a new server.
-  const renderSlot = vi.fn((_name: string, owner: ConnectorsActionOwnerProps | CustomServersOwnerProps) => {
+  const renderSlot = vi.fn((name: string, owner: ConnectorsActionOwnerProps | CustomServersOwnerProps) => {
     if (!('view' in owner)) return <button type="button" data-actions-slot="" onClick={() => { owner.setView({ kind: 'new' }) }}>add</button>
     return owner.view.kind === 'list'
       ? <button type="button" data-custom-servers-slot="list" onClick={() => { owner.setView({ kind: 'server', id: 'mcp-server-docs' }) }}>docs</button>

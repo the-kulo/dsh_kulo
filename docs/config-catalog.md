@@ -6257,6 +6257,9 @@ export interface Config extends PresetSelectionConfig {
    * Expose optional child `provider`, `model`, and `reasoning_effort` fields.
    * Requires provider `agentOptions` support. Each call enforces the current
    * Host setting, or restricts explicit selection to the current parent route.
+   * When the parent route is bound to a sticky model gateway pool, every child
+   * stays in that pool: automatic assignment and the settings default route
+   * yield to the binding, and an explicit route outside the pool fails.
    */
   modelSelection?: boolean
   /**
@@ -6937,11 +6940,9 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@deepseek-ai/dsh-client-ui-settings-agent-loop` | — | [`packages/client/ui-settings-agent-loop/src/index.ts`](../packages/client/ui-settings-agent-loop/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings-auto-shutdown` | — | [`packages/client/ui-settings-auto-shutdown/src/index.ts`](../packages/client/ui-settings-auto-shutdown/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings-general` | — | [`packages/client/ui-settings-general/src/index.ts`](../packages/client/ui-settings-general/src/index.ts) |
-| `@deepseek-ai/dsh-client-ui-settings-mcp` | — | [`packages/client/ui-settings-mcp/src/index.ts`](../packages/client/ui-settings-mcp/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings-model-gateway` | — | [`packages/client/ui-settings-model-gateway/src/index.ts`](../packages/client/ui-settings-model-gateway/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings-session-log` | — | [`packages/client/ui-settings-session-log/src/index.ts`](../packages/client/ui-settings-session-log/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings-shell` | — | [`packages/client/ui-settings-shell/src/index.ts`](../packages/client/ui-settings-shell/src/index.ts) |
-| `@deepseek-ai/dsh-client-ui-settings-skills` | — | [`packages/client/ui-settings-skills/src/index.ts`](../packages/client/ui-settings-skills/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings-subagent` | — | [`packages/client/ui-settings-subagent/src/index.ts`](../packages/client/ui-settings-subagent/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings-usage` | `sessionQuery` · `sessionProjections` · `sessions` · `storageDomain` | [`packages/client/ui-settings-usage/src/index.ts`](../packages/client/ui-settings-usage/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings-web-search` | — | [`packages/client/ui-settings-web-search/src/index.ts`](../packages/client/ui-settings-web-search/src/index.ts) |

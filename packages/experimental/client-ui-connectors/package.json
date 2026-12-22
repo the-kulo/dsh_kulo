@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-client-ui-connectors",
-  "description": "Plugins page tab that lists, installs, and opens the official connectors and manages custom MCP servers",
+  "description": "Plugins page tabs that list, install, and open the official connectors and manage custom MCP servers and skills",
   "version": "0.3.0-rc.3",
   "icon": "./icon.svg",
   "publishConfig": {
@@ -96,6 +96,7 @@
     "@deepseek-ai/dsh-mcp-manager": "workspace:*",
     "@deepseek-ai/dsh-package-manifest": "workspace:*",
     "@deepseek-ai/dsh-plugin-manager": "workspace:*",
+    "@deepseek-ai/dsh-skill-market": "workspace:*",
     "@testing-library/react": "^16.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

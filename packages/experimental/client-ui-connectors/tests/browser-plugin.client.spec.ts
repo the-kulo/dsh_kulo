@@ -13,6 +13,7 @@ import type { CustomServersFace } from '../src/client/custom-servers-store.ts'
 import { CustomServersSection } from '../src/client/CustomServersSection.tsx'
 import type { ImportServersFace } from '../src/client/import-store.ts'
 import { ImportServersAction } from '../src/client/ImportServersAction.tsx'
+import { SkillsTab } from '../src/client/SkillsTab.tsx'
 import type { CustomServersList } from '../src/types.ts'
 
 const contribution: TypertRemoteContribution = { package: '@deepseek-ai/dsh-client-ui-connectors', descriptors: [] }
@@ -142,6 +143,22 @@ it('shows nothing of a scan that the Host answers after the plugin is gone', asy
   scan.resolve({ ok: true, value: [] })
   await new Promise((resolve) => { setImmediate(resolve) })
   expect(importing.hooks.imports.getSnapshot()).toEqual({ phase: 'scanning' })
+})
+
+it('adds the Skills tab once the skill market\'s Remote exists and withdraws it with its fiber', async () => {
+  const { slots, fiber } = await bench({
+    pluginManager: { listBundles: vi.fn() },
+    skillMarket: {
+      listIndexes: vi.fn(), setIndexes: vi.fn(), search: vi.fn(), installSkill: vi.fn(), deleteSkill: vi.fn(),
+      createSkill: vi.fn(), readSkill: vi.fn(), updateSkill: vi.fn(), setInvocation: vi.fn(), skills: vi.fn(),
+    },
+  })
+  await vi.waitFor(() => { expect(slots.entries('plugins.tab')).toHaveLength(2) })
+  const skills = slots.entries('plugins.tab').find(entry => entry.options.id === 'skills')
+  expect(skills).toMatchObject({ locale: 'connectors.skills', component: SkillsTab })
+  expect(skills?.options.order).toBe(20)
+  await fiber.dispose()
+  expect(slots.entries('plugins.tab')).toEqual([])
 })
 
 it('loads the browser entry through its generated Remote contribution', async () => {

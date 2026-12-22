@@ -302,6 +302,7 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'git/promote': 'owner-only',
   'git/checkoutBranch': 'owner-only',
   'git/setBranches': 'owner-only',
+  'git/setRemote': 'owner-only',
   'git/watch': 'owner-only',
   'dreaminaAccount/getAccount': 'owner-only',
   'usageDashboard/summary': 'owner-only',

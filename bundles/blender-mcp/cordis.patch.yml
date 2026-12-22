@@ -1,6 +1,6 @@
 - insert:
     - id: blender-mcp
-      name: '@deepseek-ai/dsh-mcp-client'
+      name: '@deepseek-ai/dsh-mcp-manager/server'
       config:
         serverName: blender
         transport: stdio
@@ -12,4 +12,3 @@
           HTTP_PROXY: 'http://127.0.0.1:7890'
           HTTPS_PROXY: 'http://127.0.0.1:7890'
         startupTimeoutMs: 120000
-        failOnStartupError: true

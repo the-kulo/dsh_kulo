@@ -309,7 +309,8 @@ function BoundView({
   view: GitPanelView
   t: TranslateNS<'gitPanel'>
 }): ReactNode {
-  const status = view.view!
+  const status = view.view
+  if (status === undefined) return null
   const tree = useMemo(() => buildGitTree(status.changes), [status.changes])
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const [activePath, setActivePath] = useState<string | undefined>(undefined)
@@ -413,6 +414,11 @@ function BoundView({
 
   const promote = useCallback(() => { void gitPanel.promote() }, [gitPanel])
   const checkoutBranch = useCallback((branch: string) => { void gitPanel.checkoutBranch(branch) }, [gitPanel])
+  const closeBranchMenu = useCallback(() => { setBranchMenuOpen(false) }, [])
+  const selectBranch = useCallback((id: string) => {
+    setBranchMenuOpen(false)
+    checkoutBranch(id)
+  }, [checkoutBranch])
 
   const [commitMessage, setCommitMessage] = useState('')
   const submitCommit = useCallback(async () => {
@@ -540,13 +546,10 @@ function BoundView({
             </Button>
             <Menu
               open={branchMenuOpen}
-              onClose={() => { setBranchMenuOpen(false) }}
+              onClose={closeBranchMenu}
               items={branches.map(branch => ({ id: branch, label: branch }))}
               selectedId={binding.activeBranch}
-              onSelect={(id) => {
-                setBranchMenuOpen(false)
-                checkoutBranch(id)
-              }}
+              onSelect={selectBranch}
               align="start"
               portal
               anchor={(

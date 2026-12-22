@@ -35,7 +35,7 @@
 
 | 位置 | 问题 | 证据 |
 |---|---|---|
-| `ui-settings-skills/src/client/SkillsSection.tsx:264-269`（搜索）、`:236-241`（添加仓库） | `forms.placeholderOnlyLabel` major：只有 placeholder，无 `aria-label`/`<label>` | settings step-13 |
+| `client-ui-connectors/src/client/SkillsSection.tsx`（搜索、添加仓库的输入） | `forms.placeholderOnlyLabel` major：只有 placeholder，无 `aria-label`/`<label>` | 原设置 step-13，已迁入连接器标签 |
 | `ui-settings-models`（`ProviderEditor.tsx` / `ModelsSection.module.css`） | `contrast.insufficient`（`credentialHint`「Env var not detected…」）；`typography.tinyText` 11px（`helpButton`）；`smallTarget` 19×19 | settings step-12 |
 | `ui-settings-general`（`SettingsRoot.tsx` / `.module.css`） | mobile `responsive.offscreenContent`：5 个 `navCell` 在 390px 右缘被裁；`smallTarget` | mobile step-23/24 |
 | `ui-settings-usage`（推断，CSS `WoGYjW`） | `visual-hierarchy.multiplePrimaries`：3 个主按钮 | settings step-14 |
@@ -170,4 +170,3 @@
 | 测试/快照漂移 | rc3 的 e2e/快照仍按上游插件组合（feedback 插件、hero 预设、旧侧栏）编写；`ui-settings-subagent` 仍按默认模型 UI；SDK `text-turn` 仍带 feedback producer；baseline 留有已删包 stale 条目。 | 部分清理（见上）；其余列在本文件对应行，属夹具维护而非插件加载故障 |
 
 另：`verify-client-domain-graph` 142 项中大量是 `./assets/*` 被当作 sibling domain 的误报（`ui-settings-account` 16 项全是资源 import）及上游既有分层债，优先级低。归档 notes 按仓库政策冻结，未改动。
-

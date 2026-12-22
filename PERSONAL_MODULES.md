@@ -143,15 +143,13 @@
 - 说明：所有会话与后台任务全局静默满 `idleMs` 后自动关机。主入口是「设置 → 通用 → 自动关机」，全局持久化并即时生效；`/shutdown arm|disarm|status` 写同一份配置，仅作调试。`dryRun` 默认开。Host 仍是实验性包，需在 profile 的 `cordis.patch.yml` 里以 `auto-shutdown` 为 id 显式挂载；未挂载时设置卡片隐藏。
 
 ### 10. 技能仓库（Skill Market）
-- 文件：`packages/util/skill-market-index/`、`packages/skill/skill-market/`、`packages/client/ui-settings-skills/`、`packages/api/remotes/`（Remote 组装与事件白名单）、`packages/bundle/base|web-app/`（组合行）
-- 说明：设置里新增「技能」页。索引格式 1（`format: 1` + `skills[]`，每个技能列 `files[].{path,url}`）由 `skill-market-index` 校验；Host 服务 `ctx.skillMarket` 读取设置的 volatile `indexes` 字段（可增删仓库 URL）、按索引搜索、把技能下载到用户级 `~/.dsh/skills/<name>/` 并维护 `~/.dsh/skill-market/installed.json` 清单；只有清单里的技能可被卸载或改调用开关（重写 SKILL.md frontmatter 的 `disable-model-invocation` / `user-invocable`）。已安装目录交给既有 `skill-filesystem` 发现，注册表去重与 watcher 失效不变。Remote 命名空间 `skillMarket`，事件 `skill-market/changed`。
+- 文件：`packages/util/skill-market-index/`、`packages/skill/skill-market/`、`packages/experimental/client-ui-connectors/`（连接器标签的技能区块）、`packages/api/remotes/`（Remote 组装与事件白名单）、`packages/bundle/base|web-app/`（组合行）
+- 说明：技能管理是插件页的独立「技能」标签（2026-12-22 从设置页迁入并删除 `ui-settings-skills`，由 `client-ui-connectors` 在 skillMarket Remote 就绪时挂载；标签栏顺序：已安装 → 连接器(order 10) → 技能(order 20) → 发现/插件市场(order 30)）。标签内分「发现」（按仓库搜索并安装）、「已安装」（注册表可见技能：受管技能带调用开关与卸载，可写本地技能可编辑删除）、「技能仓库」（增删索引 URL）三段。索引格式 1（`format: 1` + `skills[]`，每个技能列 `files[].{path,url}`）由 `skill-market-index` 校验；Host 服务 `ctx.skillMarket` 读取设置的 volatile `indexes` 字段（可增删仓库 URL）、按索引搜索、把技能下载到用户级 `~/.dsh/skills/<name>/` 并维护 `~/.dsh/skill-market/installed.json` 清单；只有清单里的技能可被卸载或改调用开关（重写 SKILL.md frontmatter 的 `disable-model-invocation` / `user-invocable`）。已安装目录交给既有 `skill-filesystem` 发现，注册表去重与 watcher 失效不变。Remote 命名空间 `skillMarket`，事件 `skill-market/changed`。
 - 作用域要点：「全部可见技能」必须经 `agentPresets.acquireScope(defaultId)` 读**默认预设**的作用域——web 组合把全局 `skill-filesystem` 行禁用，文件系统提供方只挂在预设层；用宿主全局层读会一个技能都看不到（`minimal` 预设本身不挂 `skill-filesystem`，那类会话没有任何技能）。页面标题下会显示实际使用的预设与目录。
 
-### 11. MCP 服务器设置页（MCP Settings）
-- 文件：`packages/mcp/mcp-settings/`（Host 服务）、`packages/client/ui-settings-mcp/`（设置页）、`packages/api/remotes/`（Remote 组装 + `mcp/changed` 事件白名单）、`packages/bundle/base|web-app/`（组合行）、`packages/client/ui-settings-general/`（导航图标）
-- 说明：设置里新增「MCP」页（导航顺序在「技能」与「Token 用量」之间）。Host 服务 `ctx.mcpSettings`（Typert 命名空间 `mcp`）读取设置的 volatile `servers` 字段，为每个 `enabled` 条目在**全局层**挂一个 `@deepseek-ai/dsh-mcp-client` 实例（`failOnStartupError: false`，沿用其重连策略）；`loader/volatile-update` 触发 reconcile，按声明 canonical 身份 diff，未变条目保持连接。Remote 方法 `servers()`（声明 + 状态 + 已注册工具）/ `setServers()`。状态由「是否已注册工具」推断：connected / disconnected / disabled / failed（挂载被拒，如重名）。`tools/change` → `mcp/changed`，页面订阅后实时刷新。
-- 作用域：**全局**，所有会话可见（与 cordis.yml 直挂 mcp-client 一致）。名称/传输方式在编辑对话框里不可改（决定工具命名空间与配置形状），要改只能删了重加。
-- 注意：Host 组合行是启动期加载的，新增页面需**重启 dsh web** 才会出现（客户端 bundle 可由 client-hmr 推送，但新行要重启）。
+### 11. MCP 服务器设置页（MCP Settings，UI 已移除）
+- 文件：`packages/mcp/mcp-settings/`（Host 服务，保留）
+- 说明：2026-12-22 移除了设置页 `ui-settings-mcp`（与上游实验性「连接器」标签的自定义 MCP 服务器区重复）：MCP 服务器管理改用插件页「连接器」标签（走 `mcp-manager` + 配置编辑器写 profile patch，支持导入 Codex / Claude Code 配置）。`mcp-settings` Host 服务仍挂载，之前在设置里配置过的 volatile 服务器继续生效（仅无管理界面）；确认没有遗留配置后，可连同 `packages/mcp/mcp-settings/`、api/remotes 的 `mcp` 命名空间一起删除。
 
 ## 已移除的功能
 - **每日工作日报**：已删除全部代码与引用（`daily-report/` 等），build 通过。

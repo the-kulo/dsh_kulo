@@ -1,5 +1,5 @@
 ---
-description: "Enable the Connectors tab of the Plugins page to list, install, and open the official connectors and manage custom MCP servers."
+description: "Enable the Connectors and Skills tabs of the Plugins page to list, install, and open the official connectors and manage custom MCP servers and skills."
 kind: "package-bundle"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Enable Connectors to add a Connectors tab beside Installed on the Web or Desktop Plugins page. The tab lists the official connectors, previews and installs a missing one, switches an installed one on or off, and opens its page, where its account is connected. Below them, it lists, adds, edits, tests, and removes custom MCP servers, imports servers from Codex and Claude Code, and shows an OAuth server's account. Custom servers are the profile's MCP server rows and keep running while the bundle is off. Shipped profiles leave the bundle disabled, and the Plugins page lists it under Experimental plugins.
+Enable Connectors to add a Connectors tab beside Installed on the Web or Desktop Plugins page. The tab lists the official connectors, previews and installs a missing one, switches an installed one on or off, and opens its page, where its account is connected. Below them, it lists, adds, edits, tests, and removes custom MCP servers, imports servers from Codex and Claude Code, and shows an OAuth server's account. Custom servers are the profile's MCP server rows and keep running while the bundle is off. A profile that runs the skill market also gains a Skills tab that discovers, installs, and manages skills. Shipped profiles leave the bundle disabled, and the Plugins page lists it under Experimental plugins.
 
 ## Table of Contents
 
@@ -25,9 +25,11 @@ Enable Connectors to add a Connectors tab beside Installed on the Web or Desktop
 <a id="use-this-package"></a>
 ## Use this package
 
-Open **Plugins** and switch on **Connectors** under **Experimental plugins**. Alternatively, add `@deepseek-ai/dsh-client-ui-connectors` to `dsh.profile.bundles` in the target [profile](../../boot/app-boot/README.md#profiles)'s `package.json`. The Connectors tab then appears beside Installed; switching the bundle off removes the tab.
+Open **Plugins** and switch on **Connectors** under **Experimental plugins**. Alternatively, add `@deepseek-ai/dsh-client-ui-connectors` to `dsh.profile.bundles` in the target [profile](../../boot/app-boot/README.md#profiles)'s `package.json`. The Connectors tab then appears beside Installed, and the Skills tab beside Connectors once the skill market's Remote exists; switching the bundle off removes both tabs.
 
 Each row shows the connector's brand icon, title, and description in the interface language. A connector the profile does not hold shows **Install**, which opens the Plugins install dialog at its check screen with the connector's package at the running DSH version; the dialog offers **Enable now** once the installation finishes. A build that carries no DSH version shows no Install. An installed connector shows a switch that is on while the connector is enabled; the switch enables or disables the connector, as the switch on its Installed card does. The rest of an installed connector's row opens the connector's page, and that page's Back button returns to the tab. The rest of the row of a connector the profile does not hold opens a page of the tab's own under the **Connectors** crumb, with the connector's icon, title, **Not installed**, description, feature preview, and the same **Install**; once the connector is installed, **Installed** on that page opens the connector's page. When the Host does not apply a change, a line under the heading names the connector, and the switch shows the state the Host reports. Installed connectors keep their cards and switches on the Installed tab and run whether or not this bundle is enabled.
+
+The Skills tab appears only while the profile runs the skill market, after Connectors in the tab row. Its **Discover** heading's row carries **Add repository** and **New skill**, above the search and the rows of every configured repository, each with its labels, description, source, and Install. Below them, **Installed** lists the skills the registry currently exposes: a skill this service installed carries its model and user invocation switches and **Uninstall**, and a writable local skill carries **Edit** and **Delete**, with the filter and the registry's scope line above them. The repositories themselves are listed last, each with **Remove**.
 
 The custom servers section appears below the official connectors when the profile runs the [MCP manager](../../mcp/mcp-manager/README.md), the [configuration editor](../../boot/config-editor/README.md), the [plugin manager](../../boot/plugin-manager/README.md), and a credentials provider. It lists every MCP server row of the profile's composition, whether the profile patch or another layer, such as a bundle, adds the row, and whether the row is switched on or off. A server that a connector registers has no row and is not listed. Each row shows the default plugin icon, the server's name, URL or command, and switch. A server that is on and uses OAuth also shows its account status, and a server that is switched on but did not start shows the reason. A row the form cannot read shows **Unrecognized entry** and can be neither opened nor switched: its config has no `serverName`, names a transport other than `stdio` and `streamable-http`, or holds a `!!js` expression.
 

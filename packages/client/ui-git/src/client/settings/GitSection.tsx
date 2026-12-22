@@ -1,5 +1,5 @@
 /** Git binding settings section: workspace picker with binding badges, non-destructive binding editing, and the bind form. */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import clsx from 'clsx'
 import { Button, IconChevronDownOutlineRegular, Input, Menu, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -238,7 +238,7 @@ export function GitSection({
       if (nextRemote !== binding.remote) {
         await setRemote(workspaceId, nextRemote)
       }
-      const nextActive = branches.includes(binding.activeBranch) ? binding.activeBranch : branches[0]!
+      const nextActive = branches.includes(binding.activeBranch) ? binding.activeBranch : branches[0] ?? binding.activeBranch
       if (branches.join('|') !== binding.branches.join('|') || nextActive !== binding.activeBranch) {
         await setBranches(workspaceId, branches, nextActive)
       }
@@ -326,6 +326,22 @@ export function GitSection({
     ? undefined
     : branches[branches.indexOf(binding.activeBranch) + 1]
 
+  const closeWorkspaceMenu = useCallback((): void => { setWorkspaceMenuOpen(false) }, [])
+  const closeBranchMenu = useCallback((): void => { setBranchMenuOpen(false) }, [])
+  const selectCheckout = useCallback((id: string): void => { void handleCheckout(id) }, [handleCheckout])
+  const toggleAutoCommit = useCallback((value: boolean): void => { void handleSetAutoCommit(value) }, [handleSetAutoCommit])
+  const toggleAutoPush = useCallback((value: boolean): void => { void handleSetAutoPush(value) }, [handleSetAutoPush])
+  const changeRemoteField = useCallback((event: ChangeEvent<HTMLInputElement>): void => {
+    setRemoteField(event.target.value)
+    clearError()
+  }, [clearError])
+  const changeBranchChain = useCallback((event: ChangeEvent<HTMLInputElement>): void => {
+    setBranchChain(event.target.value)
+    clearError()
+  }, [clearError])
+  const changeAutoCommitField = useCallback((value: boolean): void => { setAutoCommitField(value) }, [])
+  const changePushField = useCallback((value: boolean): void => { setPushEnabled(value) }, [])
+
   return (
     <section className={css.section}>
       <h2 className={css.title}>{t('title')}</h2>
@@ -336,7 +352,7 @@ export function GitSection({
         <label className={css.label}>{t('workspaceSelect')}</label>
         <Menu
           open={workspaceMenuOpen}
-          onClose={() => { setWorkspaceMenuOpen(false) }}
+          onClose={closeWorkspaceMenu}
           items={filteredWorkspaces.map(w => ({
             id: w.workspaceId,
             label: (
@@ -405,7 +421,7 @@ export function GitSection({
           <div className={css.field}>
             <Switch
               checked={binding.autoCommit}
-              onChange={(value) => { void handleSetAutoCommit(value) }}
+              onChange={toggleAutoCommit}
               label={t('autoCommit')}
               disabled={disabled}
             />
@@ -414,7 +430,7 @@ export function GitSection({
           <div className={css.field}>
             <Switch
               checked={binding.autoPush}
-              onChange={(value) => { void handleSetAutoPush(value) }}
+              onChange={toggleAutoPush}
               label={t('autoPush')}
               disabled={disabled}
             />
@@ -434,10 +450,10 @@ export function GitSection({
             </Button>
             <Menu
               open={branchMenuOpen}
-              onClose={() => { setBranchMenuOpen(false) }}
+              onClose={closeBranchMenu}
               items={branches.map(branch => ({ id: branch, label: branch }))}
               selectedId={binding.activeBranch}
-              onSelect={(id) => { void handleCheckout(id) }}
+              onSelect={selectCheckout}
               align="start"
               portal
               anchor={(
@@ -476,7 +492,7 @@ export function GitSection({
               className={css.textInput as string}
               placeholder={t('remoteUrlPlaceholder')}
               value={remote}
-              onChange={(e) => { setRemoteField(e.target.value); clearError() }}
+              onChange={changeRemoteField}
               disabled={disabled}
             />
           </div>
@@ -488,7 +504,7 @@ export function GitSection({
               className={css.textInput as string}
               placeholder={t('branchChainPlaceholder')}
               value={branchChain}
-              onChange={(e) => { setBranchChain(e.target.value); clearError() }}
+              onChange={changeBranchChain}
               disabled={disabled}
             />
             <p className={css.hint}>{isBound ? t('branchChainEditHint') : t('branchChainHint')}</p>
@@ -499,7 +515,7 @@ export function GitSection({
               <div className={css.field}>
                 <Switch
                   checked={autoCommit}
-                  onChange={(v) => { setAutoCommitField(v) }}
+                  onChange={changeAutoCommitField}
                   label={t('autoCommit')}
                   disabled={disabled}
                 />
@@ -509,7 +525,7 @@ export function GitSection({
               <div className={css.field}>
                 <Switch
                   checked={pushEnabled}
-                  onChange={(v) => { setPushEnabled(v) }}
+                  onChange={changePushField}
                   label={t('autoPush')}
                   disabled={disabled}
                 />

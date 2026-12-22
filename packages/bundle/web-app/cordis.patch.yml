@@ -622,14 +622,6 @@
     - id: ui-settings-web-search
       name: '@deepseek-ai/dsh-client-ui-settings-web-search'
 
-    # Skills settings page: repositories, discover/install, and invocation management.
-    - id: ui-settings-skills
-      name: '@deepseek-ai/dsh-client-ui-settings-skills'
-
-    # MCP settings page: Settings-managed MCP server connections and their tools.
-    - id: ui-settings-mcp
-      name: '@deepseek-ai/dsh-client-ui-settings-mcp'
-
     # Whole-Host shutdown controls; hidden until the Host mounts auto-shutdown.
     - id: ui-settings-auto-shutdown
       name: '@deepseek-ai/dsh-client-ui-settings-auto-shutdown'

@@ -74,7 +74,7 @@ describe('parsePlan', () => {
   it('reduces a multi-line message to its first line and bounds its length', () => {
     const long = `${'x'.repeat(200)}.`
     const plan = parsePlan(JSON.stringify([
-      { module: 'git', paths: ['a.ts'], message: `Subject line\n\nbody` },
+      { module: 'git', paths: ['a.ts'], message: 'Subject line\n\nbody' },
       { module: 'ws', paths: ['b.ts'], message: long },
     ]), known)
 
@@ -97,7 +97,10 @@ describe('parsePlan', () => {
       paths: [`p${index}`],
       message: `Change ${index}`,
     }))
-    const plan = parsePlan(JSON.stringify(entries), new Set(entries.map(entry => entry.paths[0]).filter((path): path is string => path !== undefined)))
+    const plan = parsePlan(
+      JSON.stringify(entries),
+      new Set(entries.map(entry => entry.paths[0]).filter((path): path is string => path !== undefined)),
+    )
     assert.equal(plan?.length, 8)
   })
 
@@ -111,13 +114,13 @@ describe('parsePlan', () => {
 describe('selectPlanRoutes', () => {
   const live = new Set(['deepseek', 'openai', 'local'])
   const routing = [
-    { provider: 'openai', model: 'gpt', tier: 'pool' as const },
-    { provider: 'deepseek', model: 'chat', tier: 'expert' as const },
-    { provider: 'offline', model: 'none', tier: 'local' as const },
-    { provider: 'deepseek', model: 'chat', tier: 'expert' as const },
+    { provider: 'openai', model: 'gpt' },
+    { provider: 'deepseek', model: 'chat' },
+    { provider: 'offline', model: 'none' },
+    { provider: 'deepseek', model: 'chat' },
   ]
 
-  it('tries the session route first, then live routes by tier and table order', () => {
+  it('tries the session route first, then live routes in table order', () => {
     const routes = selectPlanRoutes(
       { provider: 'openai', model: 'gpt' },
       routing,
@@ -134,8 +137,8 @@ describe('selectPlanRoutes', () => {
   it('skips the current route when it is outside the table', () => {
     const routes = selectPlanRoutes(undefined, routing, live, 5)
     assert.deepEqual(routes, [
-      { provider: 'deepseek', model: 'chat' },
       { provider: 'openai', model: 'gpt' },
+      { provider: 'deepseek', model: 'chat' },
     ])
   })
 

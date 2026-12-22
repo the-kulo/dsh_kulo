@@ -8,7 +8,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import type { GenerateOptions, LlmRuntime } from '@deepseek-ai/dsh-llm'
+import type { GenerateOptions, LlmRuntime, StreamChunk } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 
 /** Hard cap on groups one plan may return; the remaining paths stay unplanned. */
@@ -19,8 +19,8 @@ const MAX_CHANGES = 200
 const MAX_RECENT_SUBJECTS = 10
 /** Hard cap on one generated subject after normalization. */
 const MAX_SUBJECT_CHARS = 120
-/** Generation cap for one planning call. */
-const PLAN_MAX_TOKENS = 1200
+/** Generation cap for one planning call: enough to list up to 200 changed paths in its JSON answer. */
+const PLAN_MAX_TOKENS = 8192
 
 /** The planner's system instruction; model-facing text pinned verbatim. */
 export const PLAN_SYSTEM = [
@@ -74,14 +74,6 @@ export interface PlanRoute {
   readonly provider: string
   readonly model: string
 }
-
-/** The model-gateway route fields this consumer orders by. */
-interface GatewayRoute extends PlanRoute {
-  readonly tier: 'expert' | 'pool' | 'local'
-}
-
-/** Tier preference mirroring the model gateway's failover order. */
-const TIER_RANK: Readonly<Record<GatewayRoute['tier'], number>> = { expert: 0, pool: 1, local: 2 }
 
 function routeKey(route: PlanRoute): string {
   return `${route.provider} ${route.model}`
@@ -151,7 +143,7 @@ export function parsePlan(text: string, knownPaths: ReadonlySet<string>): readon
 
 /**
  * Order the routes one planning call may use: the session route first, then the
- * live model-gateway routes by tier and table order.
+ * live model-gateway routes in table order.
  * @param current - session route, when the header carries one.
  * @param routing - configured gateway routing table.
  * @param liveProviders - registered provider ids.
@@ -160,17 +152,14 @@ export function parsePlan(text: string, knownPaths: ReadonlySet<string>): readon
  */
 export function selectPlanRoutes(
   current: PlanRoute | undefined,
-  routing: readonly GatewayRoute[],
+  routing: readonly PlanRoute[],
   liveProviders: ReadonlySet<string>,
   attempts: number,
 ): readonly PlanRoute[] {
   const ordered: PlanRoute[] = current === undefined ? [] : [current]
   const seen = new Set(ordered.map(routeKey))
-  const chain = routing
-    .map((route, order) => ({ route, order }))
-    .filter(({ route }) => liveProviders.has(route.provider))
-    .sort((left, right) => TIER_RANK[left.route.tier] - TIER_RANK[right.route.tier] || left.order - right.order)
-  for (const { route } of chain) {
+  for (const route of routing) {
+    if (!liveProviders.has(route.provider)) continue
     const key = routeKey(route)
     if (seen.has(key)) continue
     seen.add(key)
@@ -199,7 +188,7 @@ export async function planCommits(
   if (llm === undefined) return undefined
 
   const gateway = ctx.get('modelGatewaySettings') as {
-    current(): { enabled: boolean; routing: readonly GatewayRoute[] }
+    current(): { enabled: boolean; routing: readonly PlanRoute[] }
   } | undefined
   const settings = gateway?.current()
   const routing = settings !== undefined && settings.enabled ? settings.routing : []
@@ -214,14 +203,26 @@ export async function planCommits(
 
   for (const route of routes) {
     try {
-      const text = await collectText(llm, {
-        provider: route.provider,
-        model: route.model,
+      const signal = AbortSignal.timeout(config.timeoutMs)
+      // The planner only re-formats paths it was given, so thinking tokens burn
+      // its output budget without improving the plan: run each route at its
+      // lowest exposed reasoning effort instead of the route default (which is
+      // "high" for DeepSeek account models).
+      const call = await llm.prepareCall(
+        { provider: route.provider, model: route.model, maxTokens: PLAN_MAX_TOKENS },
+        signal,
+        (controls, model) => {
+          const effort = model.reasoning?.efforts[0]?.id
+          return effort === undefined ? controls : { ...controls, reasoningEffort: effort }
+        },
+      )
+      const options: GenerateOptions = {
+        ...call.config,
         messages,
         system: PLAN_SYSTEM,
-        maxTokens: PLAN_MAX_TOKENS,
-        signal: AbortSignal.timeout(config.timeoutMs),
-      })
+        signal,
+      }
+      const text = await collectText(call.stream(options))
       const plan = parsePlan(text, knownPaths)
       if (plan !== undefined) return plan
       ctx.logger.warn(`dsh-git: commit plan from ${route.provider}/${route.model} was unusable`)
@@ -234,13 +235,12 @@ export async function planCommits(
 
 /**
  * Consume one stream into text, turning a terminal failure finish into a throw.
- * @param llm - LLM runtime.
- * @param options - the exact request.
+ * @param stream - the prepared call's chunk stream.
  * @returns the concatenated text blocks.
  */
-async function collectText(llm: LlmRuntime, options: GenerateOptions): Promise<string> {
+async function collectText(stream: AsyncIterable<StreamChunk>): Promise<string> {
   let text = ''
-  for await (const chunk of llm.stream(options)) {
+  for await (const chunk of stream) {
     if (chunk.type === 'text-delta') text += chunk.text
     else if (chunk.type === 'finish' && (chunk.reason.kind === 'error' || chunk.reason.kind === 'aborted')) {
       throw chunk.reason.failure

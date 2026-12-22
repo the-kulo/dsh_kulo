@@ -154,19 +154,45 @@ function makeContext(status: GitStatus | undefined, workspace: Workspace | undef
 class StubLlm {
   /** Provider/model pairs attempted, in order. */
   readonly used: string[] = []
+  /** Reasoning effort passed to the dispatched request, per attempt. */
+  readonly efforts: (string | undefined)[] = []
+  /** Output budgets passed to the dispatched request, per attempt. */
+  readonly budgets: (number | undefined)[] = []
 
   constructor(
     private readonly text: string,
     private readonly failing: ReadonlySet<string> = new Set(),
+    private readonly reasoningEfforts: readonly string[] = [],
   ) {}
 
   listProviders(): { id: string; name: string }[] {
     return [{ id: 'deepseek', name: 'DeepSeek' }, { id: 'openai', name: 'OpenAI' }]
   }
 
-  async *stream(options: { provider: string; model: string }): AsyncIterable<StreamChunk> {
+  async prepareCall(
+    config: { provider: string; model: string; maxTokens?: number; reasoningEffort?: string },
+    _signal: AbortSignal | undefined,
+    configure?: (
+      controls: { maxTokens?: number; reasoningEffort?: string },
+      model: { reasoning?: { efforts: readonly { id: string; name: string }[] } },
+    ) => { maxTokens?: number; reasoningEffort?: string },
+  ): Promise<{
+    config: { provider: string; model: string; maxTokens?: number; reasoningEffort?: string }
+    stream: (options: { provider: string; model: string }) => AsyncIterable<StreamChunk>
+  }> {
+    const { provider, model, ...controls } = config
+    const info = this.reasoningEfforts.length === 0
+      ? {}
+      : { reasoning: { efforts: this.reasoningEfforts.map(id => ({ id, name: id })) } }
+    const resolved = configure === undefined ? controls : configure(controls, info)
+    return { config: { provider, model, ...resolved }, stream: options => this.stream(options) }
+  }
+
+  async *stream(options: { provider: string; model: string; reasoningEffort?: string; maxTokens?: number }): AsyncIterable<StreamChunk> {
     const route = `${options.provider}/${options.model}`
     this.used.push(route)
+    this.efforts.push(options.reasoningEffort)
+    this.budgets.push(options.maxTokens)
     if (this.failing.has(route)) throw new Error(`${route} is down`)
     yield { type: 'text-delta', index: 0, text: this.text }
     yield { type: 'finish', reason: { kind: 'stop' } }
@@ -178,8 +204,8 @@ const GATEWAY = {
   current: () => ({
     enabled: true,
     routing: [
-      { zone: 'workspace', provider: 'deepseek', model: 'chat', tier: 'expert' },
-      { zone: 'workspace', provider: 'openai', model: 'gpt', tier: 'pool' },
+      { zone: 'workspace', provider: 'deepseek', model: 'chat' },
+      { zone: 'workspace', provider: 'openai', model: 'gpt' },
     ],
   }),
 }
@@ -562,6 +588,36 @@ describe('installAutoCommit', () => {
     await vi.advanceTimersByTimeAsync(2_000)
 
     expect(git.commits).toEqual([{ directory: cwd, message: 'dsh: turn 3 — 2 file(s) changed' }])
+    stop()
+  })
+
+  it('runs the planning call at the route\'s least reasoning effort with a plan-sized budget', async () => {
+    vi.useFakeTimers()
+    const plan = JSON.stringify([{ module: 'git', paths: ['a.txt', 'b.txt'], message: 'Group both files' }])
+    const llm = new StubLlm(plan, new Set(), ['off', 'low', 'high', 'max'])
+    const { ctx, git, registry } = makeContext(
+      makeStatus(twoChanges),
+      makeWorkspace(makeBinding(true)),
+      { llm },
+    )
+    const stop = installAutoCommit(ctx, registry, {
+      enabled: true,
+      debounceMs: 2_000,
+      authorName: 'DeepSeek Harness',
+      authorEmail: 'dsh@localhost',
+      message: 'ai',
+      planTimeoutMs: 5_000,
+    })
+
+    ctx.emit('session/event', makeSession(), makeTurnEnd(3))
+    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(2_000)
+
+    expect(llm.efforts).toEqual(['off'])
+    expect(llm.budgets).toEqual([8192])
+    expect(git.commits).toEqual([
+      { directory: cwd, message: 'Group both files\n\nSession: session-1', paths: ['a.txt', 'b.txt'] },
+    ])
     stop()
   })
 })

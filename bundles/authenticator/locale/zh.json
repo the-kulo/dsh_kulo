@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "验证器",
+    "description": "电脑上的一次性验证码页面：可以手动录入、粘贴 otpauth 链接，或直接导入 Google Authenticator 导出的二维码。验证码与密钥只保存在当前浏览器中。",
+    "detail": "docs/DETAIL.md"
+  }
+}

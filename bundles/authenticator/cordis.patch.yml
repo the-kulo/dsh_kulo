@@ -1,0 +1,4 @@
+- insert:
+    - id: authenticator
+      name: '@local/authenticator'
+      config: {}

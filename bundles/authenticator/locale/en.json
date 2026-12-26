@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Authenticator",
+    "description": "Time-based one-time codes on the desktop, in a page of its own: add a service by hand, by otpauth link, or by the QR code Google Authenticator exports. Codes and secrets stay in this browser profile.",
+    "detail": "docs/DETAIL.md"
+  }
+}

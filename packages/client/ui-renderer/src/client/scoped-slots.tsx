@@ -1646,7 +1646,7 @@ function renderChainResult(
   )
 }
 
-/** Root outlet: the shell's single ctx-level render entry — an unregistered 'root' is a boot-order failure, never a silent blank. */
+/** Root outlet: a 'root' that was never mounted fails loud; once mounted, temporary empty windows keep the React root attached. */
 function RootOutlet({ ownerProps }: { ownerProps: object }) {
   const host = useHost()
   useSyncExternalStore(
@@ -1654,12 +1654,17 @@ function RootOutlet({ ownerProps }: { ownerProps: object }) {
     () => host.getVersion('root'),
   )
   useLocaleRevision(host.locale)
+  const [mountedRoot, setMountedRoot] = useState(false)
   const entry = host.entriesOfSlot('root')[0]
+  if (entry !== undefined && !mountedRoot) setMountedRoot(true)
   if (!entry) {
     // Registrations exist but every one abdicated: the shadowing collapse ran
     // dry, so the crash face replaces the tree (registered-but-broken is a
     // crash, not the boot-order assembly failure below).
     if (host.entriesOf('root').length > 0) return <div data-plugin="" data-slot-error="root" />
+    // HMR replacing the layout or a service it injects withdraws 'root' across
+    // microtasks; returning null keeps this React root mounted to render the next entry.
+    if (mountedRoot) return null
     throw new SlotAssemblyError("renderSlot('root') before any 'root' registration (boot order)")
   }
   // Same anchor contract as SlotOutlet: 'root' is a slot like any other, and

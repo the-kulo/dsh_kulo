@@ -316,6 +316,21 @@ describe('root outlet', () => {
     spy.mockRestore()
   })
 
+  it('stays mounted across a temporary root removal and renders the next root registration', () => {
+    const h = makeHost()
+    const dispose = h.add('root', { component: () => <b>first shell</b> })
+    const view = render(<>{createSlotRenderer().renderRoot(h.host, {})}</>)
+    expect(view.container.textContent).toBe('first shell')
+
+    act(() => { dispose() })
+    expect(view.container.textContent).toBe('')
+    expect(view.container.querySelector('[data-slot-error]')).toBeNull()
+
+    act(() => { h.add('root', { component: () => <b>second shell</b> }) })
+    expect(view.container.textContent).toBe('second shell')
+    view.unmount()
+  })
+
   it('passes renderRoot owner props into the root component', () => {
     const h = makeHost()
     h.add('root', { component: ({ tag }: { tag?: string }) => <b>{tag}</b> })

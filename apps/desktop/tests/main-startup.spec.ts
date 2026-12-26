@@ -170,12 +170,14 @@ const harness = await vi.hoisted(async () => {
   class FakeHost {
     readonly updateTasks = vi.fn(async (_action: 'inspect' | 'lock' | 'unlock') => false)
     readonly inspectQuit = vi.fn(async () => ({ activeTasks: false, scheduledTasks: false }))
+    readonly bootInjections = vi.fn(async (): Promise<readonly unknown[]> => [])
+    startupInjections: readonly unknown[] = []
     url = 'http://127.0.0.1:3080/'
     fetch = vi.fn(async () => Response.json({ hasApiKey: true, writable: true, localePreference: null, themePreference: 'system' }))
     readonly ready = deferred()
     readonly exited = deferred()
     readonly stopping = deferred()
-    readonly start = vi.fn(() => { hostStarted.resolve(); return this.ready.promise.then(() => ({ url: this.url, injections: [], authenticationCookie: 'dsh-desktop-session=test-private' })) })
+    readonly start = vi.fn(() => { hostStarted.resolve(); return this.ready.promise.then(() => ({ url: this.url, injections: this.startupInjections, authenticationCookie: 'dsh-desktop-session=test-private' })) })
     readonly stop = vi.fn(() => {
       this.stopping.resolve()
       this.ready.reject(new Error('child stopped'))
@@ -1718,9 +1720,19 @@ describe('desktop main startup', () => {
     harness.prepared.resolve()
     await harness.hostStarted.promise
     expect(settled).toBe(false)
+    harness.hosts[0]!.startupInjections = [{ id: 'startup-snapshot' }]
     harness.hosts[0]!.ready.resolve()
     await expect(boot).resolves.toEqual({ injections: [], streamBaseUrl: 'http://127.0.0.1:3080' })
     expect(harness.windows[0]!.urls).toEqual(['dsh-app://app/'])
+    harness.hosts[0]!.bootInjections.mockResolvedValueOnce([{ id: 'fresh-1' }])
+    await expect(Promise.resolve(handler({ senderFrame: { url: 'dsh-app://app/' } }))).resolves.toEqual({
+      injections: [{ id: 'fresh-1' }], streamBaseUrl: 'http://127.0.0.1:3080',
+    })
+    harness.hosts[0]!.bootInjections.mockResolvedValueOnce([{ id: 'fresh-2' }])
+    await expect(Promise.resolve(handler({ senderFrame: { url: 'dsh-app://app/' } }))).resolves.toEqual({
+      injections: [{ id: 'fresh-2' }], streamBaseUrl: 'http://127.0.0.1:3080',
+    })
+    expect(harness.hosts[0]!.bootInjections).toHaveBeenCalledTimes(3)
   })
 
   it('retains macOS native editing actions on right-click and only copy for selected read-only text', async () => {

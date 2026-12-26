@@ -78,6 +78,7 @@ async function main(): Promise<void> {
   const control: {
     updateTasks?: ReturnType<typeof installDesktopUpdateTaskControl>
     quitInspection?: ReturnType<typeof installDesktopQuitInspection>
+    bootInjections?: () => readonly unknown[]
   } = {}
   const stop = (): Promise<void> => stopping ??= (async () => {
     for (const abort of dragReads.values()) abort.abort()
@@ -135,6 +136,20 @@ async function main(): Promise<void> {
       })().catch((error: unknown) => { console.error(error) })
       return
     }
+    if (message.type === 'boot-injections') {
+      if (!('requestId' in message) || !Number.isSafeInteger(message.requestId)) return
+      const requestId = message.requestId
+      void (async () => {
+        try {
+          if (stopping !== undefined || control.bootInjections === undefined) throw new Error('desktop boot: Host is unavailable')
+          await send({ type: 'boot-injections', requestId, injections: control.bootInjections() })
+        } catch (error) {
+          await send({ type: 'boot-injections', requestId, injections: [],
+            error: error instanceof Error ? error.message : String(error) })
+        }
+      })().catch((error: unknown) => { console.error(error) })
+      return
+    }
     if (message.type !== 'update-tasks' || !('requestId' in message) || !Number.isSafeInteger(message.requestId)
       || !('action' in message) || !['inspect', 'lock', 'unlock'].includes(String(message.action))) return
     void (async () => {
@@ -173,6 +188,7 @@ async function main(): Promise<void> {
     headers: { cookie: `dsh-desktop-session=${secret}` },
   })
   if ('rejection' in admission) throw new Error('Desktop authentication provider did not accept its startup credential')
+  control.bootInjections = () => ctx.webServer.collectIndexInjections(admission.peer)
   const url = `${ctx.webServer.protocol}//127.0.0.1:${String(ctx.webServer.port)}/`
   const injections = ctx.webServer.collectIndexInjections(admission.peer)
   if (!canPublish()) return

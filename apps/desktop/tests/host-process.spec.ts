@@ -24,6 +24,7 @@ let authenticationReceived = false
 let receivedSecret = ''
 let listening = false
 let published = false
+let bootInjectionCalls = 0
 const publishReady = () => {
   if (!authenticationReceived || !listening || published) return
   published = true
@@ -76,6 +77,11 @@ process.on('message', message => {
     // Ids divisible by three never answer; the others report scheduled work for odd ids.
     if (message.requestId % 3 === 0) return
     process.send({ type: 'quit-inspection', requestId: message.requestId, activeTasks: false, scheduledTasks: message.requestId % 2 === 1 })
+    return
+  }
+  if (message.type === 'boot-injections') {
+    bootInjectionCalls += 1
+    process.send({ type: 'boot-injections', requestId: message.requestId, injections: [{ kind: 'global', generation: bootInjectionCalls }] })
     return
   }
   if (message.type !== 'shutdown') return
@@ -271,6 +277,50 @@ ${HTTP_HOST}`)
       .toEqual([false, true, false])
     await host.stop(true)
     await expect(host.updateTasks('inspect')).rejects.toThrow('Host is unavailable')
+  })
+
+  it('collects fresh boot injections on every request and rejects once stopped', async () => {
+    const host = hostProcess(projectWithHost())
+    await expect(host.bootInjections()).rejects.toThrow('desktop boot: Host is unavailable')
+    await host.start()
+    expect(await host.bootInjections()).toEqual([{ kind: 'global', generation: 1 }])
+    expect(await Promise.all([host.bootInjections(), host.bootInjections()])).toEqual([
+      [{ kind: 'global', generation: 2 }],
+      [{ kind: 'global', generation: 3 }],
+    ])
+    await host.stop(true)
+    await expect(host.bootInjections()).rejects.toThrow('desktop boot: Host is unavailable')
+  })
+
+  it('rejects a Host boot-injection error without killing the channel and rejects malformed injections', async () => {
+    const readyOnAuth = `
+      if (message.type === 'desktop-auth') { process.send({ type: 'ready', url: 'http://127.0.0.1:3099/' }); return }
+      if (message.type === 'shutdown') { process.send({ type: 'shutdown-complete' }, () => process.disconnect()); return }
+    `
+    const denied = hostProcess(projectWithHost(`
+      process.on('message', message => {
+        ${readyOnAuth}
+        if (message.type === 'boot-injections') {
+          if (message.requestId === 1) process.send({ type: 'boot-injections', requestId: message.requestId, injections: [], error: 'owner gone' })
+          else process.send({ type: 'boot-injections', requestId: message.requestId, injections: [{ ok: true }] })
+        }
+      })
+      process.send({ type: 'starting', runId: 'c254ab28-97c9-4382-95e6-2db9c66f98c8' })
+    `))
+    await denied.start()
+    await expect(denied.bootInjections()).rejects.toThrow('owner gone')
+    expect(await denied.bootInjections()).toEqual([{ ok: true }])
+    await denied.stop()
+
+    const malformed = hostProcess(projectWithHost(`
+      process.on('message', message => {
+        ${readyOnAuth}
+        if (message.type === 'boot-injections') process.send({ type: 'boot-injections', requestId: message.requestId, injections: 'bad' })
+      })
+      process.send({ type: 'starting', runId: 'c254ab28-97c9-4382-95e6-2db9c66f98c8' })
+    `))
+    await malformed.start()
+    await expect(malformed.bootInjections()).rejects.toThrow('dsh desktop host sent an invalid IPC event')
   })
 
   it('correlates quit inspections with task requests and fails an unanswered one at its own deadline', async () => {

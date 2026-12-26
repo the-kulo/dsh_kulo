@@ -163,6 +163,7 @@ export const SERVICE_PAGE: Record<string, string> = {
   sessionTelemetry: 'session-telemetry.md',
   liveshareShares: 'liveshare.md',
   agentTeams: 'agent-team.md',
+  sessionChains: 'subagent.md',
   claudeCodeMods: 'claude-code-mods.md',
   tokenMeter: 'token-meter.md',
   toolResultPruner: 'compaction.md',
@@ -1303,6 +1304,8 @@ export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
   GitPushRequest: 'packages/git/git/README.md',
   GitRepository: 'packages/git/git/README.md',
   GitSetBranchesRequest: 'packages/api/git-controller/README.md',
+  GitSessionFullAccessRequest: 'packages/api/git-controller/README.md',
+  GitSetRemoteRequest: 'packages/api/git-controller/README.md',
   GitStatus: 'packages/git/git/README.md',
   GitStatusView: 'packages/api/git-controller/README.md',
   GitWorkspaceRequest: 'packages/api/git-controller/README.md',
@@ -1491,6 +1494,11 @@ export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
   TerminalScreenRequest: 'Browser terminal screen reads are owned by packages/api/terminal-controller/README.md',
   TerminalScreenPage: 'Browser terminal screen reads are owned by packages/api/terminal-controller/README.md',
   TerminalHandBackOutcome: 'Agent terminal hand-back outcomes are owned by packages/api/terminal-controller/README.md',
+  ChainView: 'Session Chain view contract is owned by packages/subagent/session-chain/README.md',
+  CreateChainRequest: 'Session Chain creation request is owned by packages/subagent/session-chain/README.md',
+  ChainStatusRequest: 'Session Chain status request is owned by packages/subagent/session-chain/README.md',
+  ChainDecisionRequest: 'Session Chain decision request is owned by packages/subagent/session-chain/README.md',
+  ChainAbortRequest: 'Session Chain abort request is owned by packages/subagent/session-chain/README.md',
 }
 
 /** Repository data policy consumed by the Cordis catalog projector. */

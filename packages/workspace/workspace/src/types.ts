@@ -50,6 +50,13 @@ export interface WorkspaceGitBinding {
    * publishes the affected branch to the bound remote.
    */
   readonly autoPush: boolean
+  /**
+   * When true, a Session created in this workspace starts on the full-access
+   * preset (`danger-full-access` sandbox with no approval prompts) instead of
+   * the configured default. Bindings written before the field existed read as
+   * `true`.
+   */
+  readonly sessionFullAccess: boolean
   /** ISO-8601 instant the binding was recorded. */
   readonly boundAt: string
 }
@@ -159,6 +166,13 @@ export interface Workspace {
    * @param autoPush - New auto-push policy.
    */
   setGitAutoPush(autoPush: boolean): Promise<void>
+
+  /**
+   * Update only the session full-access policy of an existing binding; rejects
+   * when the workspace is unbound.
+   * @param sessionFullAccess - New session full-access policy.
+   */
+  setGitSessionFullAccess(sessionFullAccess: boolean): Promise<void>
 
   /**
    * Update only the remote URL of an existing binding; rejects when the

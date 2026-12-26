@@ -82,6 +82,7 @@ function makeBinding(overrides: Partial<Omit<WorkspaceGitBinding, 'boundAt'>> = 
     activeBranch: 'main',
     autoCommit: true,
     autoPush: false,
+    sessionFullAccess: true,
     ...overrides,
   }
 }
@@ -108,6 +109,7 @@ describe('workspaceRecord schema', () => {
       activeBranch: 'main',
       autoCommit: true,
       autoPush: false,
+      sessionFullAccess: true,
       boundAt: '2026-06-01T00:00:00.000Z',
     })
   })
@@ -125,6 +127,37 @@ describe('workspaceRecord schema', () => {
     }
     const parsed = workspaceRecord.parse(legacy)
     assert.equal(parsed.git?.autoPush, false)
+  })
+
+  it('defaults sessionFullAccess to true for bindings written before the field existed', () => {
+    const legacy = {
+      path: '/p', title: 'T', sessionIds: [], createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+      git: {
+        remote: 'git@github.com:org/repo.git',
+        branches: ['main'],
+        activeBranch: 'main',
+        autoCommit: true,
+        boundAt: '2026-06-01T00:00:00.000Z',
+      },
+    }
+    const parsed = workspaceRecord.parse(legacy)
+    assert.equal(parsed.git?.sessionFullAccess, true)
+  })
+
+  it('parses an explicit sessionFullAccess value', () => {
+    const withGit = {
+      path: '/p', title: 'T', sessionIds: [], createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+      git: {
+        remote: 'git@github.com:org/repo.git',
+        branches: ['main'],
+        activeBranch: 'main',
+        autoCommit: true,
+        autoPush: false,
+        sessionFullAccess: false,
+        boundAt: '2026-06-01T00:00:00.000Z',
+      },
+    }
+    assert.equal(workspaceRecord.parse(withGit).git?.sessionFullAccess, false)
   })
 })
 
@@ -243,6 +276,34 @@ describe('WorkspaceEntity git binding', () => {
 
     await assert.rejects(
       () => entity.setGitAutoPush(true),
+      WorkspaceGitUnboundError,
+    )
+  })
+
+  it('setGitSessionFullAccess flips only the session full-access policy', async () => {
+    const host = mockHost()
+    const id = WorkspaceId(randomUUID())
+    const record = makeRecord()
+    await host.table().put(id, record)
+    const entity = new WorkspaceEntity(host, id, record)
+
+    await entity.bindGit(makeBinding({ sessionFullAccess: true }))
+    await entity.setGitSessionFullAccess(false)
+
+    assert.equal(entity.git?.sessionFullAccess, false)
+    assert.equal(entity.git?.autoCommit, true)
+    assert.equal(entity.git?.autoPush, false)
+  })
+
+  it('setGitSessionFullAccess rejects with WorkspaceGitUnboundError when unbound', async () => {
+    const host = mockHost()
+    const id = WorkspaceId(randomUUID())
+    const record = makeRecord()
+    await host.table().put(id, record)
+    const entity = new WorkspaceEntity(host, id, record)
+
+    await assert.rejects(
+      () => entity.setGitSessionFullAccess(false),
       WorkspaceGitUnboundError,
     )
   })

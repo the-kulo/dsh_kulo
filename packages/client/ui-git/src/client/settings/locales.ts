@@ -25,6 +25,8 @@ export type GitSettingsKey =
   | 'autoCommitHint'
   | 'autoPush'
   | 'autoPushHint'
+  | 'sessionFullAccess'
+  | 'sessionFullAccessHint'
   | 'push'
   | 'pushFailed'
   | 'policyFailed'
@@ -78,6 +80,8 @@ export const en: Record<GitSettingsKey, string> = {
   autoCommitHint: 'The harness commits changes after every agent turn that modified files in the workspace.',
   autoPush: 'Auto-push to the remote',
   autoPushHint: 'Turn-end auto-commits and promotions publish their branch to the bound remote.',
+  sessionFullAccess: 'New sessions use full access',
+  sessionFullAccessHint: 'Sessions created in this workspace start with danger-full-access (no sandbox confinement and no approval prompts), so git writes outside the workspace are not denied. Existing sessions keep their own permission.',
   push: 'Push now',
   pushFailed: 'Push failed',
   policyFailed: 'Update failed',
@@ -125,6 +129,8 @@ export const zh: Record<GitSettingsKey, string> = {
   autoCommitHint: '每次 Agent 轮次修改工作区文件后，自动执行 Git 提交。',
   autoPush: '自动推送到远端',
   autoPushHint: '每次 Agent 轮次后的自动提交、以及每次晋升，都会把对应分支推送到绑定的远端。',
+  sessionFullAccess: '新建会话使用完全权限',
+  sessionFullAccessHint: '在该工作区新建的会话以 danger-full-access 启动（不限制沙箱、不弹出授权确认），避免工作区之外的 git 写入被拒绝。已有会话保持各自的权限。',
   push: '立即推送',
   pushFailed: '推送失败',
   policyFailed: '更新失败',

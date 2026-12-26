@@ -1,12 +1,14 @@
 /**
  * EffortSlider: the composer model seat's reasoning-level pane.
- * A GPT/Codex-style dial: a chunky pill rail, one notch per offered level, and a
- * large knob whose fill ends at its centre. The fill and the level name take the
- * stop's hue, interpolated blue → violet up the ladder, and a pointer drag
- * previews locally before committing on release, so crossing levels sends one
- * selection. Keyboard users get the WAI-ARIA slider pattern (arrows step,
- * Home/End jump) on the pane's single focus stop. A session that has not chosen
- * one of the offered levels rests with a hollow knob at the rail's start.
+ * A Codex-style dial: a 26px rail, one notch per offered level, and a 30px knob
+ * whose fill stops at the knob's centre. Ordinary levels fill solid; the top
+ * level runs the blue → violet ramp, drops the notches, and turns the title
+ * violet, so the highest level reads as a different kind of stop rather than one
+ * more step. A pointer drag previews locally before committing on release, so
+ * crossing levels sends one selection. Keyboard users get the WAI-ARIA slider
+ * pattern (arrows step, Home/End jump) on the pane's single focus stop. A
+ * session that has not chosen one of the offered levels rests with a hollow knob
+ * at the rail's start.
  */
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import clsx from 'clsx'
@@ -46,18 +48,22 @@ function indexAtX(track: HTMLElement, clientX: number, count: number): number {
  * @param props.onChange - called with the chosen effort, never the current one.
  * @param props.label - localized accessible name of the slider.
  * @param props.restLabel - localized caption shown while no offered level is in use.
+ * @param props.modelName - model the stops belong to, captioned under the title; omitted when unknown.
  * @param props.disabled - lock the control, typically while a selection is in flight.
  * @param props.className - extra class for layout placement.
  * @returns the slider element.
  */
 export function EffortSlider({
-  levels, value, onChange, label, restLabel, disabled = false, className,
+  levels, value, onChange, label, restLabel, modelName, disabled = false, className,
 }: {
   levels: readonly EffortSliderLevel[]
   value: string | undefined
   onChange: (effort: string) => void
   label: string
   restLabel: string
+  // `| undefined` so a caller can forward an optional name straight through
+  // under exactOptionalPropertyTypes.
+  modelName?: string | undefined
   disabled?: boolean
   // `| undefined` so a caller can forward an optional class straight through
   // under exactOptionalPropertyTypes (a CSS-module lookup is string|undefined).
@@ -73,6 +79,7 @@ export function EffortSlider({
   // The knob centre travels between the rail's rounded ends, so a stop sits at
   // `index / (count - 1)` of that travel.
   const position = count <= 1 ? 0 : Math.min(Math.max(active / (count - 1), 0), 1)
+  const level = atRest ? 'rest' : active === count - 1 ? 'top' : 'level'
 
   const step = (offset: number): void => {
     // From rest the first rightward step takes the first level; leftward stays.
@@ -143,13 +150,12 @@ export function EffortSlider({
   return (
     <div
       className={clsx(css.slider, disabled && css.sliderDisabled, className)}
-      style={{
-        '--dsh-effort-pos': String(atRest ? 0 : position),
-        '--dsh-effort-mix': `${Math.round(position * 100)}%`,
-      } as CSSProperties}
+      data-level={level}
+      style={{ '--dsh-effort-pos': String(atRest ? 0 : position) } as CSSProperties}
     >
-      <div className={clsx(css.header, !atRest && css.headerActive)}>
-        {atRest ? restLabel : levels[active]?.label}
+      <div className={css.header}>
+        <span className={css.title}>{atRest ? restLabel : levels[active]?.label}</span>
+        {modelName === undefined ? null : <span className={css.model}>{modelName}</span>}
       </div>
       <div
         ref={trackRef}
@@ -172,10 +178,9 @@ export function EffortSlider({
       >
         <div className={css.track}>
           <div className={clsx(css.fill, atRest && css.fillRest)} />
-          <div className={clsx(css.mask, atRest && css.maskRest)} />
-          {levels.map((level, index) => (
+          {levels.map((stop, index) => (
             <span
-              key={level.key}
+              key={stop.key}
               className={clsx(css.dot, !atRest && index <= active && css.dotPassed)}
               style={{ '--dsh-effort-tick': String(count <= 1 ? 0 : index / (count - 1)) } as CSSProperties}
             />

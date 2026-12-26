@@ -29,6 +29,7 @@ export interface GitSectionInjected {
   checkoutBranch: (workspaceId: WorkspaceId, branch: string) => Promise<void>
   setAutoCommit: (workspaceId: WorkspaceId, autoCommit: boolean) => Promise<void>
   setAutoPush: (workspaceId: WorkspaceId, autoPush: boolean) => Promise<void>
+  setSessionFullAccess: (workspaceId: WorkspaceId, sessionFullAccess: boolean) => Promise<void>
   setRemote: (workspaceId: WorkspaceId, remote: string) => Promise<void>
   setBranches: (workspaceId: WorkspaceId, branches: readonly string[], activeBranch: string) => Promise<void>
 }
@@ -53,6 +54,7 @@ function bindingKey(binding: NonNullable<GitPanelView['view']>['binding']): stri
     binding.activeBranch,
     String(binding.autoCommit),
     String(binding.autoPush),
+    String(binding.sessionFullAccess),
     binding.boundAt,
   ].join('|')
 }
@@ -64,7 +66,7 @@ function bindingKey(binding: NonNullable<GitPanelView['view']>['binding']): stri
  */
 export function GitSection({
   useGitPanel, useWorkspaces, bind, unbind, follow, promote, push, checkoutBranch,
-  setAutoCommit, setAutoPush, setRemote, setBranches, t,
+  setAutoCommit, setAutoPush, setSessionFullAccess, setRemote, setBranches, t,
 }: GitSectionProps) {
   const panel = useGitPanel(s => s)
   const workspacesState = useWorkspaces(s => s)
@@ -74,6 +76,7 @@ export function GitSection({
   const [branchChain, setBranchChain] = useState(DEFAULT_BRANCH)
   const [autoCommit, setAutoCommitField] = useState(true)
   const [pushEnabled, setPushEnabled] = useState(false)
+  const [sessionFullAccess, setSessionFullAccessField] = useState(true)
   const [editing, setEditing] = useState(false)
   const [inFlight, setInFlight] = useState(false)
   const [localError, setLocalError] = useState('')
@@ -106,6 +109,7 @@ export function GitSection({
     setBranchChain(binding.branches.join(', '))
     setAutoCommitField(binding.autoCommit)
     setPushEnabled(binding.autoPush)
+    setSessionFullAccessField(binding.sessionFullAccess)
   }, [binding, editing])
 
   const workspaceItems = useMemo(() => {
@@ -177,6 +181,7 @@ export function GitSection({
         branches: branches.length > 0 ? branches : [DEFAULT_BRANCH],
         autoCommit,
         autoPush: pushEnabled,
+        sessionFullAccess,
       })
       setEditing(false)
     } catch (err) {
@@ -184,7 +189,7 @@ export function GitSection({
     } finally {
       setInFlight(false)
     }
-  }, [workspaceId, remote, parseBranches, autoCommit, pushEnabled, bind, clearError, t, validate])
+  }, [workspaceId, remote, parseBranches, autoCommit, pushEnabled, sessionFullAccess, bind, clearError, t, validate])
 
   const handleUnbind = useCallback(async () => {
     if (workspaceId === undefined) return
@@ -205,6 +210,7 @@ export function GitSection({
       setBranchChain(binding.branches.join(', '))
       setAutoCommitField(binding.autoCommit)
       setPushEnabled(binding.autoPush)
+      setSessionFullAccessField(binding.sessionFullAccess)
     }
     setEditing(true)
     clearError()
@@ -302,6 +308,19 @@ export function GitSection({
     }
   }, [workspaceId, setAutoPush, clearError, t])
 
+  const handleSetSessionFullAccess = useCallback(async (next: boolean) => {
+    if (workspaceId === undefined) return
+    clearError()
+    setInFlight(true)
+    try {
+      await setSessionFullAccess(workspaceId, next)
+    } catch (err) {
+      setLocalError(`${t('policyFailed')}: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      setInFlight(false)
+    }
+  }, [workspaceId, setSessionFullAccess, clearError, t])
+
   const handleCheckout = useCallback(async (branch: string) => {
     if (workspaceId === undefined) return
     branchRef.current?.focus({ preventScroll: true })
@@ -331,6 +350,10 @@ export function GitSection({
   const selectCheckout = useCallback((id: string): void => { void handleCheckout(id) }, [handleCheckout])
   const toggleAutoCommit = useCallback((value: boolean): void => { void handleSetAutoCommit(value) }, [handleSetAutoCommit])
   const toggleAutoPush = useCallback((value: boolean): void => { void handleSetAutoPush(value) }, [handleSetAutoPush])
+  const toggleSessionFullAccess = useCallback(
+    (value: boolean): void => { void handleSetSessionFullAccess(value) },
+    [handleSetSessionFullAccess],
+  )
   const changeRemoteField = useCallback((event: ChangeEvent<HTMLInputElement>): void => {
     setRemoteField(event.target.value)
     clearError()
@@ -341,6 +364,7 @@ export function GitSection({
   }, [clearError])
   const changeAutoCommitField = useCallback((value: boolean): void => { setAutoCommitField(value) }, [])
   const changePushField = useCallback((value: boolean): void => { setPushEnabled(value) }, [])
+  const changeSessionFullAccessField = useCallback((value: boolean): void => { setSessionFullAccessField(value) }, [])
 
   return (
     <section className={css.section}>
@@ -436,6 +460,15 @@ export function GitSection({
             />
             <p className={css.hint}>{t('autoPushHint')}</p>
           </div>
+          <div className={css.field}>
+            <Switch
+              checked={binding.sessionFullAccess}
+              onChange={toggleSessionFullAccess}
+              label={t('sessionFullAccess')}
+              disabled={disabled}
+            />
+            <p className={css.hint}>{t('sessionFullAccessHint')}</p>
+          </div>
           <p className={css.bindingMeta}>
             {t('boundAt')}: {new Date(binding.boundAt).toLocaleString()}
           </p>
@@ -530,6 +563,16 @@ export function GitSection({
                   disabled={disabled}
                 />
                 <p className={css.hint}>{t('autoPushHint')}</p>
+              </div>
+
+              <div className={css.field}>
+                <Switch
+                  checked={sessionFullAccess}
+                  onChange={changeSessionFullAccessField}
+                  label={t('sessionFullAccess')}
+                  disabled={disabled}
+                />
+                <p className={css.hint}>{t('sessionFullAccessHint')}</p>
               </div>
             </>
           ) : null}

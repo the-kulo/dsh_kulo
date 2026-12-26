@@ -153,6 +153,10 @@ export function apply(ctx: ClientContext): void {
       await ctx.gitPanel.follow(workspaceId)
       await ctx.gitPanel.setAutoPush(autoPush)
     },
+    setSessionFullAccess: async (workspaceId, sessionFullAccess) => {
+      await ctx.gitPanel.follow(workspaceId)
+      await ctx.gitPanel.setSessionFullAccess(sessionFullAccess)
+    },
     setRemote: async (workspaceId, remote) => {
       await ctx.gitPanel.follow(workspaceId)
       await ctx.gitPanel.setRemote(remote)

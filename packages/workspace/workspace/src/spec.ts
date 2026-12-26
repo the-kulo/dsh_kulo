@@ -22,7 +22,8 @@ const sessionId = z.string().transform(value => brandString<SessionId>(value))
  * the `single`-layout domain does not support `compatibleVersions`, and the
  * zod `.optional()` field accepts absent git bindings from version-2 records.
  * `autoPush` defaults to `false`, so bindings written before it existed parse
- * as local-only.
+ * as local-only; `sessionFullAccess` defaults to `true`, so bindings written
+ * before it existed grant new Sessions full access.
  */
 const workspaceGitBinding = z.object({
   remote: z.string(),
@@ -30,6 +31,7 @@ const workspaceGitBinding = z.object({
   activeBranch: z.string(),
   autoCommit: z.boolean(),
   autoPush: z.boolean().default(false),
+  sessionFullAccess: z.boolean().default(true),
   boundAt: z.string(),
 })
 

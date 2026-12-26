@@ -406,6 +406,10 @@ type SubagentDescendantListEntry = SubagentListEntry & {
 
 
 
+## Session Chains
+
+`ctx.sessionChains` (see [`@deepseek-ai/dsh-session-chain`](../../packages/subagent/session-chain/README.md)) turns one manager Session into the owner of a task DAG. Each task runs in its own child Session through this seam; a successful task advances its dependents automatically, a task that exhausts its retries blocks the chain and wakes the manager once, and the `sessionChain` projection exposes the chain to the Client. The model-facing tools live in [`@deepseek-ai/dsh-tool-session-chain`](../../packages/subagent/tool-session-chain/README.md).
+
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
 <a id="cordis-surface"></a>

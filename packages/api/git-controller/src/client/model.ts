@@ -201,6 +201,21 @@ export class GitPanelModel {
   }
 
   /**
+   * Update only the session full-access policy of an existing binding.
+   * @param workspaceId - target workspace.
+   * @param sessionFullAccess - new session full-access policy.
+   * @returns the status view after the update.
+   */
+  async setSessionFullAccess(workspaceId: WorkspaceId, sessionFullAccess: boolean): Promise<GitStatusView> {
+    const result = await this.remote.setSessionFullAccess({ workspaceId, sessionFullAccess })
+    if (result.ok) {
+      this.installView(result.value)
+      return result.value
+    }
+    throw this.handleRemoteFailure(result.error, 'setSessionFullAccess')
+  }
+
+  /**
    * Update only the remote URL of an existing binding.
    * @param workspaceId - target workspace.
    * @param remote - new origin URL.

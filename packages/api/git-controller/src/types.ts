@@ -52,6 +52,8 @@ export interface GitBindingView {
   readonly autoCommit: boolean
   /** When true, harness-created commits and promotions publish the branch. */
   readonly autoPush: boolean
+  /** When true, a Session created in the bound workspace starts on the full-access preset. */
+  readonly sessionFullAccess: boolean
   /** ISO-8601 instant the binding was recorded. */
   readonly boundAt: string
 }
@@ -98,6 +100,11 @@ export interface GitBindInput {
   readonly autoCommit: boolean
   /** Whether harness-created commits and promotions push the branch; default false. */
   readonly autoPush?: boolean
+  /**
+   * Whether a Session created in the workspace starts on the full-access
+   * preset; default true.
+   */
+  readonly sessionFullAccess?: boolean
 }
 
 /** A request to replace a binding's promotion chain. */
@@ -134,6 +141,12 @@ export interface GitAutoCommitRequest extends GitWorkspaceRequest {
 export interface GitAutoPushRequest extends GitWorkspaceRequest {
   /** Whether harness-created commits and promotions publish the branch. */
   readonly autoPush: boolean
+}
+
+/** A request to update a binding's session full-access policy. */
+export interface GitSessionFullAccessRequest extends GitWorkspaceRequest {
+  /** Whether a Session created in the workspace starts on the full-access preset. */
+  readonly sessionFullAccess: boolean
 }
 
 /** A request to update a binding's remote URL. */

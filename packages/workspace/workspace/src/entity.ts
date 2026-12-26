@@ -323,6 +323,18 @@ export class WorkspaceEntity implements Workspace {
   }
 
   /**
+   * Update only the session full-access policy of an existing binding.
+   * @param sessionFullAccess - New session full-access policy.
+   */
+  async setGitSessionFullAccess(sessionFullAccess: boolean): Promise<void> {
+    if (this.record.git === undefined) throw new WorkspaceGitUnboundError()
+    await this.mutate(record => ({
+      ...record,
+      git: { ...(record.git as WorkspaceGitBinding), sessionFullAccess },
+    }))
+  }
+
+  /**
    * Update only the remote URL of an existing binding.
    * @param remote - New remote URL.
    */

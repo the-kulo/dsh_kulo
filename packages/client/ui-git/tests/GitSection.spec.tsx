@@ -29,6 +29,7 @@ const workspaces: readonly WorkspaceView[] = [
       activeBranch: 'main',
       autoCommit: true,
       autoPush: false,
+      sessionFullAccess: true,
       boundAt: '2026-01-01T00:00:00.000Z',
     },
   },
@@ -57,9 +58,11 @@ function renderSection(workspaceId?: WorkspaceId, binding?: GitBindingView) {
     },
     error: undefined,
   }
+  const bind = vi.fn()
   const push = vi.fn()
   const setAutoPush = vi.fn()
   const setAutoCommit = vi.fn()
+  const setSessionFullAccess = vi.fn()
   const setRemote = vi.fn()
   const setBranches = vi.fn()
   const props = {
@@ -82,7 +85,7 @@ function renderSection(workspaceId?: WorkspaceId, binding?: GitBindingView) {
     useWorkspaceAccess: vi.fn(),
     usePanelInfo: vi.fn(),
     useResource: vi.fn(),
-    bind: vi.fn(),
+    bind,
     unbind: vi.fn(),
     follow: vi.fn(),
     promote: vi.fn(),
@@ -90,12 +93,13 @@ function renderSection(workspaceId?: WorkspaceId, binding?: GitBindingView) {
     checkoutBranch: vi.fn(),
     setAutoCommit,
     setAutoPush,
+    setSessionFullAccess,
     setRemote,
     setBranches,
     t,
   } as GitSectionProps
   render(<GitSection {...props} />)
-  return { push, setAutoPush, setAutoCommit, setRemote, setBranches }
+  return { bind, push, setAutoPush, setAutoCommit, setSessionFullAccess, setRemote, setBranches }
 }
 
 afterEach(cleanup)
@@ -138,6 +142,7 @@ describe('GitSection workspace selector', () => {
       activeBranch: 'feature',
       autoCommit: true,
       autoPush: true,
+      sessionFullAccess: true,
       boundAt: '2026-01-01T00:00:00.000Z',
     })
     expect(screen.getByText('feature')).toBeTruthy()
@@ -153,6 +158,7 @@ describe('GitSection workspace selector', () => {
       activeBranch: 'verify',
       autoCommit: true,
       autoPush: false,
+      sessionFullAccess: true,
       boundAt: '2026-01-01T00:00:00.000Z',
     })
     expect(screen.queryByRole('button', { name: new RegExp(en.promote) })).toBeNull()
@@ -165,6 +171,7 @@ describe('GitSection workspace selector', () => {
       activeBranch: 'feature',
       autoCommit: true,
       autoPush: false,
+      sessionFullAccess: true,
       boundAt: '2026-01-01T00:00:00.000Z',
     })
 
@@ -180,6 +187,7 @@ describe('GitSection workspace selector', () => {
       activeBranch: 'feature',
       autoCommit: true,
       autoPush: false,
+      sessionFullAccess: true,
       boundAt: '2026-01-01T00:00:00.000Z',
     })
 
@@ -195,12 +203,52 @@ describe('GitSection workspace selector', () => {
       activeBranch: 'feature',
       autoCommit: true,
       autoPush: false,
+      sessionFullAccess: true,
       boundAt: '2026-01-01T00:00:00.000Z',
     })
 
     fireEvent.click(screen.getByRole('switch', { name: en.autoCommit }))
 
     expect(setAutoCommit).toHaveBeenCalledWith('ws-1', false)
+  })
+
+  it('toggles session full access without re-binding', () => {
+    const { setSessionFullAccess } = renderSection('ws-1' as WorkspaceId, {
+      remote: 'git@github.com:org/repo.git',
+      branches: ['main'],
+      activeBranch: 'main',
+      autoCommit: true,
+      autoPush: false,
+      sessionFullAccess: true,
+      boundAt: '2026-01-01T00:00:00.000Z',
+    })
+
+    fireEvent.click(screen.getByRole('switch', { name: en.sessionFullAccess }))
+
+    expect(setSessionFullAccess).toHaveBeenCalledWith('ws-1', false)
+  })
+
+  it('binds with session full access on by default', () => {
+    const { bind } = renderSection('ws-2' as WorkspaceId)
+
+    fireEvent.change(screen.getByLabelText(en.remoteUrl), {
+      target: { value: 'git@github.com:org/beta.git' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: en.bind }))
+
+    expect(bind).toHaveBeenCalledWith('ws-2', expect.objectContaining({ sessionFullAccess: true }))
+  })
+
+  it('binds with session full access off when the switch is cleared', () => {
+    const { bind } = renderSection('ws-2' as WorkspaceId)
+
+    fireEvent.change(screen.getByLabelText(en.remoteUrl), {
+      target: { value: 'git@github.com:org/beta.git' },
+    })
+    fireEvent.click(screen.getByRole('switch', { name: en.sessionFullAccess }))
+    fireEvent.click(screen.getByRole('button', { name: en.bind }))
+
+    expect(bind).toHaveBeenCalledWith('ws-2', expect.objectContaining({ sessionFullAccess: false }))
   })
 
   it('marks bound workspaces in the picker and reports the bound count', () => {
@@ -217,6 +265,7 @@ describe('GitSection workspace selector', () => {
       activeBranch: 'feature',
       autoCommit: true,
       autoPush: false,
+      sessionFullAccess: true,
       boundAt: '2026-01-01T00:00:00.000Z',
     })
 
@@ -236,6 +285,7 @@ describe('GitSection workspace selector', () => {
       activeBranch: 'feature',
       autoCommit: true,
       autoPush: false,
+      sessionFullAccess: true,
       boundAt: '2026-01-01T00:00:00.000Z',
     })
 

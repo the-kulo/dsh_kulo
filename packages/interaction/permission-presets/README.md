@@ -61,7 +61,7 @@ Clients render selectable entries from the process catalog: configured presets i
 
 ### Session defaults
 
-The `permission` settings namespace holds `defaultPreset` for future sessions and accepts configured presets only. Agent creation reads it, applies it to the Session's sandbox mode and approval policy, and records the applied preset as a `permission/preset` selection. Later settings changes never alter an existing session. A Session whose log carries `session/end-seed`, including one restored from an empty stored log, preserves its effective permission and receives only missing durable facts rather than the latest user default; a persisted `auto` identity requires the live Auto registration and its admission before publication.
+The `permission` settings namespace holds `defaultPreset` for future sessions and accepts configured presets only. Agent creation reads it, applies it to the Session's sandbox mode and approval policy, and records the applied preset as a `permission/preset` selection. Later settings changes never alter an existing session. A genuinely fresh Session whose header `cwd` resolves to a git-bound Workspace with the binding's session full-access policy on starts on the configured `danger-full-access` preset instead of the user default, so confined git writes outside the workspace are not denied; the Workspace's `sessionFullAccess` switch and the binding's durable record own that choice. A Session whose log carries `session/end-seed`, including one restored from an empty stored log, preserves its effective permission and receives only missing durable facts rather than the latest user default; a persisted `auto` identity requires the live Auto registration and its admission before publication.
 
 -----
 

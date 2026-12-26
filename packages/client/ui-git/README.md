@@ -18,7 +18,8 @@ promote it along the binding's branch chain.
   choosing a workspace (bound ones are marked in the picker, with a bound
   count), editing a bound workspace's remote URL and ordered branch chain
   through the dedicated non-destructive updates, toggling the commit/push
-  policies, and promoting, pushing, re-checking out, or unbinding.
+  policies and the new-session full-access policy, and promoting, pushing,
+  re-checking out, or unbinding.
 - **Live status** — follows the Host `git` Remote namespace through the
   reconnecting `gitPanel` client service and renders the projected status view.
 

@@ -404,6 +404,10 @@ type SubagentDescendantListEntry = SubagentListEntry & {
 }
 ```
 
+## 会话链
+
+`ctx.sessionChains`（见 [`@deepseek-ai/dsh-session-chain`](../../packages/subagent/session-chain/README.md)）把主线会话变成任务 DAG 的拥有者。每个任务通过本 seam 在独立子会话中运行；成功任务自动推进依赖；耗尽重试的任务阻塞链并只唤醒主线一次；`sessionChain` 投影把链暴露给客户端。模型工具见 [`@deepseek-ai/dsh-tool-session-chain`](../../packages/subagent/tool-session-chain/README.md)。
+
 
 <a id="the-terminal-result-subagentresult"></a>
 

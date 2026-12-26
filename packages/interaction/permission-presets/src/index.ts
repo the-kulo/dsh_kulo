@@ -25,6 +25,7 @@ import z from '@deepseek-ai/schemastery'
 import { z as zod } from 'zod'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
+import type { Workspace } from '@deepseek-ai/dsh-workspace'
 import type { SandboxMode } from '@deepseek-ai/dsh-sandbox'
 import { SANDBOX_MODES, setSandboxMode } from '@deepseek-ai/dsh-sandbox-policy'
 // Side-effect type import: declaration-merges `ctx.shell` (the capability fact
@@ -254,8 +255,9 @@ export class PermissionPresetService extends TypertRemoteService {
 
   protected async [Service.init](): Promise<void> {
     const ctx = this.ctx
-    ctx.on('agent/created', ({ agent }) => {
-      this.pinInitialPermission(agent.session)
+    ctx.on('agent/created', async ({ agent }) => {
+      await this.pinInitialPermission(agent.session)
+      return undefined
     }, { prepend: true })
     const selectionSchema = zod.object({
       currentValue: zod.string().min(1),
@@ -269,7 +271,7 @@ export class PermissionPresetService extends TypertRemoteService {
       wire: { viewSchema: selectionSchema, view: state => ({ currentValue: this.derive(state) }) },
     })
     for (const agent of ctx.agents.list()) {
-      this.pinInitialPermission(agent.session)
+      await this.pinInitialPermission(agent.session)
     }
 
     // The /permission command: the one write path a web client uses (the
@@ -512,14 +514,16 @@ export class PermissionPresetService extends TypertRemoteService {
 
   /**
    * Fill every missing permission fact during Agent creation. A
-   * genuinely fresh session uses the current user default; seeded or partially
-   * initialized sessions preserve their effective knob values and only gain
-   * the missing durable facts. A stored Auto identity requires its live
-   * integration and passes its admission check before
-   * creation completes. Creation while the permission reader is still registering
-   * fails so the publishing caller can roll back.
+   * genuinely fresh session uses the current user default, unless its
+   * workspace carries a git binding whose session full-access policy is on —
+   * that workspace's Sessions start on the full-access preset so confined git
+   * writes are not denied. Seeded or partially initialized sessions preserve
+   * their effective knob values and only gain the missing durable facts. A
+   * stored Auto identity requires its live integration and passes its
+   * admission check before creation completes. Creation while the permission
+   * reader is still registering fails so the publishing caller can roll back.
    */
-  private pinInitialPermission(session: Session): void {
+  private async pinInitialPermission(session: Session): Promise<void> {
     const state = this.permissionState(session)
     const { preset, sandbox, approval, seeded } = state
     if (preset === AUTO_PRESET) {
@@ -529,7 +533,7 @@ export class PermissionPresetService extends TypertRemoteService {
       this.autoAdmit()
     }
     if (preset === null && sandbox === null && approval === null && !seeded) {
-      const name = this.defaultPreset
+      const name = await this.initialPreset(session)
       const spec = this.resolve(name)
       session.append('permission/preset', { preset: name })
       setSandboxMode(session, spec.sandbox)
@@ -547,6 +551,43 @@ export class PermissionPresetService extends TypertRemoteService {
     if (approval === null) {
       setApprovalPolicy(session, this.ctx.approval.config.policy ?? 'ask')
     }
+  }
+
+  /**
+   * Resolve the preset a genuinely fresh Session starts on: the full-access
+   * preset when its workspace is git-bound with session full access enabled,
+   * otherwise the configured default. A deployment without a
+   * `danger-full-access` preset, a Session outside every workspace, and a
+   * workspace whose directory cannot be resolved all fall back to the default.
+   * @param session - the fresh Session whose initial preset is decided.
+   * @returns the preset name to pin.
+   */
+  private async initialPreset(session: Session): Promise<string> {
+    const fullAccess = this.fullAccessPresetName()
+    if (fullAccess === undefined) return this.defaultPreset
+    const cwd = session.header.cwd
+    const registry = this.ctx.get('workspaceRegistry')
+    if (cwd === undefined || registry === undefined) return this.defaultPreset
+    let workspace: Workspace | undefined
+    try {
+      workspace = await registry.resolveByPath(cwd)
+    } catch {
+      return this.defaultPreset
+    }
+    const binding = workspace?.git
+    if (binding === undefined || !binding.sessionFullAccess) return this.defaultPreset
+    return fullAccess
+  }
+
+  /**
+   * The first configured preset whose sandbox mode is `danger-full-access`.
+   * @returns the preset name, or undefined when the table has none.
+   */
+  private fullAccessPresetName(): string | undefined {
+    for (const [name, spec] of Object.entries(this.presets)) {
+      if (spec.sandbox === 'danger-full-access') return name
+    }
+    return undefined
   }
 
   /** Publish a non-vetoing payload-free catalog invalidation. */

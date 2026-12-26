@@ -17,20 +17,21 @@ import type {
 } from '@deepseek-ai/dsh-git'
 import { GitCommandError, GitNotRepositoryError, GitArgumentError, GitPromotionConflictError, GitUnavailableError } from '@deepseek-ai/dsh-git'
 import type { Workspace, WorkspaceGitBinding, WorkspaceRegistry } from '@deepseek-ai/dsh-workspace'
-import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
+import { WorkspaceGitUnboundError, WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import { GitController } from '../src/index.ts'
 
 const cwd = process.cwd()
 const workspaceId = WorkspaceId('ws-1')
 const signal = new AbortController().signal
 
-function binding(autoCommit = true, autoPush = false): WorkspaceGitBinding {
+function binding(autoCommit = true, autoPush = false, sessionFullAccess = true): WorkspaceGitBinding {
   return {
     remote: 'git@github.com:org/repo.git',
     branches: ['main'],
     activeBranch: 'main',
     autoCommit,
     autoPush,
+    sessionFullAccess,
     boundAt: '2026-01-01T00:00:00.000Z',
   }
 }
@@ -62,11 +63,18 @@ function makeWorkspace(initialGit: WorkspaceGitBinding | undefined, calls: strin
     },
     async setGitAutoCommit(autoCommit: boolean): Promise<void> {
       calls.push('setGitAutoCommit')
-      if (mutableGit !== undefined) mutableGit = { ...mutableGit, autoCommit }
+      if (mutableGit === undefined) throw new WorkspaceGitUnboundError()
+      mutableGit = { ...mutableGit, autoCommit }
     },
     async setGitAutoPush(autoPush: boolean): Promise<void> {
       calls.push('setGitAutoPush')
-      if (mutableGit !== undefined) mutableGit = { ...mutableGit, autoPush }
+      if (mutableGit === undefined) throw new WorkspaceGitUnboundError()
+      mutableGit = { ...mutableGit, autoPush }
+    },
+    async setGitSessionFullAccess(sessionFullAccess: boolean): Promise<void> {
+      calls.push('setGitSessionFullAccess')
+      if (mutableGit === undefined) throw new WorkspaceGitUnboundError()
+      mutableGit = { ...mutableGit, sessionFullAccess }
     },
     async setGitBranches(branches: readonly string[], activeBranch?: string): Promise<void> {
       calls.push('setGitBranches')
@@ -516,6 +524,46 @@ describe('GitController', () => {
 
     expect(view.binding?.autoPush).toBe(true)
     expect(view.binding?.branches).toEqual(['feature', 'verify', 'stable'])
+  })
+
+  it('bind defaults session full access to true and records an explicit value', async () => {
+    const { controller } = makeController(makeWorkspace(undefined, []))
+
+    const defaults = await controller.bind({ workspaceId,
+      remote: 'git@github.com:org/repo.git',
+      branch: 'main',
+      autoCommit: true,
+    }, signal)
+    expect(defaults.binding?.sessionFullAccess).toBe(true)
+
+    const explicit = await controller.bind({ workspaceId,
+      remote: 'git@github.com:org/repo.git',
+      branch: 'main',
+      autoCommit: true,
+      sessionFullAccess: false,
+    }, signal)
+    expect(explicit.binding?.sessionFullAccess).toBe(false)
+  })
+
+  it('setSessionFullAccess updates only the session full-access policy', async () => {
+    const calls: string[] = []
+    const workspace = makeWorkspace(binding(true, true, true), calls)
+    const { controller } = makeController(workspace)
+
+    const view = await controller.setSessionFullAccess({ workspaceId, sessionFullAccess: false }, signal)
+
+    expect(calls).toContain('setGitSessionFullAccess')
+    expect(view.binding?.sessionFullAccess).toBe(false)
+    expect(view.binding?.autoCommit).toBe(true)
+    expect(view.binding?.autoPush).toBe(true)
+    expect(workspace.git?.sessionFullAccess).toBe(false)
+  })
+
+  it('setSessionFullAccess rejects an unbound workspace', async () => {
+    const { controller } = makeController(makeWorkspace(undefined, []))
+
+    await expect(controller.setSessionFullAccess({ workspaceId, sessionFullAccess: false }, signal))
+      .rejects.toBeInstanceOf(WorkspaceGitUnboundError)
   })
 
   it('checkoutBranch switches within the chain', async () => {

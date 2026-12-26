@@ -45,7 +45,7 @@
 
 升级时暂时回落为上游 UI 的个人交互已重新接回，并保持在 rc3 新的组件结构上：
 
-- `ui-model-selection`：`ModelSelect` 的推理强度面板改为个人版 `EffortSlider` 旋钮（停靠点来自模型声明的等级；单等级模型保留可勾选行；未选择等级时停在起点并显示默认文案）。rc3 的根菜单/模型面板结构、`off` 隐藏规则、详情面板槽位等能力保持不变；`model-select.client.spec.tsx` 的 effort 用例改为旋钮语义，`EffortSlider.spec.tsx` 保留。
+- `ui-model-selection`：`ModelSelect` 的推理强度面板改为个人版 `EffortSlider` 旋钮（Codex 风格：填充止于旋钮圆心、普通档位纯色填充、最高档转为蓝→紫罗兰渐变并隐去刻度点，标题显示当前档位、下方标注模型名；停靠点来自模型声明的等级；单等级模型保留可勾选行；未选择等级时停在起点并显示默认文案）。rc3 的根菜单/模型面板结构、`off` 隐藏规则、详情面板槽位等能力保持不变；`model-select.client.spec.tsx` 的 effort 用例改为旋钮语义，`EffortSlider.spec.tsx` 保留。
 - `ui-settings-models`：Models 页重新提供「刷新模型」按钮（调用 `llm.refreshModels`，汇总新增数量与失败路由），并把刷新发现的模型写回已声明列表的 pi-ai 路由（`syncDiscoveredModels`，容量取端点公布值或路由默认值）；Provider 卡片对运行目录中多出、但存储列表未列的模型显示提示和「加入列表」按钮。`store.ts` 的 `runtimeModels`、`operations.ts` 的 `refreshModels` 沿用升级时已移植的版本。
 - 对应测试已补齐：`provider-form.client.spec.tsx` 增加「models refresh」三例；`model-select.client.spec.tsx` 的 effort 用例改为旋钮语义；`ui-settings-models` 的测试 mock 补上 `remote.models.catalog`。
 
@@ -169,6 +169,13 @@ pnpm run build        # artifacts-only，8 个 gate
 
 ## 维护方式
 每个模块一个 agent 维护；共享底座归底座 agent，其它模块只读不改，避免冲突。
+
+## 会话链（2026-12-26）
+
+- **Host**：`packages/subagent/session-chain`（`ctx.sessionChains`、`sessionChain` 投影、`chain/*` 事件）与 `packages/subagent/tool-session-chain`（`chain_create` / `chain_next` / `chain_status` / `chain_abort`）。
+- **组合**：`packages/bundle/base` 挂 `session-chain` + `tool-session-chain`；`packages/bundle/web-app` 挂 `packages/client/ui-session-chain`（会话内「任务链」只读视图页签）。
+- **行为**：主线一个会话管理一条链；每个任务独立子会话；成功任务自动推进依赖；失败按 `maxRetries`（默认 3）重试，耗尽后阻塞链并唤醒主线一次；SIG/ACK/DONE 是运行时事实，不占模型步；重启后按投影与子会话日志恢复。
+- **测试**：`packages/subagent/session-chain/tests/state.spec.ts`（纯折叠）与 `tests/chain.spec.ts`（真实 Agent loop + 脚本化 provider）。
 
 ## 安全约定
 - `.npmrc` 与 API key 不入库。

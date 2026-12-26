@@ -29,6 +29,7 @@ import type {
   GitRepositoryView,
   GitSetRemoteRequest,
   GitSetBranchesRequest,
+  GitSessionFullAccessRequest,
   GitStatusView,
   GitWorkspaceRequest,
 } from './types.ts'
@@ -125,6 +126,7 @@ export class GitController extends TypertRemoteService {
       activeBranch: (request.branches ?? [request.branch])[0] ?? request.branch,
       autoCommit: request.autoCommit,
       autoPush: request.autoPush ?? false,
+      sessionFullAccess: request.sessionFullAccess ?? true,
     })
     return await this.buildStatus(workspace, signal)
   }
@@ -168,6 +170,20 @@ export class GitController extends TypertRemoteService {
   async setAutoPush(request: GitAutoPushRequest, signal: AbortSignal): Promise<GitStatusView> {
     const workspace = this.getWorkspace(request.workspaceId)
     await workspace.setGitAutoPush(request.autoPush)
+    this.feed.changed(workspace.path)
+    return await this.buildStatus(workspace, signal)
+  }
+
+  /**
+   * Update only the session full-access policy of an existing binding.
+   * @param request - target workspace and the new session full-access policy.
+   * @param signal - caller cancellation.
+   * @returns the status view after the update.
+   */
+  @Remote
+  async setSessionFullAccess(request: GitSessionFullAccessRequest, signal: AbortSignal): Promise<GitStatusView> {
+    const workspace = this.getWorkspace(request.workspaceId)
+    await workspace.setGitSessionFullAccess(request.sessionFullAccess)
     this.feed.changed(workspace.path)
     return await this.buildStatus(workspace, signal)
   }
@@ -437,6 +453,7 @@ function bindingView(binding: WorkspaceGitBinding): GitBindingView {
     activeBranch: binding.activeBranch,
     autoCommit: binding.autoCommit,
     autoPush: binding.autoPush,
+    sessionFullAccess: binding.sessionFullAccess,
     boundAt: binding.boundAt,
   }
 }

@@ -297,6 +297,7 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'git/unbind': 'owner-only',
   'git/setAutoCommit': 'owner-only',
   'git/setAutoPush': 'owner-only',
+  'git/setSessionFullAccess': 'owner-only',
   'git/commit': 'owner-only',
   'git/push': 'owner-only',
   'git/promote': 'owner-only',

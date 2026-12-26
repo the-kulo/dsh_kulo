@@ -180,7 +180,8 @@ export class DesktopCapture {
     // A packaged Desktop loads this module from app.asar, while the helper it spawns is unpacked beside it.
     const path = resolve(this.packageRoot, 'native/bin', `${process.platform}-${process.arch}`, 'dsh-app-cast-helper' + suffix)
       .replace(/([\\/])app\.asar(?=[\\/])/u, '$1app.asar.unpacked')
-    if (!existsSync(path)) throw new AppCastError('capture-unavailable', 'The application capture helper has not been built.')
+    // Absent here means this installation never built the helper, which a retry after a build clears; the Desktop itself supports previews.
+    if (!existsSync(path)) throw new AppCastError('capture-failed', 'The application capture helper has not been built.')
     return this.ctx.subprocess.spawn({ argv: [path], cwd: dirname(path),
       stdio: { stdin: 'pipe', stdout: 'pipe', stderr: 'inherit' }, graceMs: this.config.helperTimeoutMs })
   }

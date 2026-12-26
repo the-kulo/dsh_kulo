@@ -3851,7 +3851,7 @@ export interface HttpMcpServerSettings {
 
 ## `@deepseek-ai/dsh-model-gateway-runtime`
 
-- `inject`: `agents` · `llm`
+- `inject`: `agents` · `llm` · `modelGatewaySettings` · `sessionProjections`
 - `source`: [`packages/llm/model-gateway-runtime/src/index.ts`](../packages/llm/model-gateway-runtime/src/index.ts)
 
 ```ts config-catalog
@@ -4568,6 +4568,33 @@ export interface Config {
 export type SessionAutoResumePolicy = 'resume' | 'ask' | 'off'
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-session-auto-resume -->
+
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-session-chain -->
+<a id="deepseek-aidsh-session-chain"></a>
+
+## `@deepseek-ai/dsh-session-chain`
+
+- `inject`: `agents` · `sessions` · `subagents` · `sessionProjections`
+- `source`: [`packages/subagent/session-chain/src/types.ts`](../packages/subagent/session-chain/src/types.ts)
+
+```ts config-catalog
+/** Service configuration resolved from `cordis.yml`. */
+export interface Config {
+  /** Registered `ctx.subagents` provider used for chain children. */
+  readonly provider?: string
+  /** Retries after the first attempt; defaults to 3. */
+  readonly maxRetries?: number
+  /** Maximum tasks one chain may hold; defaults to 32. */
+  readonly maxTasks?: number
+  /** Maximum chains one manager Session retains in its projection; defaults to 16. */
+  readonly maxChains?: number
+  /** Maximum characters of dependency summaries substituted into `{{handoff}}`; defaults to 4000. */
+  readonly handoffChars?: number
+  /** Maximum characters of one child summary retained in the projection; defaults to 2000. */
+  readonly summaryChars?: number
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-session-chain -->
 
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-session-log-deepseek -->
 <a id="deepseek-aidsh-session-log-deepseek"></a>
@@ -6935,6 +6962,7 @@ export interface Config {
 | `@deepseek-ai/dsh-client-ui-schedule` | — | [`packages/client/ui-schedule/src/index.ts`](../packages/client/ui-schedule/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-secret-mask` | — | [`packages/client/ui-secret-mask/src/index.ts`](../packages/client/ui-secret-mask/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-session` | — | [`packages/client/ui-session/src/index.ts`](../packages/client/ui-session/src/index.ts) |
+| `@deepseek-ai/dsh-client-ui-session-chain` | — | [`packages/client/ui-session-chain/src/index.ts`](../packages/client/ui-session-chain/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-session-panel` | — | [`packages/client/ui-session-panel/src/index.ts`](../packages/client/ui-session-panel/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-session-status` | `remoteAccess` · `sessions` · `sessionPersistence` · `typert` | [`packages/client/ui-session-status/src/index.ts`](../packages/client/ui-session-status/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings` | — | [`packages/client/ui-settings/src/index.ts`](../packages/client/ui-settings/src/index.ts) |
@@ -7021,6 +7049,7 @@ export interface Config {
 | `@deepseek-ai/dsh-tool-call-timeout-policy` | `tools` | [`packages/guard/timeout-policy/src/index.ts`](../packages/guard/timeout-policy/src/index.ts) |
 | `@deepseek-ai/dsh-tool-cordis` | `tools` · `cordisInspect` | [`packages/extensions/tool-cordis/src/index.ts`](../packages/extensions/tool-cordis/src/index.ts) |
 | `@deepseek-ai/dsh-tool-schedule` | `tools` · `systemPrompt` | [`packages/schedule/tool-schedule/src/index.ts`](../packages/schedule/tool-schedule/src/index.ts) |
+| `@deepseek-ai/dsh-tool-session-chain` | `tools` · `sessionChains` | [`packages/subagent/tool-session-chain/src/index.ts`](../packages/subagent/tool-session-chain/src/index.ts) |
 | `@deepseek-ai/dsh-tool-session-control` | `tools` · `sessionController` · `workspaceRegistry` | [`packages/session/tool-session-control/src/index.ts`](../packages/session/tool-session-control/src/index.ts) |
 | `@deepseek-ai/dsh-tool-session-list` | `tools` · `sessions` · `sessionQuery` · `workspaceRegistry` · `sessionProjections` | [`packages/session-query/tool-session-list/src/index.ts`](../packages/session-query/tool-session-list/src/index.ts) |
 | `@deepseek-ai/dsh-tools` | `systemPrompt` | [`packages/core/tools/src/index.ts`](../packages/core/tools/src/index.ts) |
@@ -7102,7 +7131,7 @@ export interface Config {
 | `@deepseek-ai/dsh-llm-deepseek` | — | [`packages/llm/llm-deepseek/src/index.ts`](../packages/llm/llm-deepseek/src/index.ts) |
 | `@deepseek-ai/dsh-llm-mock-server` | — | [`packages/test-support/llm-mock-server/src/index.ts`](../packages/test-support/llm-mock-server/src/index.ts) |
 | `@deepseek-ai/dsh-loader-smoke` | — | [`packages/test-support/loader-smoke/src/index.ts`](../packages/test-support/loader-smoke/src/index.ts) |
-| `@deepseek-ai/dsh-model-gateway` | — | [`packages/subagent/model-gateway/src/index.ts`](../packages/subagent/model-gateway/src/index.ts) |
+| `@deepseek-ai/dsh-model-gateway` | — | [`packages/subagent/model-gateway/src/index.js`](../packages/subagent/model-gateway/src/index.js) |
 | `@deepseek-ai/dsh-model-routing` | — | [`packages/llm/model-routing/src/index.ts`](../packages/llm/model-routing/src/index.ts) |
 | `@deepseek-ai/dsh-native-command` | — | [`packages/util/native-command/src/index.ts`](../packages/util/native-command/src/index.ts) |
 | `@deepseek-ai/dsh-office-frame-forwarding-bundle` | — | [`packages/experimental/office-frame-forwarding-bundle/src/index.ts`](../packages/experimental/office-frame-forwarding-bundle/src/index.ts) |

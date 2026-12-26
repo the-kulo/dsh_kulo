@@ -384,6 +384,18 @@
     - id: tool-agent-team
       name: '@deepseek-ai/dsh-tool-agent-team'
 
+    # Session chains: one manager Session drives a sequence or DAG of child
+    # tasks, each in its own task session. Successful tasks advance their
+    # dependents automatically; a terminal failure blocks the chain and wakes
+    # the manager once.
+    - id: session-chain
+      name: '@deepseek-ai/dsh-session-chain'
+      config:
+        provider: spawn
+
+    - id: tool-session-chain
+      name: '@deepseek-ai/dsh-tool-session-chain'
+
     - id: subagent-spawn-in-process
       name: '@deepseek-ai/dsh-subagent-spawn-in-process'
       config:

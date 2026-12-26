@@ -92,6 +92,7 @@ import * as PluginMarketTools from '@deepseek-ai/dsh-plugin-market/tools'
 import SandboxPolicy from '@deepseek-ai/dsh-sandbox-policy'
 import McpResources from '@deepseek-ai/dsh-mcp-resources'
 import * as ToolSubagent from '@deepseek-ai/dsh-tool-subagent'
+import * as ToolSessionChain from '@deepseek-ai/dsh-tool-session-chain'
 import * as ToolSubagentOar from '@deepseek-ai/dsh-experimental-tool-subagent-oar'
 import * as ToolWeb from '@deepseek-ai/dsh-tool-web'
 import WorkflowEngine from '@deepseek-ai/dsh-workflow'
@@ -677,6 +678,19 @@ const TOOL_PACKAGES: ToolPackage[] = [
     },
     note:
       'The load-time `toolName` selects the delegation name (default `subagent`); `modelSelection` adds optional route fields. `modelDiscovery` defaults off and registers shared discovery on one instance per scope. Web and Desktop presets enable spawn discovery and route fields and leave `subagent_fork` route fields disabled. The Host settings service records authorization for each new top-level Session; child Sessions inherit it. Without a recorded policy, discovery and explicit selection permit only the current parent route. Every delegation returns the child\'s name promptly; local children accept follow-ups, while external backends report their single execution automatically.',
+  },
+  {
+    pkg: '@deepseek-ai/dsh-tool-session-chain',
+    dir: 'tool-session-chain',
+    source: 'packages/subagent/tool-session-chain/src/index.ts',
+    requires: ['ctx.tools', 'ctx.sessionChains'],
+    writes: ['tool/call', 'tool/result'],
+    async mount(ctx) {
+      // Schema harvest never executes a chain transition; the service is a stub.
+      ctx.provide('sessionChains', {} as Context['sessionChains'])
+      await ctx.plugin(ToolSessionChain)
+    },
+    note: 'Chain tools create a child-task chain, apply a manager decision, read chain state, and abort it. The chain service owns the deployment defaults.',
   },
   {
     pkg: '@deepseek-ai/dsh-tool-subagent-control',

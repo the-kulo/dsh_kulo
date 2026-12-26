@@ -1080,7 +1080,7 @@ test('start failures before the native request report a classified reason in the
   await f.access('43')()
   const failed = await f.until(states => states[2]?.status === 'failed')
   expect(failed.map(state => state.failure)).toEqual([
-    { code: 'capture-unavailable', detail: 'The application capture helper has not been built.' },
+    { code: 'capture-failed', detail: 'The application capture helper has not been built.' },
     { code: 'capture-failed', detail: 'unavailable' },
     { code: 'capture-unavailable', detail: 'Desktop frame forwarding was unloaded.' }])
   expect(f.frames.close).not.toHaveBeenCalled()

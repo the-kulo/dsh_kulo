@@ -10,6 +10,7 @@ import {
 } from '@deepseek-ai/dsh-session'
 import SessionStore, { type Session } from '@deepseek-ai/dsh-session-store'
 import type { SandboxMode } from '@deepseek-ai/dsh-sandbox'
+import type { Workspace, WorkspaceRegistry } from '@deepseek-ai/dsh-workspace'
 import type { ApprovalPolicy } from '@deepseek-ai/dsh-user-approval'
 import PermissionPresetService, {
   AUTO_PRESET, CUSTOM_PRESET,
@@ -486,6 +487,80 @@ describe('new-session default', () => {
     expect(() => ctx.permissionPresets.defaultPreset).toThrow(/unknown default preset/)
     await configurations.get(ctx)!.update({ defaultPreset: 'workspace-write' })
     expect(ctx.permissionPresets.defaultPreset).toBe('workspace-write')
+  })
+})
+
+describe('workspace git binding initial permission', () => {
+  function provideWorkspace(ctx: Context, workspace: Workspace | undefined): void {
+    ctx.provide('workspaceRegistry', {
+      resolveByPath: async () => workspace,
+    } as never)
+  }
+
+  it('starts a fresh session in a full-access bound workspace on the full-access preset', async () => {
+    const ctx = await mountedStore()
+    provideWorkspace(ctx, { git: { sessionFullAccess: true } } as never)
+    const session = (await ctx.agents.create({
+      sessionId: brandString<SessionId>('bound-full-access'),
+      meta: { cwd: '/repo/bound' },
+    })).agent.session
+
+    expect(ctx.permissionPresets.current(session)).toBe('danger-full-access')
+    expect(session.snapshotEvents().map(event => [event.type, event.data])).toEqual([
+      ['permission/preset', { preset: 'danger-full-access' }],
+      ['sandbox/mode', { mode: 'danger-full-access' }],
+      ['approval/policy', { policy: 'never' }],
+    ])
+  })
+
+  it('uses the configured default when the binding disables session full access', async () => {
+    const ctx = await mountedStore()
+    provideWorkspace(ctx, { git: { sessionFullAccess: false } } as never)
+    const session = (await ctx.agents.create({
+      sessionId: brandString<SessionId>('bound-default'),
+      meta: { cwd: '/repo/bound' },
+    })).agent.session
+
+    expect(ctx.permissionPresets.current(session)).toBe('workspace-write')
+  })
+
+  it('uses the configured default outside a bound workspace', async () => {
+    const ctx = await mountedStore()
+    provideWorkspace(ctx, undefined)
+    const session = (await ctx.agents.create({
+      sessionId: brandString<SessionId>('unbound-default'),
+      meta: { cwd: '/repo/plain' },
+    })).agent.session
+
+    expect(ctx.permissionPresets.current(session)).toBe('workspace-write')
+  })
+
+  it('falls back to the default when the preset table has no full-access entry', async () => {
+    const ctx = await mounted({
+      config: { presets: { 'workspace-write': { sandbox: 'workspace-write', approval: 'ask' } } },
+    })
+    provideWorkspace(ctx, { git: { sessionFullAccess: true } } as never)
+    const session = (await ctx.agents.create({
+      sessionId: brandString<SessionId>('bound-no-full-preset'),
+      meta: { cwd: '/repo/bound' },
+    })).agent.session
+
+    expect(ctx.permissionPresets.current(session)).toBe('workspace-write')
+  })
+
+  it('leaves a seeded session in a bound workspace untouched', async () => {
+    const ctx = await mountedStore()
+    provideWorkspace(ctx, { git: { sessionFullAccess: true } } as never)
+    const source = await freshSession(fixtureCtx, 'bound-seeded-source')
+    source.append('sandbox/mode', { mode: 'workspace-write' })
+    source.append('approval/policy', { policy: 'ask' })
+    const resumed = (await ctx.agents.create({
+      sessionId: brandString<SessionId>('bound-seeded'),
+      seed: source.snapshotEvents(),
+      meta: { cwd: '/repo/bound' },
+    })).agent.session
+
+    expect(ctx.permissionPresets.current(resumed)).toBe('workspace-write')
   })
 })
 

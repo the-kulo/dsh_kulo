@@ -35,6 +35,8 @@ export interface IGitPanel {
   setAutoCommit(autoCommit: boolean): Promise<void>
   /** Update the auto-push policy of the current workspace. */
   setAutoPush(autoPush: boolean): Promise<void>
+  /** Update the session full-access policy of the current workspace. */
+  setSessionFullAccess(sessionFullAccess: boolean): Promise<void>
   /** Update the remote URL of the current workspace's binding. */
   setRemote(remote: string): Promise<void>
   /** Stage all changes and commit with the given message. */
@@ -138,6 +140,12 @@ export class GitPanel extends Service implements IGitPanel {
     const workspaceId = this.requireWorkspace('setAutoPush')
     this.model.setLoading()
     await this.model.setAutoPush(workspaceId, autoPush)
+  }
+
+  async setSessionFullAccess(sessionFullAccess: boolean): Promise<void> {
+    const workspaceId = this.requireWorkspace('setSessionFullAccess')
+    this.model.setLoading()
+    await this.model.setSessionFullAccess(workspaceId, sessionFullAccess)
   }
 
   async setRemote(remote: string): Promise<void> {

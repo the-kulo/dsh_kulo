@@ -1066,6 +1066,14 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Owns the shared task DAG for a subagent tree; tool-agent-team contributes task controls.',
   },
   {
+    key: 'sessionChains',
+    pkg: 'session-chain',
+    title: 'Session Chain orchestration domain',
+    mode: 'core',
+    consumers: ['tool-session-chain'],
+    note: 'Owns one manager Session’s task DAG, its child activations, and the chain projection; tool-session-chain contributes chain controls.',
+  },
+  {
     key: 'claudeCodeMods',
     pkg: 'experimental-claude-code-mods',
     title: 'Claude Code mods bridge',

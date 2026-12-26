@@ -52,6 +52,38 @@ describe('EffortSlider', () => {
     expect(screen.getByText('High')).not.toBeNull()
   })
 
+  it('marks the top level apart from an ordinary one and from rest', () => {
+    const { rerender } = render(
+      <EffortSlider levels={levels} value="low" onChange={vi.fn()} label="Effort" restLabel="Default" />,
+    )
+    expect(screen.getByRole('slider', { name: 'Effort' }).closest('[data-level]')?.getAttribute('data-level'))
+      .toBe('level')
+    rerender(<EffortSlider levels={levels} value="max" onChange={vi.fn()} label="Effort" restLabel="Default" />)
+    expect(screen.getByRole('slider', { name: 'Effort' }).closest('[data-level]')?.getAttribute('data-level'))
+      .toBe('top')
+    rerender(<EffortSlider levels={levels} value={undefined} onChange={vi.fn()} label="Effort" restLabel="Default" />)
+    expect(screen.getByRole('slider', { name: 'Effort' }).closest('[data-level]')?.getAttribute('data-level'))
+      .toBe('rest')
+  })
+
+  it('captions the model under the level title only when one is given', () => {
+    const { rerender } = render(
+      <EffortSlider levels={levels} value="low" onChange={vi.fn()} label="Effort" restLabel="Default" />,
+    )
+    expect(screen.queryByText('Acme Think')).toBeNull()
+    rerender(
+      <EffortSlider
+        levels={levels}
+        value="low"
+        onChange={vi.fn()}
+        label="Effort"
+        restLabel="Default"
+        modelName="Acme Think"
+      />,
+    )
+    expect(screen.getByText('Acme Think')).not.toBeNull()
+  })
+
   it('rests at the track start while the effort is not one of the stops', () => {
     render(<Harness initial={undefined} />)
     const slider = screen.getByRole('slider', { name: 'Effort' })

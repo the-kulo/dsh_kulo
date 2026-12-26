@@ -44,8 +44,11 @@ export interface AppCastOverlay extends AppCastOverlayData {
 
 /** Failure categories shown in a preview. */
 export type AppCastFailureCode =
+  /** The platform's Screen Recording grant is missing, so the helper cannot read the window. */
   | 'screen-recording-required'
+  /** This Desktop cannot cast at all: GPU frame forwarding is absent or reports no support. */
   | 'capture-unavailable'
+  /** One capture could not start or continue; another attempt may succeed once its cause is fixed. */
   | 'capture-failed'
 
 /** Why a capture stopped; the Client localizes the code and keeps the detail for diagnostics. */

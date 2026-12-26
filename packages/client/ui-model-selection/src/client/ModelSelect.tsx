@@ -3,9 +3,9 @@
  * Two-level selection per figma 496:26454's MenuDropdown: the root menu is
  * the Model / Effort row pair (label + current value + a right chevron),
  * each drilling into its own pane — the provider-grouped model list over the
- * shared directory, and a GPT-style reasoning-level dial whose fill and name
- * run blue → violet up the ladder. The trigger (313:14108's ToggleButton) shows
- * both: model name + effort in the caption tone.
+ * shared directory, and a Codex-style reasoning-level dial whose fill stops at
+ * the knob and whose top level alone runs the blue → violet ramp. The trigger
+ * (313:14108's ToggleButton) shows both: model name + effort in the caption tone.
  * Model catalogs above four entries show search, which retains focus while
  * ↑/↓ cycle the highlighted result; Enter and Tab accept it. Smaller model
  * catalogs and root panes move focus between rows; the effort pane focuses its
@@ -741,6 +741,7 @@ export function ModelSelect(
                           onChange={chooseEffort}
                           label={t('menu.effort')}
                           restLabel={t('effort.providerDefault')}
+                          modelName={currentChoice?.model.name}
                           disabled={busy}
                         />
                       </div>

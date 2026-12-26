@@ -281,9 +281,17 @@ body {
   --dsw-alias-scrollbar-hover-l2: var(--dsw-static-neutral-300);
   --dsw-alias-state-business-primary: var(--dsw-static-deepseek-500);
   --dsw-alias-state-business-tertiary: var(--dsw-static-deepseek-100);
-  /* Reasoning-effort ramp: hue walks blue → violet as the level rises. */
+  /* Reasoning effort: the hue axis walks blue → violet up the ladder. Ordinary
+     levels fill with the blue end; the top level runs the whole ramp, which
+     peaks bright and deepens at its right edge. The violet end also colors the
+     usage chart's fourth series, so it stays a shared alias. */
   --dsw-alias-state-effort-min: var(--dsw-static-deepseek-500);
   --dsw-alias-state-effort-max: var(--dsw-static-violet-500);
+  --dsw-alias-state-effort-fill: var(--dsw-alias-state-effort-min);
+  --dsw-alias-state-effort-top-fill: linear-gradient(
+    90deg, var(--dsw-alias-state-effort-min), var(--dsw-static-violet-400) 65%, var(--dsw-static-violet-600));
+  --dsw-alias-state-effort-ink: var(--dsw-static-deepseek-600);
+  --dsw-alias-state-effort-ink-top: var(--dsw-static-violet-600);
   --dsw-alias-state-effort-rail: var(--dsw-static-neutral-200);
   --dsw-alias-state-effort-knob: var(--dsw-alias-button-elevated-fill);
   --dsw-alias-state-effort-dot: var(--dsw-static-neutral-400);
@@ -445,6 +453,11 @@ body[data-ds-dark-theme] {
   --dsw-alias-state-business-tertiary: var(--dsw-static-deepseek-800);
   --dsw-alias-state-effort-min: var(--dsw-static-deepseek-400);
   --dsw-alias-state-effort-max: var(--dsw-static-violet-400);
+  --dsw-alias-state-effort-fill: var(--dsw-alias-state-effort-min);
+  --dsw-alias-state-effort-top-fill: linear-gradient(
+    90deg, var(--dsw-alias-state-effort-fill), var(--dsw-alias-state-effort-max) 62%, var(--dsw-static-violet-500));
+  --dsw-alias-state-effort-ink: var(--dsw-static-deepseek-400);
+  --dsw-alias-state-effort-ink-top: var(--dsw-static-violet-400);
   --dsw-alias-state-effort-rail: var(--dsw-static-neutral-bluish-750);
   --dsw-alias-state-effort-knob: var(--dsw-static-neutral-bluish-100);
   --dsw-alias-state-effort-dot: var(--dsw-static-neutral-bluish-500);

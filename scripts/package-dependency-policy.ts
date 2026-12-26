@@ -150,6 +150,10 @@ const PEER_REQUIRED_HOST_EXPORTS = {
   '@deepseek-ai/cordis-plugin-im-core': ['Status'],
   // The forge panel matches ctx.fs failures with `instanceof FsError`.
   '@deepseek-ai/dsh-fs': ['FsError'],
+  // The Git controller matches service failures with `instanceof` against the installed error classes.
+  '@deepseek-ai/dsh-git': [
+    'GitArgumentError', 'GitCommandError', 'GitNotRepositoryError', 'GitPromotionConflictError', 'GitUnavailableError',
+  ],
   '@deepseek-ai/dsh-scope': ['carrierKeyOf', 'createScope', 'scopeChainOf', 'scopeOf', 'scopeTarget'],
   // The DeepSeek chat importer writes its seed header with the installed Session format version.
   // The side conversation's fork seed and offsets follow the installed Session log's event validation.

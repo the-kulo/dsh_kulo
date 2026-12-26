@@ -173,8 +173,8 @@ export function EffortSlider({
         onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={event => { endDrag(event, true) }}
-        onPointerCancel={event => { endDrag(event, false) }}
+        onPointerUp={(event) => { endDrag(event, true) }}
+        onPointerCancel={(event) => { endDrag(event, false) }}
       >
         <div className={css.track}>
           <div className={clsx(css.fill, atRest && css.fillRest)} />
